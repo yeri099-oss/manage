@@ -3799,7 +3799,7 @@ function emptyMonth(){return{
   members:{insadongGye:0,insadongGong:0,insadongBuga:0,bojagiGye:0,bojagiGong:0,bojagiBuga:0,siksaGye:0,siksaGong:0,siksaBuga:0,pangongGye:0,pangongGong:0,pangongBuga:0},
   bpos:{kioskGye:0,kioskGong:0,kioskBuga:0,marketpos:0,coupangGye:0,coupangGong:0,coupangBuga:0,coupangTemp:false,zeropay:0,liquor:0},
   corner:{cardTotal:0,cashTotal:0,cardBojagi:0},
-  nts:{card:0,zeropay:0,hyeonGong:0,hyeonBuga:0,hyeonMyeon:0,cardGong:null,cardBuga:null},
+  nts:{card:0,zeropay:0,zeropayVat:null,hyeonGong:0,hyeonBuga:0,hyeonMyeon:0,cardGong:null,cardBuga:null},
   ss:{gwase:0,myeon:0,card:0,hyeon:0,gita:0,split:null},
   taxEtc:{gong:0,buga:0,myeon:0},
   kkotbap:{catchGye:0,catchGong:0,catchBuga:0,card:0,cash:0,ntsCard:0,ntsCardGong:0,ntsCardBuga:0,ntsHyeon:0,ntsHyeonGong:0,ntsHyeonBuga:0,guest:0},
@@ -3899,8 +3899,15 @@ function deriveInputs(m){
   const M18=K18+card.m;
   const est=M18>0?ntsTotal*K18/M18:0;
   const estG=exVat(est),estV=Math.round(est)-estG;
-  const cardGong=m.nts.cardGong!=null?m.nts.cardGong:estG;
-  const cardBuga=m.nts.cardBuga!=null?m.nts.cardBuga:estV;
+  /* 제로페이는 마켓 손님 결제라 마켓포스 과세비중으로 과세/면세를 나눔.
+     홈택스 카드 과세분(직접입력)은 카드사 자료만이라 제로페이 과세분을 보태야
+     면세가 과대 계산(→ 소매 면세 음수)되지 않는다. 추정 모드(est)는 이미 총액 비율이라 보정 불필요. */
+  const mkAll=tot.g+tot.v+tot.m;
+  let zpTax,zpG,zpV;
+  if(m.nts.zeropayVat!=null){zpV=m.nts.zeropayVat;zpG=zpV*10;zpTax=zpG+zpV;}
+  else{zpTax=(m.nts.zeropay>0&&mkAll>0)?Math.round(m.nts.zeropay*(tot.g+tot.v)/mkAll):0;zpG=exVat(zpTax);zpV=zpTax-zpG;}
+  const cardGong=m.nts.cardGong!=null?m.nts.cardGong+zpG:estG;
+  const cardBuga=m.nts.cardBuga!=null?m.nts.cardBuga+zpV:estV;
   let sp=m.ss.split;
   if(!sp){
     sp={card:[0,0],hyeon:[0,0],gita:[0,0]};
@@ -3914,68 +3921,68 @@ function deriveInputs(m){
         sp[c[0]]=[k,l];});
     }
   }
-  return{d,card,cash,tot,kb,bjCashG,bjCardG,ntsTotal,cardGong,cardBuga,estG,estV,sp};
+  return{d,card,cash,tot,kb,bjCashG,bjCardG,ntsTotal,cardGong,cardBuga,estG,estV,sp,zpTax,zpG,zpV};
 }
 function compute(m){
   const I=deriveInputs(m),d=I.d;
   const V={};
   V.B3=I.card.g;V.C3=I.card.v;V.E3=I.card.m;
   V.B4=I.cash.g;V.C4=I.cash.v;V.E4=I.cash.m;
-  V.F5=m.market.credit;V.F6=m.market.point;V.F6z=m.market.zeropay;
-  V.B7=I.tot.g;V.C7=I.tot.v;V.E7=I.tot.m;
-  V.B8=I.kb.g;V.C8=I.kb.v;V.E8=I.kb.m;
-  V.B9=m.taxEtc.gong;V.C9=m.taxEtc.buga;V.E9=m.taxEtc.myeon;
-  V.B11=I.bjCashG;V.C11=d.cashBojagi-I.bjCashG;V.E11=0;
-  V.B12=I.bjCardG;V.C12=m.corner.cardBojagi-I.bjCardG;V.E12=0;
-  V.B13=m.bpos.kioskGong;V.C13=m.bpos.kioskBuga;V.E13=0;
-  V.B16=I.cardGong;V.C16=I.cardBuga;
-  V.B17=m.nts.hyeonGong;V.C17=m.nts.hyeonBuga;V.E17=m.nts.hyeonMyeon;
-  V.H19=I.ntsTotal;V.N18=d.feeKkotbap;
-  V.K26=m.ss.gwase;V.L26=m.ss.myeon;V.I26=exVat(V.K26);V.J26=V.K26-V.I26;
-  V.K27=I.sp.card[0];V.L27=I.sp.card[1];V.I27=exVat(V.K27);V.J27=V.K27-V.I27;V.M27=V.K27+V.L27;
-  V.K28=I.sp.hyeon[0];V.L28=I.sp.hyeon[1];V.I28=exVat(V.K28);V.J28=V.K28-V.I28;V.M28=V.K28+V.L28;
-  V.K29=I.sp.gita[0];V.L29=I.sp.gita[1];V.I29=exVat(V.K29);V.J29=V.K29-V.I29;V.M29=V.K29+V.L29;
-  V.B37=m.bpos.coupangGong;V.C37=m.bpos.coupangBuga;
+  V.F5=m.market.credit;V.F6=m.market.point;V.F7=m.market.zeropay;
+  V.B8=I.tot.g;V.C8=I.tot.v;V.E8=I.tot.m;
+  V.B9=I.kb.g;V.C9=I.kb.v;V.E9=I.kb.m;
+  V.B10=m.taxEtc.gong;V.C10=m.taxEtc.buga;V.E10=m.taxEtc.myeon;
+  V.B12=I.bjCashG;V.C12=d.cashBojagi-I.bjCashG;V.E12=0;
+  V.B13=I.bjCardG;V.C13=m.corner.cardBojagi-I.bjCardG;V.E13=0;
+  V.B14=m.bpos.kioskGong;V.C14=m.bpos.kioskBuga;V.E14=0;
+  V.B17=I.cardGong;V.C17=I.cardBuga;
+  V.B18=m.nts.hyeonGong;V.C18=m.nts.hyeonBuga;V.E18=m.nts.hyeonMyeon;
+  V.H20=I.ntsTotal;V.N19=d.feeKkotbap;
+  V.K27=m.ss.gwase;V.L27=m.ss.myeon;V.I27=exVat(V.K27);V.J27=V.K27-V.I27;
+  V.K28=I.sp.card[0];V.L28=I.sp.card[1];V.I28=exVat(V.K28);V.J28=V.K28-V.I28;V.M28=V.K28+V.L28;
+  V.K29=I.sp.hyeon[0];V.L29=I.sp.hyeon[1];V.I29=exVat(V.K29);V.J29=V.K29-V.I29;V.M29=V.K29+V.L29;
+  V.K30=I.sp.gita[0];V.L30=I.sp.gita[1];V.I30=exVat(V.K30);V.J30=V.K30-V.I30;V.M30=V.K30+V.L30;
+  V.B38=m.bpos.coupangGong;V.C38=m.bpos.coupangBuga;
   V.D3=V.B3+V.C3;V.F3=V.D3+V.E3;
   V.D4=V.B4+V.C4;V.F4=V.D4+V.E4;V.G4=V.E3+V.E4;
   V.B5=V.F5+V.F6;
-  V.D7=V.B7+V.C7;V.F7=V.D7+V.E7;V.G7=V.F3+V.F4+V.F5+V.F6+V.F6z;
-  V.D8=V.B8+V.C8;V.F8=V.D8+V.E8;
+  V.D8=V.B8+V.C8;V.F8=V.D8+V.E8;V.G8=V.F3+V.F4+V.F5+V.F6+V.F7;
   V.D9=V.B9+V.C9;V.F9=V.D9+V.E9;
-  for(const c of["B","C","D","E","F"])V[c+"10"]=V[c+"7"]-V[c+"8"]-V[c+"9"];
-  V.D11=V.B11+V.C11;V.F11=V.D11+V.E11;
-  V.D12=V.B12+V.C12;V.F12=V.D12+V.E12;V.G12=V.F11+V.F12;
-  V.D13=V.B13+V.C13;V.F13=V.D13+V.E13;
-  for(const c of["B","C","D","E","F"])V[c+"14"]=V[c+"11"]+V[c+"12"]+V[c+"13"];
-  for(const c of["B","C","D","E","F"])V[c+"15"]=V[c+"10"]+V[c+"14"];
-  V.D16=V.B16+V.C16;V.E16=V.H19-V.D16;V.F16=V.D16+V.E16;V.G16=V.F3+V.F12+V.F13;
-  V.I16=V.B3;V.J16=V.C3;V.K16=V.D3;V.L16=V.E3;V.M16=V.F3;
-  V.D17=V.B17+V.C17;V.F17=V.D17+V.E17;
-  V.I17=V.B12+V.B13;V.J17=V.C12+V.C13;V.K17=V.D12+V.D13;V.L17=V.E12+V.E13;V.M17=V.F12+V.F13;
-  for(const c of["B","C","D","E","F"])V[c+"18"]=V[c+"15"]-V[c+"16"]-V[c+"17"];
-  V.G18=V.F16+V.F17+V.F18;
-  for(const c of["I","J","K","L","M"])V[c+"18"]=V[c+"16"]+V[c+"17"];
-  V.N16=V.M18>0?V.N18*V.M16/V.M18:0;
-  V.N17=V.M18>0?V.N18*V.M17/V.M18:0;
-  V.F19=0;V.G19=V.F7+V.F14;
-  V.K19=V.M18>0?V.H19*V.K18/V.M18:0;
-  V.L19=V.M18>0?V.H19*V.L18/V.M18:0;
-  for(const c of["B","C","D","E"])V[c+"23"]=V[c+"12"]+V[c+"13"];
-  V.F23=V.F12+V.F13;
-  for(const c of["B","C","D","E"])V[c+"24"]=V[c+"11"]+V[c+"12"];
-  V.F24=V.D24+V.E24;
-  for(const c of["B","C","D","E","F"])V[c+"25"]=V[c+"23"]+V[c+"24"];
-  V.M26=V.K26+V.L26;
-  V.B26=V.I27;V.C26=V.J27;V.D26=V.K27;V.E26=V.L27;V.F26=V.M27;
-  V.B27=V.I28;V.C27=V.J28;V.D27=V.B27+V.C27;V.E27=V.L28;V.F27=V.D27+V.E27;V.N27=V.K27+V.L27;
-  V.B28=V.I29;V.C28=V.J29;V.D28=V.K29;V.E28=V.L29;V.F28=V.M29;
-  for(const c of["B","C","D","E","F"])V[c+"29"]=V[c+"26"]+V[c+"27"]+V[c+"28"];
-  V.B30=V.B16-V.B23-V.B26;V.C30=V.C16-V.C23-V.C26;V.D30=V.B30+V.C30;V.E30=V.E16-V.E23-V.E26;V.F30=V.D30+V.E30;
-  V.B31=V.B17-V.B27;V.C31=V.C17-V.C27;V.D31=V.B31+V.C31;V.E31=V.E17-V.E27;V.F31=V.D31+V.E31;
-  V.B32=V.B18-V.B24-V.B28;V.C32=V.C18-V.C24-V.C28;V.D32=V.B32+V.C32;V.E32=V.E18-V.E24-V.E28;V.F32=V.D32+V.E32;
-  for(const c of["B","C","D","E","F"])V[c+"33"]=V[c+"30"]+V[c+"31"]+V[c+"32"];
-  for(const c of["B","C","D","E","F"])V[c+"34"]=V[c+"25"]+V[c+"29"]+V[c+"33"];
-  V.D37=V.B37+V.C37;
+  V.D10=V.B10+V.C10;V.F10=V.D10+V.E10;
+  for(const c of["B","C","D","E","F"])V[c+"11"]=V[c+"8"]-V[c+"9"]-V[c+"10"];
+  V.D12=V.B12+V.C12;V.F12=V.D12+V.E12;
+  V.D13=V.B13+V.C13;V.F13=V.D13+V.E13;V.G13=V.F12+V.F13;
+  V.D14=V.B14+V.C14;V.F14=V.D14+V.E14;
+  for(const c of["B","C","D","E","F"])V[c+"15"]=V[c+"12"]+V[c+"13"]+V[c+"14"];
+  for(const c of["B","C","D","E","F"])V[c+"16"]=V[c+"11"]+V[c+"15"];
+  V.D17=V.B17+V.C17;V.E17=V.H20-V.D17;V.F17=V.D17+V.E17;V.G17=V.F3+V.F13+V.F14;
+  V.I17=V.B3;V.J17=V.C3;V.K17=V.D3;V.L17=V.E3;V.M17=V.F3;
+  V.D18=V.B18+V.C18;V.F18=V.D18+V.E18;
+  V.I18=V.B13+V.B14;V.J18=V.C13+V.C14;V.K18=V.D13+V.D14;V.L18=V.E13+V.E14;V.M18=V.F13+V.F14;
+  for(const c of["B","C","D","E","F"])V[c+"19"]=V[c+"16"]-V[c+"17"]-V[c+"18"];
+  V.G19=V.F17+V.F18+V.F19;
+  for(const c of["I","J","K","L","M"])V[c+"19"]=V[c+"17"]+V[c+"18"];
+  V.N17=V.M19>0?V.N19*V.M17/V.M19:0;
+  V.N18=V.M19>0?V.N19*V.M18/V.M19:0;
+  V.F20=0;V.G20=V.F8+V.F15;
+  V.K20=V.M19>0?V.H20*V.K19/V.M19:0;
+  V.L20=V.M19>0?V.H20*V.L19/V.M19:0;
+  for(const c of["B","C","D","E"])V[c+"24"]=V[c+"13"]+V[c+"14"];
+  V.F24=V.F13+V.F14;
+  for(const c of["B","C","D","E"])V[c+"25"]=V[c+"12"]+V[c+"13"];
+  V.F25=V.D25+V.E25;
+  for(const c of["B","C","D","E","F"])V[c+"26"]=V[c+"24"]+V[c+"25"];
+  V.M27=V.K27+V.L27;
+  V.B27=V.I28;V.C27=V.J28;V.D27=V.K28;V.E27=V.L28;V.F27=V.M28;
+  V.B28=V.I29;V.C28=V.J29;V.D28=V.B28+V.C28;V.E28=V.L29;V.F28=V.D28+V.E28;V.N28=V.K28+V.L28;
+  V.B29=V.I30;V.C29=V.J30;V.D29=V.K30;V.E29=V.L30;V.F29=V.M30;
+  for(const c of["B","C","D","E","F"])V[c+"30"]=V[c+"27"]+V[c+"28"]+V[c+"29"];
+  V.B31=V.B17-V.B24-V.B27;V.C31=V.C17-V.C24-V.C27;V.D31=V.B31+V.C31;V.E31=V.E17-V.E24-V.E27;V.F31=V.D31+V.E31;
+  V.B32=V.B18-V.B28;V.C32=V.C18-V.C28;V.D32=V.B32+V.C32;V.E32=V.E18-V.E28;V.F32=V.D32+V.E32;
+  V.B33=V.B19-V.B25-V.B29;V.C33=V.C19-V.C25-V.C29;V.D33=V.B33+V.C33;V.E33=V.E19-V.E25-V.E29;V.F33=V.D33+V.E33;
+  for(const c of["B","C","D","E","F"])V[c+"34"]=V[c+"31"]+V[c+"32"]+V[c+"33"];
+  for(const c of["B","C","D","E","F"])V[c+"35"]=V[c+"26"]+V[c+"30"]+V[c+"34"];
+  V.D38=V.B38+V.C38;
   return V;
 }
 function kkotbapCalc(m){
@@ -3999,10 +4006,13 @@ function validations(m){
   for(const[x,nm]of[["insadong","인사동"],["bojagi","보자기"],["siksa","식사"],["pangong","판공"]]){
     if(d[x+'Myeon']<0)w.push(`회원분석 ${nm}: 공급가+부가세가 계보다 커서 면세가 음수입니다.`);
   }
-  if(V.H19>0&&V.D16>V.H19)w.push(`국세청 카드 과세계(${fmt(V.D16)})가 카드 총액(${fmt(V.H19)})보다 큽니다.`);
-  if(Math.abs(V.K27+V.K28+V.K29-V.K26)>2||Math.abs(V.L27+V.L28+V.L29-V.L26)>2)w.push(`스마트스토어 채널 분배 합이 과세/면세 총액과 맞지 않습니다.`);
+  if(m.nts.zeropayVat!=null&&m.nts.zeropay>0&&m.nts.zeropayVat*11>m.nts.zeropay+2)w.push(`제로페이 부가세×11(${fmt(m.nts.zeropayVat*11)})이 제로페이 총액(${fmt(m.nts.zeropay)})보다 큽니다 — 부가세 합 또는 총액을 확인하세요.`);
+  if(V.E19<0)w.push(`국세청 소매 면세가 음수(${fmt(V.E19)})예요 — 국세청 카드 과세분(직접입력)·제로페이·현금영수증 면세 값을 확인하세요.`);
+  if(V.F19<0)w.push(`국세청 소매가 음수(${fmt(V.F19)})예요 — 국세청 카드매출에 이번 달 매출이 아닌 결제(외상 상환 등)가 많이 껴 있는지 확인하세요.`);
+  if(V.H20>0&&V.D17>V.H20)w.push(`국세청 카드 과세계(${fmt(V.D17)})가 카드 총액(${fmt(V.H20)})보다 큽니다.`);
+  if(Math.abs(V.K28+V.K29+V.K30-V.K27)>2||Math.abs(V.L28+V.L29+V.L30-V.L27)>2)w.push(`스마트스토어 채널 분배 합이 과세/면세 총액과 맞지 않습니다.`);
   if(m.bpos.liquor>0)w.push(`주류 매출 ${fmt(m.bpos.liquor)}원은 확정표에 자동 반영되지 않습니다(2606 양식 기준). 기록용으로만 저장됩니다.`);
-  if(V.H19===0)w.push(`국세청 카드매출이 0입니다 — 홈택스 조회 후 국세청 칸을 채우면 확정표가 완성됩니다.`);
+  if(V.H20===0)w.push(`국세청 카드매출이 0입니다 — 홈택스 조회 후 국세청 칸을 채우면 확정표가 완성됩니다.`);
   if(m.bpos.coupangTemp)w.push(`⏳ 쿠팡이츠 금액이 정산 확정 전 임시값입니다 — 국세청 분기 정산이 나오면 이 달에 돌아와 쿠팡 칸만 수정하세요.`);
   const kb=kkotbapCalc(m);
   if(kb.somae<0)w.push(`꽃밥(인사동) 소매가 음수입니다 — 카드/현금/국세청 값을 확인하세요.`);
@@ -4014,6 +4024,94 @@ let CUR=null;    // 현재 ym
 let DIRTY=false, SAVETIMER=null;
 let db=_R?_R.firestore():null, FB=!!_R;
 
+/* ============ 오케이포스 임의결제 승인내역 붙여넣기 ============ */
+function parseAnyPay(txt){
+  const lines=txt.split(/\r?\n/).map(l=>l.split('\t'));
+  const num=s=>{const t=String(s==null?'':s).replace(/[,\s원]/g,'');if(!t||t==='-')return null;const n=Number(t);return isNaN(n)?null:n;};
+  const M={};
+  for(const c of lines){
+    if(!c||c.length<6)continue;
+    const di=c.findIndex(x=>/^\d{4}[.\-\/]\d{1,2}[.\-\/]\d{1,2}$/.test(String(x).trim()));
+    if(di<0)continue; /* 합계·머리글 줄은 날짜가 없어 자동 제외 */
+    let ai=-1;
+    for(let j=di+1;j+2<c.length;j++){
+      const a=num(c[j]),b=num(c[j+1]),v=num(c[j+2]);
+      if(a!=null&&b!=null&&v!=null&&String(c[j]).indexOf(':')<0){ai=j;break;}
+    }
+    if(ai<0)continue;
+    const tot0=num(c[ai]),vat0=num(c[ai+2]);
+    if(tot0==null)continue;
+    const sgn=c.some(x=>String(x).trim().indexOf('취소')>=0)?-1:1;
+    const isCredit=c.some(x=>String(x).trim()==='외상입금');
+    /* 카드번호 칸(금액 바로 앞): 숫자가 있으면 일반 카드승인, 별표뿐이면 임의결제 */
+    const cardNo=String(c[ai-1]||'').trim();
+    const isNormalCard=/\d/.test(cardNo);
+    const dm=String(c[di]).trim().match(/^(\d{4})[.\-\/](\d{1,2})/);
+    const ym=dm[1].slice(2)+dm[2].padStart(2,'0');
+    const o=(M[ym]=M[ym]||{cnt:0,tot:0,vat:0,crCnt:0,crTot:0,crVat:0,cdCnt:0,cdTot:0});
+    if(isCredit){o.crCnt++;o.crTot+=sgn*tot0;o.crVat+=sgn*(vat0||0);}
+    else if(isNormalCard){o.cdCnt++;o.cdTot+=sgn*tot0;}
+    else{o.cnt++;o.tot+=sgn*tot0;o.vat+=sgn*(vat0||0);}
+  }
+  if(!Object.keys(M).length)throw new Error('승인 줄을 찾지 못했어요. 승인현황 표 전체(머리글 포함)를 복사해서 붙여넣어 주세요.');
+  return M;
+}
+function apParseClickW(wrap){
+  const ee=wrap.querySelector('.apErr');if(ee)ee.style.display='none';
+  try{
+    wrap.__apM=parseAnyPay(wrap.querySelector('.apTa').value);
+    apRenderPreviewW(wrap);
+  }catch(e){if(ee){ee.style.display='block';ee.textContent=e.message;}console.error(e);}
+}
+function apRenderPreviewW(wrap){
+  const M=wrap.__apM;if(!M)return;
+  const yms=Object.keys(M).sort();
+  let html='<table class="g"><tr><th>달</th><th>임의결제</th><th>총액</th><th>부가세 합</th><th>→ 과세 (부가세×11)</th><th>→ 면세</th></tr>';
+  for(const ym of yms){
+    const o=M[ym],inApp=!!MONTHS[ym];
+    const tax=o.vat*11,myeon=o.tot-tax;
+    html+=`<tr><td class="lb">${ymLabel(ym)}${inApp?'':' <span class="tag">앱에 없음</span>'}</td>
+      <td class="au">${o.cnt}건</td><td class="au"><b>${fmt(o.tot)}</b></td>
+      <td class="au">${fmt(o.vat)}</td><td class="au">${fmt(tax)}</td><td class="au">${fmt(myeon)}</td></tr>`;
+    if(inApp){
+      const zp=MONTHS[ym].nts.zeropay||0,mzp=MONTHS[ym].market.zeropay||0;
+      if(zp&&Math.abs(zp-o.tot)>2)html+=`<tr><td colspan="6" class="au" style="text-align:left;color:var(--warn)">⚠ ${ymLabel(ym)}: 국세청 제로페이 입력값(${fmt(zp)})과 임의결제 합(${fmt(o.tot)})이 달라요 — 위챗 등 홈택스에 안 잡히는 결제가 있으면 정상이에요.</td></tr>`;
+      else if(!zp&&mzp&&Math.abs(mzp-o.tot)>2)html+=`<tr><td colspan="6" class="au" style="text-align:left;color:var(--warn)">⚠ ${ymLabel(ym)}: 매출분석 기타수단(${fmt(mzp)})과 임의결제 합(${fmt(o.tot)})이 달라요.</td></tr>`;
+    }
+    if(o.cdCnt)html+=`<tr><td colspan="6" class="au" style="text-align:left;color:var(--sub)">${ymLabel(ym)}: 일반 카드결제 ${o.cdCnt}건 ${fmt(o.cdTot)}원은 카드번호가 있어 자동 제외했어요.</td></tr>`;
+    if(o.crCnt)html+=`<tr><td colspan="6" class="au" style="text-align:left;color:var(--sub)">참고: ${ymLabel(ym)} 외상입금 ${o.crCnt}건 ${fmt(o.crTot)}원은 매출이 아니라 반영하지 않아요 — 국세청 카드에 포함돼 확정표 소매를 그만큼 줄일 뿐, 총매출엔 이중으로 안 잡혀요.</td></tr>`;
+  }
+  html+='</table>';
+  html+='<div class="hint">적용하면 각 달의 <b>제로페이 부가세 합</b>이 저장되고, 국세청 카드 과세분에 부가세×11이 보태져요 (비율 추정 대신 정확값). 제로페이 총액 칸이 비어 있으면 임의결제 합으로 채워요.</div>';
+  html+='<div class="flex" style="margin-top:6px"><button class="btn sm apApply">적용하기</button></div>';
+  wrap.querySelector('.apPrev').innerHTML=html;
+  const ap=wrap.querySelector('.apApply');if(ap)ap.addEventListener("click",()=>apApplyClickW(wrap));
+}
+async function apApplyClickW(wrap){
+  const ee=wrap.querySelector('.apErr');if(ee)ee.style.display='none';
+  try{
+    const M=wrap.__apM;if(!M)return;
+    const applied=[],skipped=[];
+    for(const ym of Object.keys(M).sort()){
+      if(!MONTHS[ym]){skipped.push(ym);continue;}
+      const o=M[ym],m=MONTHS[ym];
+      m.nts.zeropayVat=o.vat;
+      if(!m.nts.zeropay)m.nts.zeropay=o.tot;
+      m.savedAt=new Date().toISOString();
+      applied.push(ym);
+    }
+    if(!applied.length)throw new Error('적용할 수 있는 달이 없어요'+(skipped.length?' (앱에 없는 달: '+skipped.map(ymLabel).join(', ')+')':'')+'.');
+    localStorage.setItem('ssv2_months',JSON.stringify(MONTHS));
+    if(FB)for(const ym of applied){try{await db.collection('salesStatus_months').doc(ym).set({v:1,savedAt:MONTHS[ym].savedAt,data:JSON.parse(JSON.stringify(MONTHS[ym]))});}catch(e){console.error(e);}}
+    let rep='<div class="okbox" style="margin-top:8px">임의결제 반영 완료: '
+      +applied.map(ym=>ymLabel(ym)+' (부가세 '+fmt(M[ym].vat)+' → 과세 '+fmt(M[ym].vat*11)+' · 면세 '+fmt(M[ym].tot-M[ym].vat*11)+')').join(' / ')
+      +(skipped.length?'<br>앱에 없는 달이라 건너뜀: '+skipped.map(ymLabel).join(', '):'')+'</div>';
+    renderInput();
+    const w2=document.getElementById('ap-wrap');
+    if(w2){w2.style.display='block';const pv=w2.querySelector('.apPrev');if(pv)pv.innerHTML=rep;}
+    setChip('','임의결제(제로페이) 반영됨');
+  }catch(e){if(ee){ee.style.display='block';ee.textContent=e.message;}console.error(e);}
+}
 /* ============ POPS CLOUD 일일매출상세내역 붙여넣기 (피다 포스) ============ */
 function parsePops(txt){
   const lines=txt.split(/\r?\n/).map(l=>l.split('\t'));
@@ -4336,10 +4434,10 @@ function parseEcount(txt){
 }
 function ecountTotals(m){
   const V=compute(m),d=derived(m),kb=kkotbapCalc(m);
-  const taxinv=d.taxinvGye+V.F9;
+  const taxinv=d.taxinvGye+V.F10;
   const epida=kb.all+d.extraIns;
-  const market=V.F33+taxinv+V.F29+d.extraMkt;
-  const bojagi=V.F25+V.D37+d.extraBoj;
+  const market=V.F34+taxinv+V.F30+d.extraMkt;
+  const bojagi=V.F26+V.D38+d.extraBoj;
   return{epida,market,bojagi,total:epida+market+bojagi};
 }
 async function ecParseClick(){
@@ -4480,23 +4578,33 @@ function renderInput(){
   h+=`<div class="card"><h2>④ 국세청 — 마켓+보자기 <small>홈택스 · 이 금액을 기준으로 마켓/보자기 매출을 나눕니다</small></h2>
   <table class="g"><tr><th style="width:160px">카드매출</th><th>계</th><th colspan="4"></th></tr>
     <tr><td class="lb">카드</td>${inp('nts.card')}${blank(4)}</tr>
-    <tr><td class="lb">제로페이</td>${inp('nts.zeropay')}${blank(4)}</tr>
+    <tr><td class="lb">제로페이·기타수단</td>${inp('nts.zeropay')}<td class="au" colspan="4" style="text-align:left;color:var(--sub);font-size:12px">임의결제(제로페이·위챗 등) 총액</td></tr>
+    <tr><td class="lb">└ 부가세 합 <span class="tag" id="zpVatTag">추정</span></td><td><input data-p="nts.zeropayVat" class="est" data-nullable="1"></td><td class="au" colspan="4" style="text-align:left;color:var(--sub);font-size:12px">비우면 마켓 비율로 추정 · 채우면 과세 = 부가세×11로 정확 배분 — 아래 붙여넣기로 자동 입력</td></tr>
     <tr><td class="lb">카드매출 합계 (자동)</td>`+autoCell('nts_tot',mm=>derived(mm).ntsTotal,true)+`<td class="au" colspan="4" style="text-align:left;color:var(--sub)">아래 배분표의 빨간 칸으로 들어갑니다</td></tr>
   </table>
+  <div class="flex" style="margin-top:8px"><span class="addrow apBtn">📋 오케이포스 임의결제 승인내역 붙여넣기 — 제로페이 과세·면세 정확 배분</span></div>
+  <div id="ap-wrap" style="display:none;margin-top:8px">
+    <div class="hint">오케이포스 <b>승인현황 표 전체</b>를 그대로 복사해 붙여넣으세요 (여러 달도 한꺼번에 돼요). <b>카드번호가 별표뿐인 줄(임의결제)만</b> 골라 월별로 합산하고, 과세는 부가세×11로 정확히 나눠요. 카드번호가 있는 일반 카드결제와 <b>외상입금</b> 줄은 자동으로 걸러내요.</div>
+    <textarea class="apTa" style="min-height:110px" placeholder="여기에 표를 붙여넣으세요"></textarea>
+    <div class="flex" style="margin-top:6px"><button class="btn sm apGo">정리하기</button></div>
+    <div class="apPrev" style="margin-top:8px"></div>
+    <div class="err apErr" style="display:none"></div>
+  </div>
   <table class="g" style="margin-top:8px"><tr><th style="width:160px">현금영수증</th><th>계 (자동)</th><th>공급가</th><th>부가세</th><th>면세</th><th></th></tr>
     <tr><td class="lb">현금영수증</td>`+autoCell('nts_hy_t',mm=>mm.nts.hyeonGong+mm.nts.hyeonBuga+mm.nts.hyeonMyeon)+`${inp('nts.hyeonGong')}${inp('nts.hyeonBuga')}${inp('nts.hyeonMyeon')}${blank(1)}</tr>
   </table>
   ${hyBoxHtml('story')}
   <h2 style="margin-top:14px">카드 배분표 <small>국세청 카드매출을 과세/면세 비율로 나누는 수식표 (엑셀의 빨간 칸)</small></h2>
   <table class="g"><tr><th style="width:160px">구분</th><th>공급가</th><th>부가세</th><th>과세 계</th><th>면세</th><th>계</th></tr>
-    <tr><td class="lb">마켓포스 카드</td>`+autoCell('al_i16',mm=>compute(mm).I16)+autoCell('al_j16',mm=>compute(mm).J16)+autoCell('al_k16',mm=>compute(mm).K16)+autoCell('al_l16',mm=>compute(mm).L16)+autoCell('al_m16',mm=>compute(mm).M16)+`</tr>
-    <tr><td class="lb">보자기포스 카드 (키오스크 포함)</td>`+autoCell('al_i17',mm=>compute(mm).I17)+autoCell('al_j17',mm=>compute(mm).J17)+autoCell('al_k17',mm=>compute(mm).K17)+autoCell('al_l17',mm=>compute(mm).L17)+autoCell('al_m17',mm=>compute(mm).M17)+`</tr>
-    <tr><td class="lb">합계</td>`+autoCell('al_i18',mm=>compute(mm).I18,true)+autoCell('al_j18',mm=>compute(mm).J18,true)+autoCell('al_k18',mm=>compute(mm).K18,true)+autoCell('al_l18',mm=>compute(mm).L18,true)+autoCell('al_m18',mm=>compute(mm).M18,true)+`</tr>
+    <tr><td class="lb">마켓포스 카드</td>`+autoCell('al_i16',mm=>compute(mm).I17)+autoCell('al_j16',mm=>compute(mm).J17)+autoCell('al_k16',mm=>compute(mm).K17)+autoCell('al_l16',mm=>compute(mm).L17)+autoCell('al_m16',mm=>compute(mm).M17)+`</tr>
+    <tr><td class="lb">보자기포스 카드 (키오스크 포함)</td>`+autoCell('al_i17',mm=>compute(mm).I18)+autoCell('al_j17',mm=>compute(mm).J18)+autoCell('al_k17',mm=>compute(mm).K18)+autoCell('al_l17',mm=>compute(mm).L18)+autoCell('al_m17',mm=>compute(mm).M18)+`</tr>
+    <tr><td class="lb">합계</td>`+autoCell('al_i18',mm=>compute(mm).I19,true)+autoCell('al_j18',mm=>compute(mm).J19,true)+autoCell('al_k18',mm=>compute(mm).K19,true)+autoCell('al_l18',mm=>compute(mm).L19,true)+autoCell('al_m18',mm=>compute(mm).M19,true)+`</tr>
     <tr><td class="lb">국세청 카드매출 → 배분</td><td class="au redcell" data-ac="al_h19"></td><td class="au"></td><td class="au pinkcell" data-ac="al_k19"></td><td class="au pinkcell" data-ac="al_l19"></td><td class="au" style="text-align:left;color:var(--sub)">과세/면세 배분 결과</td></tr>
   </table>
   <table class="g" style="margin-top:8px"><tr><th style="width:160px">카드 과세분</th><th>공급가</th><th>부가세</th><th colspan="3"></th></tr>
     <tr><td class="lb">국세청 카드 과세분 <span class="tag" id="ntsEstTag">추정</span></td><td><input data-p="nts.cardGong" class="est" data-nullable="1"></td><td><input data-p="nts.cardBuga" class="est" data-nullable="1"></td><td class="au" colspan="3" style="text-align:left"><span class="hint">배분표의 과세 배분값으로 자동 계산 · 비우면 자동, 고치면 직접입력 · </span><span class="addrow" id="ntsReset">자동으로 되돌리기</span></td></tr>
-  </table></div>`;
+  </table>
+  <div class="hint">직접입력 시 제로페이 과세 추정분은 자동으로 보태져요. 그리고 외상 상환 카드결제(오케이포스 '비매출 승인 · 외상입금')가 국세청 카드에 껴 있어도 걱정하지 마세요 — 그만큼 확정표의 '소매'가 줄어들 뿐, 총매출(계)에 이중으로 잡히지 않아요. 외상 판매는 판 달의 '마켓포스 외상'에 이미 들어 있어요.</div></div>`;
   // ⑤ 스마트스토어
   h+=`<div class="card"><h2>⑤ 스마트스토어</h2>
   <table class="g"><tr><th style="width:160px">항목</th><th>과세</th><th>면세</th><th>계 (자동)</th><th colspan="2"></th></tr>
@@ -4516,6 +4624,7 @@ function renderInput(){
   h+=`<div class="card"><h2>⑥ 기타 (세금계산서) <small>매출확정에 직접 넣던 값</small></h2>
   <table class="g"><tr><th style="width:160px">항목</th><th>공급가</th><th>부가세</th><th>면세</th><th>계 (자동)</th><th></th></tr>
     <tr><td class="lb">기타 세금계산서</td>${inp('taxEtc.gong')}${inp('taxEtc.buga')}${inp('taxEtc.myeon')}`+autoCell('taxetc_t',mm=>mm.taxEtc.gong+mm.taxEtc.buga+mm.taxEtc.myeon)+blank(1)+`</tr>
+  <tr><td colspan="6" class="au" style="text-align:left;color:var(--sub);font-size:12px">기타 세금계산서는 <b>마켓포스 매출에 이미 포함(중복)된 세금계산서만</b> 적는 칸이에요 — 확정표에서 소계로부터 차감돼요. 마켓포스에 안 잡히는 거래처(농림부·네니아 등)는 ⑩ 기타 거래처 매출에 넣으세요. 거긴 확정표와 무관하고 보고앱 매출비교에만 합산돼요.</td></tr>
   </table></div>`;
   // ⑦ 꽃밥
   h+=`<div class="card"><h2>⑦ 꽃밥에피다 — 인사동 식당 <small>기록용 (확정표와 별도)</small></h2>
@@ -4658,7 +4767,7 @@ function renderInput(){
       const n=parseNum(ftIn.value);const total=n==null?0:Math.round(n);
       ftIn.value=total?fmt(total):'';
       const V=compute(m);
-      const fm=(V.M18>0)?Math.round(total*V.M16/V.M18):total;
+      const fm=(V.M19>0)?Math.round(total*V.M17/V.M19):total;
       m.misc.feeMarket=fm;m.misc.feeBojagi=total-fm;
       const a1=pg.querySelector('input[data-p="misc.feeMarket"]');if(a1)a1.value=fm?fmt(fm):'';
       const a2=pg.querySelector('input[data-p="misc.feeBojagi"]');if(a2)a2.value=(total-fm)?fmt(total-fm):'';
@@ -4675,6 +4784,8 @@ function renderInput(){
   pg.querySelectorAll("[data-buydel]").forEach(el=>el.addEventListener("click",()=>{const[key,i]=el.dataset.buydel.split('.');m[key].splice(+i,1);touch();renderInput();}));
   pg.querySelector("textarea[data-memo]").addEventListener("change",e=>{m.memo=e.target.value;touch();});
   const ntsReset=$("#ntsReset");if(ntsReset)ntsReset.addEventListener("click",()=>{m.nts.cardGong=null;m.nts.cardBuga=null;touch();renderInput();});
+  const apB=pg.querySelector(".apBtn");if(apB)apB.addEventListener("click",()=>{const w=document.getElementById("ap-wrap");if(w)w.style.display=w.style.display==='none'?'block':'none';});
+  const apG=pg.querySelector("#ap-wrap .apGo");if(apG)apG.addEventListener("click",()=>apParseClickW(document.getElementById("ap-wrap")));
   const ssReset=$("#ssReset");if(ssReset)ssReset.addEventListener("click",()=>{m.ss.split=null;touch();renderInput();});
   const spB=$("#ssPasteBtn");if(spB)spB.addEventListener("click",()=>{const b=$("#ssPasteBox");b.style.display=b.style.display==='none'?'block':'none';});
   const spA=$("#ssPasteApply");if(spA)spA.addEventListener("click",()=>{
@@ -4730,9 +4841,9 @@ function autofillEmpty(m){
   fill('ntsCardGong','ntsCardBuga',m.kkotbap.ntsCard,m.kkotbap);
   fill('ntsHyeonGong','ntsHyeonBuga',m.kkotbap.ntsHyeon,m.kkotbap);
 }
-AUTO.al_h19=mm=>compute(mm).H19;
-AUTO.al_k19=mm=>compute(mm).K19;
-AUTO.al_l19=mm=>compute(mm).L19;
+AUTO.al_h19=mm=>compute(mm).H20;
+AUTO.al_k19=mm=>compute(mm).K20;
+AUTO.al_l19=mm=>compute(mm).L20;
 function recalcAutos(){
   const m=MONTHS[CUR];
   $$("#cfm-root [data-ac]").forEach(td=>{const fn=AUTO[td.dataset.ac];if(fn)td.textContent=fmt(fn(m));});
@@ -4740,6 +4851,7 @@ function recalcAutos(){
 function refreshNtsTag(){
   const m=MONTHS[CUR],tag=$("#ntsEstTag");
   if(tag)tag.textContent=(m.nts.cardGong===null&&m.nts.cardBuga===null)?'추정':'직접입력';
+  const ztag=$("#zpVatTag");if(ztag)ztag.textContent=m.nts.zeropayVat==null?'추정':'정확';
 }
 function refreshValidWarns(){
   const m=MONTHS[CUR],d=derived(m);
@@ -4749,23 +4861,23 @@ function refreshValidWarns(){
   const el2=$("#vCorner");
   if(el2)el2.innerHTML=d.cashBojagi<0?`<div class="vwarn">⚠ 보자기 현금이 음수입니다 — 마켓포스분 계와 카드 보자기 값을 확인하세요</div>`:(m.bpos.marketpos>0?`<div class="vok">✓ 보자기 현금 자동 계산: ${fmt(d.cashBojagi)}원</div>`:'');
   const el3=$("#vSS");
-  if(el3){const V=compute(m);el3.innerHTML=(Math.abs(V.K27+V.K28+V.K29-V.K26)>2||Math.abs(V.L27+V.L28+V.L29-V.L26)>2)?`<div class="vwarn">⚠ 채널 배분 합이 과세/면세 총액과 다릅니다</div>`:'';}
+  if(el3){const V=compute(m);el3.innerHTML=(Math.abs(V.K28+V.K29+V.K30-V.K27)>2||Math.abs(V.L28+V.L29+V.L30-V.L27)>2)?`<div class="vwarn">⚠ 채널 배분 합이 과세/면세 총액과 다릅니다</div>`:'';}
 }
 
 /* ============ 확정 탭 ============ */
 const CF_ROWS=[
-  ["마켓포스 카드","3"],["마켓포스 현금","4"],["마켓포스 외상","5",{only:["B","F"]}],["마켓포스 포인트","6",{only:["F"]}],["마켓포스 제로페이·기타수단","6z",{only:["F"]}],
-  ["소계","7","sub"],["꽃밥 (세금계산서)","8"],["기타(세금계산서)","9"],["마켓포스매출 계","10","sub"],
+  ["마켓포스 카드","3"],["마켓포스 현금","4"],["마켓포스 외상","5",{only:["B","F"]}],["마켓포스 포인트","6",{only:["F"]}],["마켓포스 제로페이·기타수단","7",{only:["F"]}],
+  ["소계","8","sub"],["꽃밥 (세금계산서)","9"],["기타(세금계산서)","10"],["마켓포스매출 계","11","sub"],
   ["SP"],
-  ["보자기포스 현금","11"],["보자기포스 카드","12"],["키오스크","13"],["소계","14","sub"],["계","15","tot"],
+  ["보자기포스 현금","12"],["보자기포스 카드","13"],["키오스크","14"],["소계","15","sub"],["계","16","tot"],
   ["SP"],
-  ["국세청 카드","16"],["국세청 현영","17"],["소매","18","sub"],
+  ["국세청 카드","17"],["국세청 현영","18"],["소매","19","sub"],
   ["SP"],
-  ["보자기 카드","23"],["보자기 소매","24"],["보자기 계","25","sub"],
-  ["스마트스토어 카드","26"],["스마트스토어 현영","27"],["스마트스토어 소매","28"],["온라인 계","29","sub"],
-  ["마켓 카드","30"],["마켓 현영","31"],["마켓 소매","32"],["마켓 계","33","sub"],["합계","34","tot"],
+  ["보자기 카드","24"],["보자기 소매","25"],["보자기 계","26","sub"],
+  ["스마트스토어 카드","27"],["스마트스토어 현영","28"],["스마트스토어 소매","29"],["온라인 계","30","sub"],
+  ["마켓 카드","31"],["마켓 현영","32"],["마켓 소매","33"],["마켓 계","34","sub"],["합계","35","tot"],
   ["SP"],
-  ["쿠팡이츠 소매","37",{only:["B","C","D"]}]
+  ["쿠팡이츠 소매","38",{only:["B","C","D"]}]
 ];
 function renderConfirm(){
   const m=MONTHS[CUR],V=compute(m),pg=$("#pg-confirm");
@@ -4782,19 +4894,19 @@ function renderConfirm(){
     h+=`<tr${cls}><td class="lb">${lb}</td>${cell("B")}${cell("C")}${cell("D")}${cell("E")}${cell("F")}</tr>`;
   }
   h+=`</table>
-  <div class="hint">제로페이·위챗페이 등 기타수단결제(임의결제)는 소계와 합계에 원래부터 포함되어 있어요. 확정 엑셀(2606 양식)에는 별도 행이 없어서, 내려받은 엑셀에서는 소계에 합쳐진 채로 나옵니다.</div>
+  <div class="hint">제로페이·위챗페이 등 기타수단결제(임의결제)는 소계와 합계에 원래부터 포함되어 있어요. 내려받는 확정 엑셀에도 같은 자리에 제로페이 행이 들어갑니다.</div>
   <table class="cf" style="margin-top:12px;max-width:520px"><tr><th>판매수수료 배분</th><th>금액</th></tr>
-    <tr><td class="lb">마켓포스 카드 몫</td><td>${fmt(V.N16)}</td></tr>
-    <tr><td class="lb">보자기포스 카드 몫</td><td>${fmt(V.N17)}</td></tr>
-    <tr class="sub"><td class="lb">판매수수료 계</td><td>${fmt(V.N18)}</td></tr>
-    <tr><td class="lb">국세청 카드 총액</td><td>${fmt(V.H19)}</td></tr>
+    <tr><td class="lb">마켓포스 카드 몫</td><td>${fmt(V.N17)}</td></tr>
+    <tr><td class="lb">보자기포스 카드 몫</td><td>${fmt(V.N18)}</td></tr>
+    <tr class="sub"><td class="lb">판매수수료 계</td><td>${fmt(V.N19)}</td></tr>
+    <tr><td class="lb">국세청 카드 총액</td><td>${fmt(V.H20)}</td></tr>
   </table>
   <h2 style="margin-top:14px">카드 배분표 <small>국세청 카드매출 → 과세/면세 배분</small></h2>
   <table class="cf" style="max-width:720px"><tr><th>구분</th><th>공급가</th><th>부가세</th><th>과세 계</th><th>면세</th><th>계</th></tr>
-    <tr><td class="lb">마켓포스 카드</td><td>${fmt(V.I16)}</td><td>${fmt(V.J16)}</td><td>${fmt(V.K16)}</td><td>${fmt(V.L16)}</td><td>${fmt(V.M16)}</td></tr>
-    <tr><td class="lb">보자기포스 카드 (키오스크 포함)</td><td>${fmt(V.I17)}</td><td>${fmt(V.J17)}</td><td>${fmt(V.K17)}</td><td>${fmt(V.L17)}</td><td>${fmt(V.M17)}</td></tr>
-    <tr class="sub"><td class="lb">합계</td><td>${fmt(V.I18)}</td><td>${fmt(V.J18)}</td><td>${fmt(V.K18)}</td><td>${fmt(V.L18)}</td><td>${fmt(V.M18)}</td></tr>
-    <tr><td class="lb">국세청 카드매출 → 배분</td><td class="redcell">${fmt(V.H19)}</td><td></td><td class="pinkcell">${fmt(V.K19)}</td><td class="pinkcell">${fmt(V.L19)}</td><td></td></tr>
+    <tr><td class="lb">마켓포스 카드</td><td>${fmt(V.I17)}</td><td>${fmt(V.J17)}</td><td>${fmt(V.K17)}</td><td>${fmt(V.L17)}</td><td>${fmt(V.M17)}</td></tr>
+    <tr><td class="lb">보자기포스 카드 (키오스크 포함)</td><td>${fmt(V.I18)}</td><td>${fmt(V.J18)}</td><td>${fmt(V.K18)}</td><td>${fmt(V.L18)}</td><td>${fmt(V.M18)}</td></tr>
+    <tr class="sub"><td class="lb">합계</td><td>${fmt(V.I19)}</td><td>${fmt(V.J19)}</td><td>${fmt(V.K19)}</td><td>${fmt(V.L19)}</td><td>${fmt(V.M19)}</td></tr>
+    <tr><td class="lb">국세청 카드매출 → 배분</td><td class="redcell">${fmt(V.H20)}</td><td></td><td class="pinkcell">${fmt(V.K20)}</td><td class="pinkcell">${fmt(V.L20)}</td><td></td></tr>
   </table>
   <div style="margin-top:14px" class="flex"><button class="btn" id="btnXlsx">📥 이 달 확정 엑셀 다운로드</button><span class="hint">기존 매출확정 양식 그대로, 수식 포함으로 저장됩니다</span></div>
   <div class="err" id="xlsxErr" style="display:none"></div></div>`;
@@ -4814,7 +4926,7 @@ function renderMonths(){
   <table class="sum"><tr><th>월</th><th>꽃밥마켓<br>(마켓포스매출)</th><th>보자기꽃밥<br>(보자기포스)</th><th>꽃밥에피다<br>(인사동)</th><th>스마트스토어</th><th>세금계산서<br>(꽃밥+기타)</th><th>확정 합계</th></tr>`;
   for(const ym of yms){
     const m=MONTHS[ym],V=compute(m),kb=kkotbapCalc(m);
-    h+=`<tr><td class="lb" data-goym="${ym}">${ymLabel(ym)}${m.bpos&&m.bpos.coupangTemp?' ⏳':''}</td><td>${fmt(V.F10)}</td><td>${fmt(V.F14)}</td><td>${fmt(kb.all)}</td><td>${fmt(V.F29)}</td><td>${fmt(V.F8+V.F9)}</td><td><b>${fmt(V.F34)}</b></td></tr>`;
+    h+=`<tr><td class="lb" data-goym="${ym}">${ymLabel(ym)}${m.bpos&&m.bpos.coupangTemp?' ⏳':''}</td><td>${fmt(V.F11)}</td><td>${fmt(V.F15)}</td><td>${fmt(kb.all)}</td><td>${fmt(V.F30)}</td><td>${fmt(V.F9+V.F10)}</td><td><b>${fmt(V.F35)}</b></td></tr>`;
   }
   h+=`</table></div>`;
   // ── 이카운트 입력용 표 (현재 선택된 달) ──
@@ -4824,20 +4936,20 @@ function renderMonths(){
     const row=(lb,g,v,gw,my,gye,cls)=>`<tr${cls?` class="${cls}"`:''}><td class="lb">${lb}</td><td>${fmt(g)}</td><td>${fmt(v)}</td><td>${fmt(gw)}</td>${my===null?dash:`<td>${fmt(my)}</td>`}<td>${fmt(gye)}</td></tr>`;
     const r=n=>row.name;
     let e='';
-    e+=row('보자기 카드',V.B23,V.C23,V.D23,V.E23,V.F23);
-    e+=row('보자기 소매',V.B24,V.C24,V.D24,V.E24,V.F24);
-    e+=row('보자기 계',V.B25,V.C25,V.D25,V.E25,V.F25,'sub');
-    e+=row('스마트스토어 카드',V.B26,V.C26,V.D26,V.E26,V.F26);
-    e+=row('스마트스토어 현영',V.B27,V.C27,V.D27,V.E27,V.F27);
-    e+=row('스마트스토어 소매',V.B28,V.C28,V.D28,V.E28,V.F28);
-    e+=row('온라인 계',V.B29,V.C29,V.D29,V.E29,V.F29,'sub');
-    e+=row('마켓 카드',V.B30,V.C30,V.D30,V.E30,V.F30);
-    e+=row('마켓 현영',V.B31,V.C31,V.D31,V.E31,V.F31);
-    e+=row('마켓 소매',V.B32,V.C32,V.D32,V.E32,V.F32);
-    e+=row('마켓 계',V.B33,V.C33,V.D33,V.E33,V.F33,'sub');
-    e+=row('합계 (보자기+온라인+마켓)',V.B34,V.C34,V.D34,V.E34,V.F34,'tot');
+    e+=row('보자기 카드',V.B24,V.C24,V.D24,V.E24,V.F24);
+    e+=row('보자기 소매',V.B25,V.C25,V.D25,V.E25,V.F25);
+    e+=row('보자기 계',V.B26,V.C26,V.D26,V.E26,V.F26,'sub');
+    e+=row('스마트스토어 카드',V.B27,V.C27,V.D27,V.E27,V.F27);
+    e+=row('스마트스토어 현영',V.B28,V.C28,V.D28,V.E28,V.F28);
+    e+=row('스마트스토어 소매',V.B29,V.C29,V.D29,V.E29,V.F29);
+    e+=row('온라인 계',V.B30,V.C30,V.D30,V.E30,V.F30,'sub');
+    e+=row('마켓 카드',V.B31,V.C31,V.D31,V.E31,V.F31);
+    e+=row('마켓 현영',V.B32,V.C32,V.D32,V.E32,V.F32);
+    e+=row('마켓 소매',V.B33,V.C33,V.D33,V.E33,V.F33);
+    e+=row('마켓 계',V.B34,V.C34,V.D34,V.E34,V.F34,'sub');
+    e+=row('합계 (보자기+온라인+마켓)',V.B35,V.C35,V.D35,V.E35,V.F35,'tot');
     e+=`<tr class="sp"><td colspan="6"></td></tr>`;
-    e+=row('쿠팡이츠 소매',V.B37,V.C37,V.D37,null,V.D37);
+    e+=row('쿠팡이츠 소매',V.B38,V.C38,V.D38,null,V.D38);
     e+=`<tr class="sp"><td colspan="6"></td></tr>`;
     const smBuga=kb.somae-kb.somaeGong;
     e+=row('인사동 카드',m.kkotbap.ntsCardGong,m.kkotbap.ntsCardBuga,m.kkotbap.ntsCard,null,m.kkotbap.ntsCard);
@@ -4966,8 +5078,8 @@ async function resolveEmail(id){
   throw new Error("아이디 '"+id+"'를 찾을 수 없습니다");
 }
 /* ============ 엑셀 내보내기 ============ */
-const INPUT_CELLS=["B3","C3","E3","B4","C4","E4","F5","F6","B7","C7","E7","B8","C8","E8","B9","C9","E9","B11","C11","B12","C12","B13","C13","B16","C16","B17","C17","E17","H19","N18","I26","J26","K26","L26","I27","J27","K27","L27","M27","I28","J28","K28","L28","M28","I29","J29","K29","L29","M29","B37","C37"];
-const DONOR={B9:"B8",C9:"C8",E9:"E8",I28:"I27",J28:"J27",K28:"K27",L28:"L27",M28:"M27",L29:"L27",M29:"M27",I29:"I27",J29:"J27"};
+const INPUT_CELLS=["B3","C3","E3","B4","C4","E4","F5","F6","F7","B8","C8","E8","B9","C9","E9","B10","C10","E10","B12","C12","B13","C13","B14","C14","B17","C17","B18","C18","E18","H20","N19","I27","J27","K27","L27","I28","J28","K28","L28","M28","I29","J29","K29","L29","M29","I30","J30","K30","L30","M30","B38","C38"];
+const DONOR={B10:"B9",C10:"C9",E10:"E9",I29:"I28",J29:"J28",K29:"K28",L29:"L28",M29:"M28",L30:"L28",M30:"M28",I30:"I28",J30:"J28"};
 function b64ToU8(b64){const bin=atob(b64);const u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);return u8;}
 async function exportXlsx(){
   const m=MONTHS[CUR],V=compute(m);
