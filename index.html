@@ -3935,6 +3935,10 @@ function compute(m){
   V.B3=I.card.g;V.C3=I.card.v;V.E3=I.card.m;
   V.B4=I.cash.g;V.C4=I.cash.v;V.E4=I.cash.m;
   V.F5=m.market.credit;V.F6=m.market.point;V.F7=m.market.zeropay;
+  {const mkA=I.tot.g+I.tot.v+I.tot.m;
+   if(m.nts.zeropayVat!=null&&m.nts.zeropay===m.market.zeropay)V.D7=Math.min(m.nts.zeropayVat*11,V.F7);
+   else V.D7=mkA>0?Math.round(V.F7*(I.tot.g+I.tot.v)/mkA):0;
+   V.B7=exVat(V.D7);V.C7=V.D7-V.B7;V.E7=V.F7-V.D7;}
   V.B8=I.tot.g;V.C8=I.tot.v;V.E8=I.tot.m;
   V.B9=I.kb.g;V.C9=I.kb.v;V.E9=I.kb.m;
   V.B10=m.taxEtc.gong;V.C10=m.taxEtc.buga;V.E10=m.taxEtc.myeon;
@@ -3951,8 +3955,13 @@ function compute(m){
   V.B38=m.bpos.coupangGong;V.C38=m.bpos.coupangBuga;
   V.D3=V.B3+V.C3;V.F3=V.D3+V.E3;
   V.D4=V.B4+V.C4;V.F4=V.D4+V.E4;V.G4=V.E3+V.E4;
-  V.B5=V.F5+V.F6;
   V.D8=V.B8+V.C8;V.F8=V.D8+V.E8;V.G8=V.F3+V.F4+V.F5+V.F6+V.F7;
+  {/* 외상·포인트 과세/면세 = 소계에서 카드·현금·기타수단을 뺀 나머지 (정확) */
+   const remD=V.D8-V.D3-V.D4-V.D7,remB=V.B8-V.B3-V.B4-V.B7,t56=V.F5+V.F6;
+   V.D5=t56>0?Math.round(remD*V.F5/t56):0;V.D6=remD-V.D5;
+   V.B5=t56>0?Math.round(remB*V.F5/t56):0;V.B6=remB-V.B5;
+   V.C5=V.D5-V.B5;V.E5=V.F5-V.D5;
+   V.C6=V.D6-V.B6;V.E6=V.F6-V.D6;}
   V.D9=V.B9+V.C9;V.F9=V.D9+V.E9;
   V.D10=V.B10+V.C10;V.F10=V.D10+V.E10;
   for(const c of["B","C","D","E","F"])V[c+"11"]=V[c+"8"]-V[c+"9"]-V[c+"10"];
@@ -3975,7 +3984,7 @@ function compute(m){
   V.L20=V.M19>0?V.H20*V.L19/V.M19:0;
   for(const c of["B","C","D","E"])V[c+"24"]=V[c+"13"]+V[c+"14"];
   V.F24=V.F13+V.F14;
-  for(const c of["B","C","D","E"])V[c+"25"]=V[c+"12"]+V[c+"13"];
+  for(const c of["B","C","D","E"])V[c+"25"]=V[c+"12"]; /* 보자기 소매 = 보자기포스 현금만 (카드분 이중계상 제거) */
   V.F25=V.D25+V.E25;
   for(const c of["B","C","D","E","F"])V[c+"26"]=V[c+"24"]+V[c+"25"];
   V.M27=V.K27+V.L27;
@@ -4924,7 +4933,7 @@ function refreshValidWarns(){
 
 /* ============ 확정 탭 ============ */
 const CF_ROWS=[
-  ["마켓포스 카드","3"],["마켓포스 현금","4"],["마켓포스 외상","5",{only:["B","F"]}],["마켓포스 포인트","6",{only:["F"]}],["마켓포스 제로페이·기타수단","7",{only:["F"]}],
+  ["마켓포스 카드","3"],["마켓포스 현금","4"],["마켓포스 외상 <span class=\"tag\">배분</span>","5"],["마켓포스 포인트 <span class=\"tag\">배분</span>","6"],["마켓포스 제로페이·기타수단 <span class=\"tag\">배분</span>","7"],
   ["소계","8","sub"],["꽃밥 (세금계산서)","9"],["기타(세금계산서)","10"],["마켓포스매출 계","11","sub"],
   ["SP"],
   ["보자기포스 현금","12"],["보자기포스 카드","13"],["키오스크","14"],["소계","15","sub"],["계","16","tot"],
@@ -4967,8 +4976,17 @@ function cfmVerifyHtml(m){
       '보자기 계 + 온라인 계 + 마켓 계 ↔ 위쪽 표의 계 — 나눈 걸 다시 합쳐 확인');
   add('국세청 카드+현영+소매 = 전체 합계',
       V.F17+V.F18+V.F19, V.F16, '카드로 잡힌 것, 현금영수증, 소매(나머지)를 합치면 전체와 같아야 해요');
+  add('세금계산서 면세가 외상 쪽 면세 안에 들어가나',
+      Math.min(I.kb.m,V.E5+V.E6+V.E7), I.kb.m,
+      '세금계산서(계좌이체=외상)의 면세 ↔ 외상·포인트·기타수단에 배분된 면세 — 왼쪽이 작으면 포스가 외상 면세를 덜 잡은 거예요',0- -2);
+  add('보자기 계 = 보자기 실제 매출',
+      V.F26, V.F15, '사업부 나누기의 보자기 계 ↔ 보자기포스 소계(현금+카드+키오스크) — 예전 엑셀에선 보자기포스 카드가 이중으로 들어가 달랐어요');
+  add('마켓 계 + 온라인 계 = 마켓포스매출 계',
+      V.F34+V.F30, V.F11, '사업부로 나눈 마켓+온라인을 합치면 위쪽 마켓포스매출 계와 같아야 해요');
   const smOk=V.F19>=0&&V.D19>=-2&&V.E19>=-2;
   rows.push({name:'소매가 음수가 아닌지',a:V.F19,b:0,diff:null,ok:smOk,note:'소매 계 '+fmt(V.F19)+' · 과세 '+fmt(V.D19)+' · 면세 '+fmt(V.E19)});
+  const mkOk=V.F34>=0&&V.F33>=-2;
+  rows.push({name:'마켓 소매가 음수가 아닌지',a:V.F33,b:0,diff:null,ok:mkOk,note:'마켓 소매 '+fmt(V.F33)+' · 마켓 계 '+fmt(V.F34)});
   /* 참고 정보 (틀림이 아니라 차이 설명) */
   const infos=[];
   const gap=V.H20-V.M19;
@@ -4999,7 +5017,7 @@ function cfmVerifyHtml(m){
   return h;
 }
 function renderConfirm(){
-  const m=MONTHS[CUR],V=compute(m),pg=$("#pg-confirm");
+  const m=MONTHS[CUR],V=compute(m),I=deriveInputs(m),pg=$("#pg-confirm");
   const warns=validations(m);
   let h='';
   h+=warns.length?`<div class="warnbox"><h3>⚠ 확인 필요 ${warns.length}건</h3><ul>${warns.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:`<div class="okbox">✅ 검증 통과 — 입력값에 문제가 발견되지 않았습니다.</div>`;
@@ -5013,7 +5031,7 @@ function renderConfirm(){
     h+=`<tr${cls}><td class="lb">${lb}</td>${cell("B")}${cell("C")}${cell("D")}${cell("E")}${cell("F")}</tr>`;
   }
   h+=`</table>
-  <div class="hint">제로페이·위챗페이 등 기타수단결제(임의결제)는 소계와 합계에 원래부터 포함되어 있어요. 내려받는 확정 엑셀에도 같은 자리에 제로페이 행이 들어갑니다.</div>
+  <div class="hint">제로페이·기타수단은 마켓 비율(또는 입력한 부가세×11)로, 외상·포인트는 소계에서 카드·현금·기타수단을 뺀 <b>나머지</b>로 과세/면세를 나눠 보여줘요('배분' 표시). 이제 카드부터 제로페이까지 다섯 행을 세로로 더하면 각 열이 소계와 정확히 맞아요.</div>
   ${(()=>{const I=deriveInputs(m);return (I.estCapped&&m.nts.cardGong==null)?`<div class="hint">ℹ️ 국세청 카드의 면세 몫을 남은 면세(${fmt(I.availMyeon)}원)까지로 제한했어요 — 국세청 카드매출에는 외상 상환처럼 이번 달 매출이 아닌 과세 금액이 껴 있어서, 비율로만 나누면 면세가 실제보다 커지기 때문이에요. 그래서 소매 면세는 0으로 표시됩니다 (소매 합계는 그대로예요).</div>`:'';})()}
   <table class="cf" style="margin-top:12px;max-width:520px"><tr><th>판매수수료 배분</th><th>금액</th></tr>
     <tr><td class="lb">마켓포스 카드 몫</td><td>${fmt(V.N17)}</td></tr>
@@ -5028,6 +5046,15 @@ function renderConfirm(){
     <tr class="sub"><td class="lb">합계</td><td>${fmt(V.I19)}</td><td>${fmt(V.J19)}</td><td>${fmt(V.K19)}</td><td>${fmt(V.L19)}</td><td>${fmt(V.M19)}</td></tr>
     <tr><td class="lb">국세청 카드매출 → 배분</td><td class="redcell">${fmt(V.H20)}</td><td></td><td class="pinkcell">${fmt(V.K20)}</td><td class="pinkcell">${fmt(V.L20)}</td><td></td></tr>
   </table>
+  <h2 style="margin-top:14px">제로페이·기타수단 배분표 <small>과세/면세를 나누는 기준</small></h2>
+  <table class="cf" style="max-width:760px"><tr><th>구분</th><th>공급가</th><th>부가세</th><th>과세 계</th><th>면세</th><th>계</th></tr>
+    <tr><td class="lb">확정표 제로페이 행 (포스 기타수단)</td><td>${fmt(V.B7)}</td><td>${fmt(V.C7)}</td><td>${fmt(V.D7)}</td><td>${fmt(V.E7)}</td><td>${fmt(V.F7)}</td></tr>
+    <tr><td class="lb">국세청 제로페이·기타수단 (④ 입력)</td><td>${fmt(I.zpG)}</td><td>${fmt(I.zpV)}</td><td>${fmt(I.zpTax)}</td><td>${fmt(m.nts.zeropay-I.zpTax)}</td><td>${fmt(m.nts.zeropay)}</td></tr>
+  </table>
+  <div class="hint">${m.nts.zeropayVat==null
+    ?`배분 기준: <b>마켓 비율 추정</b> — 마켓포스 매출의 과세 비중 ${(()=>{const a=deriveInputs(m).tot,t=a.g+a.v+a.m;return t>0?Math.round((a.g+a.v)/t*1000)/10:0;})()}%로 과세/면세를 나눠요. (④ 국세청의 '부가세 합' 칸을 채우면 부가세×11로 정확 배분)`
+    :`배분 기준: <b>부가세 직접입력(정확)</b> — 과세 = 부가세 ${fmt(m.nts.zeropayVat)} × 11.`}
+  국세청 줄은 '국세청 카드 과세분'을 <b>직접 입력</b>했을 때 그 위에 보태지는 값이에요. 지금처럼 <b>추정</b> 모드일 땐 국세청 카드 총액(제로페이 포함)을 통째로 비율 배분하므로 따로 보태지 않아요. 확정 엑셀에도 제로페이·외상·포인트의 배분값이 그대로 내려가요.</div>
   <div style="margin-top:14px" class="flex"><button class="btn" id="btnVerify">🔍 검증하기</button><button class="btn" id="btnXlsx">📥 이 달 확정 엑셀 다운로드</button><span class="hint">검증하기 = 붙여넣은 자료끼리 교차 확인 + 숫자 계산 과정 풀이</span></div>
   <div id="cfmVfy"></div>
   <div class="err" id="xlsxErr" style="display:none"></div></div>`;
@@ -5204,7 +5231,7 @@ async function resolveEmail(id){
   throw new Error("아이디 '"+id+"'를 찾을 수 없습니다");
 }
 /* ============ 엑셀 내보내기 ============ */
-const INPUT_CELLS=["B3","C3","E3","B4","C4","E4","F5","F6","F7","B8","C8","E8","B9","C9","E9","B10","C10","E10","B12","C12","B13","C13","B14","C14","B17","C17","B18","C18","E18","H20","N19","I27","J27","K27","L27","I28","J28","K28","L28","M28","I29","J29","K29","L29","M29","I30","J30","K30","L30","M30","B38","C38"];
+const INPUT_CELLS=["B3","C3","E3","B4","C4","E4","B5","C5","D5","E5","F5","B6","C6","D6","E6","F6","B7","C7","D7","E7","F7","B8","C8","E8","B9","C9","E9","B10","C10","E10","B12","C12","B13","C13","B14","C14","B17","C17","B18","C18","E18","H20","N19","I27","J27","K27","L27","I28","J28","K28","L28","M28","I29","J29","K29","L29","M29","I30","J30","K30","L30","M30","B38","C38"];
 const DONOR={B10:"B9",C10:"C9",E10:"E9",I29:"I28",J29:"J28",K29:"K28",L29:"L28",M29:"M28",L30:"L28",M30:"M28",I30:"I28",J30:"J28"};
 function b64ToU8(b64){const bin=atob(b64);const u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);return u8;}
 async function exportXlsx(){
