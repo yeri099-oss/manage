@@ -1664,59 +1664,264 @@ function xlsSideBySide(a,b,name,gapCols){
   const rowH=rows.map((_,ri)=>Math.max(ah[ri]||0,bh[ri]||0)||null);
   return {name,rows,merges,widths,rowH};
 }
+const SALES_TPL_B64="";
+function tplB64U8(b64){const bin=atob(b64);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u;}
+function tplColNum(L){let n=0;for(const ch of L)n=n*26+(ch.charCodeAt(0)-64);return n;}
+const TPL_NS="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 async function exportSalesAll(){
-  const real=makeWorkbook;
-  const uiBackup={ce:S.ui.compareEntity,ay:S.ui.agencyYear};
   try{
-    toast("엑셀 파일 만드는 중… (시트 7개)");
-    await loadScript(XLS_URL);
-    const grabbed=[];
-    makeWorkbook=async(sheets)=>{grabbed.push(...sheets);};
-    /* ① 매출비교: 사업장별 블록 세로 스택 */
-    const cmpBlocks=[];
-    for(const e of SC_ENTITIES.filter(x=>!x.computed)){
-      grabbed.length=0;
-      S.ui.compareEntity=e.key;
-      try{await expCompare();}catch(err){console.warn(err);}
-      if(grabbed[0]&&grabbed[0].rows.length>2)cmpBlocks.push(grabbed[0]);
+    toast("엑셀 파일 만드는 중… (원본 양식에 값 채우기)");
+    if(typeof JSZip==="undefined")throw new Error("파일 모듈이 아직 로드되지 않았어요 — 새로고침 후 다시 시도해주세요");
+    const zip=await JSZip.loadAsync(tplB64U8(SALES_TPL_B64));
+    const parser=new DOMParser(),ser=new XMLSerializer();
+    const SST=[...parser.parseFromString(await zip.file("xl/sharedStrings.xml").async("string"),"application/xml").getElementsByTagName("si")].map(x=>x.textContent);
+    const notes=[];
+    async function openSheet(path){
+      const doc=parser.parseFromString(await zip.file(path).async("string"),"application/xml");
+      const rows={},cells={};
+      for(const r of doc.getElementsByTagName("row"))rows[r.getAttribute("r")]=r;
+      for(const c of doc.getElementsByTagName("c"))cells[c.getAttribute("r")]=c;
+      function ensure(addr){
+        if(cells[addr])return cells[addr];
+        const rn=addr.replace(/\D/g,""),col=addr.replace(/\d+/g,"");
+        let row=rows[rn];
+        if(!row){
+          row=doc.createElementNS(TPL_NS,"row");row.setAttribute("r",rn);
+          const sd=doc.getElementsByTagName("sheetData")[0];let ref=null;
+          for(const rr of sd.children){if(parseInt(rr.getAttribute("r"))>+rn){ref=rr;break;}}
+          sd.insertBefore(row,ref);rows[rn]=row;
+        }
+        const cel=doc.createElementNS(TPL_NS,"c");cel.setAttribute("r",addr);
+        const cn=tplColNum(col);let ref=null;
+        for(const cc of row.children){if(tplColNum(cc.getAttribute("r").replace(/\d+/g,""))>cn){ref=cc;break;}}
+        row.insertBefore(cel,ref);cells[addr]=cel;return cel;
+      }
+      const wipe=cel=>{for(const tag of["f","v","is"])for(const x of[...cel.getElementsByTagName(tag)])cel.removeChild(x);cel.removeAttribute("t");};
+      return {
+        doc,
+        setN(addr,v){if(v==null||v==="")return;const cel=ensure(addr);wipe(cel);const vv=doc.createElementNS(TPL_NS,"v");vv.textContent=String(Math.round(v));cel.appendChild(vv);},
+        setT(addr,t){if(t==null||t==="")return;const cel=ensure(addr);wipe(cel);cel.setAttribute("t","inlineStr");const is=doc.createElementNS(TPL_NS,"is"),tt=doc.createElementNS(TPL_NS,"t");tt.setAttribute("xml:space","preserve");tt.textContent=t;is.appendChild(tt);cel.appendChild(is);},
+        txt(addr){const c=cells[addr];if(!c)return"";const t=c.getAttribute("t");
+          if(t==="s"){const v=c.getElementsByTagName("v")[0];return v?(SST[+v.textContent]||""):"";}
+          if(t==="inlineStr")return c.textContent;
+          const v=c.getElementsByTagName("v")[0];return v?v.textContent:"";},
+        async save(){let x=ser.serializeToString(doc);if(!x.startsWith("<?xml"))x='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n'+x;zip.file(path,x);}
+      };
     }
-    const cmp=cmpBlocks.length?xlsStack(cmpBlocks,"매출비교",1):null;
-    /* ② 월별 */
-    grabbed.length=0;try{await expMonthly();}catch(e){console.warn(e);}
-    const monthly=grabbed[0]?{...grabbed[0],name:"월별"}:null;
-    /* ③ 일평균 */
-    grabbed.length=0;try{await expDaily();}catch(e){console.warn(e);}
-    const daily=grabbed[0]?{...grabbed[0],name:"일평균"}:null;
-    /* ④ 마켓 + 정육 (한 시트에 나란히 — 원본 양식) */
-    grabbed.length=0;try{await expMarket();}catch(e){console.warn(e);}
-    const mk=grabbed[0];
-    grabbed.length=0;try{await expMeat();}catch(e){console.warn(e);}
-    const mt=grabbed[0];
-    const market=xlsSideBySide(mk,mt,"마켓",1);
-    /* ⑤⑥ 보자기 (현재 선택된 달 기준) */
-    grabbed.length=0;try{await expBojagiMenu();}catch(e){console.warn(e);}
-    const bm=grabbed[0]?{...grabbed[0],name:"보자기메뉴별"}:null;
-    grabbed.length=0;try{await expBojagiDrinks();}catch(e){console.warn(e);}
-    const bd=grabbed[0]?{...grabbed[0],name:"보자기주류별"}:null;
-    /* ⑦ 판매대행: 연도 스택 (최신이 위) */
-    const agBlocks=[];
-    for(const y of yearsOf("agency").map(String).sort((a,b)=>b-a)){
-      grabbed.length=0;
-      S.ui.agencyYear=y;
-      try{await expAgency();}catch(err){console.warn(err);}
-      if(grabbed[0]&&grabbed[0].rows.length>2)agBlocks.push(grabbed[0]);
+    /* ── 매출비교 (sheet1): 연도 열 고정 매핑, 블록1=꽃밥이야기(5~16행), 블록2=꽃밥에피다(22~33행) ── */
+    {
+      const sh=await openSheet("xl/worksheets/sheet1.xml");
+      const YC={ "2020":"B","2021":"C","2022":"E","2023":"G","2024":"I","2025":"K","2026":"M" };
+      const blocks=[{r0:5,ent:"total"},{r0:22,ent:"epida"}];
+      for(const b of blocks)for(const y in YC)MONTHS.forEach((m,i)=>{
+        const v=scGet(y,m,b.ent);
+        if(v!=null)sh.setN(YC[y]+(b.r0+i),v);
+      });
+      await sh.save();
     }
-    const agency=agBlocks.length?xlsStack(agBlocks,"판매대행",1):null;
-    makeWorkbook=real;
-    const sheets=[cmp,monthly,daily,market,bm,bd,agency].filter(Boolean);
-    if(!sheets.length){toast("내보낼 데이터가 없어요",true);return;}
-    const y=S.ui.monthlyYear||latestYearOf("monthly")||new Date().getFullYear();
-    await makeWorkbook(sheets,`매출현황 ${String(y).slice(2)}${String(new Date().getMonth()+1).padStart(2,"0")}.xlsx`);
-  }catch(e){console.error(e);toast(e.message||"엑셀 생성 실패",true);
-  }finally{
-    makeWorkbook=real;
-    S.ui.compareEntity=uiBackup.ce;S.ui.agencyYear=uiBackup.ay;
-  }
+    /* ── 월별 (sheet2) ── */
+    const yearM=latestYearOf("monthly");
+    {
+      const sh=await openSheet("xl/worksheets/sheet2.xml");
+      sh.setT("A1",`${yearM}년 월별 매출현황 `);
+      MONTHS.forEach((m,i)=>{
+        const r=5+i,c=monthlyCalc(yearM,m);
+        sh.setN("B"+r,c.insadong);sh.setN("C"+r,c.market);sh.setN("D"+r,c.online);sh.setN("E"+r,c.bojagi);
+        if(c.note)sh.setT("H"+r,c.note);
+      });
+      await sh.save();
+    }
+    /* ── 일평균 (sheet3) ── */
+    {
+      const year=latestYearOf("dailyAvg"),py=year-1;
+      const sh=await openSheet("xl/worksheets/sheet3.xml");
+      [["B4",py],["C4",year],["D4",py],["E4",year],["F4",py],["G4",year],["H4",py],["I4",year]].forEach(([a,v])=>sh.setN(a,v));
+      MONTHS.forEach((m,i)=>{
+        const r=5+i;
+        const cols={insadong:["B","C"],market:["D","E"],bojagi:["F","G"]};
+        for(const k in cols){
+          const pv=dailyAvgOf(py,m,k),cv=dailyAvgOf(year,m,k);
+          if(pv!=null)sh.setN(cols[k][0]+r,pv);
+          if(cv!=null)sh.setN(cols[k][1]+r,cv);
+        }
+        const days=S.data.dailyAvg[year]?.days?.[m]||{};
+        const note=S.data.dailyAvg[year]?.notes?.[m]||"";
+        if(note)sh.setT("J"+r,note);
+        if(days.market!=null)sh.setN("K"+r,days.market);
+        if(days.insadong!=null)sh.setN("L"+r,days.insadong);
+      });
+      await sh.save();
+    }
+    /* ── 마켓+정육 (sheet4) ── */
+    {
+      const year=latestYearOf("marketDetail");
+      const sh=await openSheet("xl/worksheets/sheet4.xml");
+      MONTHS.forEach((m,i)=>{
+        const r=4+i,c=marketCalc(year,m);
+        sh.setN("B"+r,c.total);sh.setN("C"+r,c.internal);sh.setN("D"+r,c.other);
+        if(c.note)sh.setT("G"+r,c.note);
+        const d=(S.data.marketDetail[year]?.months||{})[m]||{};
+        sh.setN("J"+r,d.hanwoo);sh.setN("K"+r,d.pork);
+      });
+      await sh.save();
+    }
+    /* ── 판매대행 (sheet5): 올해 블록(4~15행)만, 채널명으로 열 매칭 ── */
+    {
+      const year=latestYearOf("agency");
+      const Y=S.data.agency[year]||{deliveryChannels:[],onlineChannels:[],months:{}};
+      const sh=await openSheet("xl/worksheets/sheet5.xml");
+      const colBy={};
+      for(const L of["B","C","D","E","F","G","H","I","J"]){const t=sh.txt(L+"3").trim();if(t&&t!=="소계")colBy[t]=L;}
+      const miss=new Set();
+      MONTHS.forEach((m,i)=>{
+        const r=4+i,md=Y.months[m]||{delivery:{},online:{}};
+        for(const grp of["delivery","online"])for(const ch in (md[grp]||{})){
+          const L=colBy[ch];
+          if(L)sh.setN(L+r,md[grp][ch]);
+          else if(md[grp][ch])miss.add(ch);
+        }
+      });
+      if(miss.size)notes.push("판매대행: 원본 양식에 없는 채널이라 못 넣은 항목 — "+[...miss].join(", "));
+      await sh.save();
+    }
+    /* ── 보자기 메뉴별/주류별: 스타일 병합 후 시트 삽입 ── */
+    {
+      let st=await zip.file("xl/styles.xml").async("string");
+      const cnt=(tag)=>{const m=st.match(new RegExp('<'+tag+' count="(\\d+)"'));return m?+m[1]:0;};
+      const baseF=cnt("fonts"),baseL=cnt("fills"),baseB=cnt("borders"),baseX=cnt("cellXfs");
+      /* 폰트 3, 채움 3 */
+      st=st.replace(/(<fonts count=")(\d+)(")/,(m,a,n,b2)=>a+(+n+3)+b2)
+           .replace(/<\/fonts>/,'<font><b/><sz val="14"/><name val="맑은 고딕"/></font><font><b/><sz val="11"/><name val="맑은 고딕"/></font><font><sz val="10"/><name val="맑은 고딕"/></font></fonts>')
+           .replace(/(<fills count=")(\d+)(")/,(m,a,n,b2)=>a+(+n+3)+b2)
+           .replace(/<\/fills>/,'<fill><patternFill patternType="solid"><fgColor rgb="FFFBE5D6"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE2EFDA"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF2F2F2"/></patternFill></fill></fills>');
+      const F={title:baseF,head:baseF+1,data:baseF+2};
+      const L={none:0,orange:baseL,green:baseL+1,gray:baseL+2};
+      /* 테두리: thin 기본 + medium 조합 */
+      const comboList=["","l","r","t","b","lr","lt","rt","lb","rb","tb","lrt","ltb","rtb","lrtb","tr"];
+      const bXml=comboList.map(cb=>{
+        const side=(k,ch)=>cb.indexOf(ch)>=0?`<${k} style="medium"><color rgb="FF000000"/></${k}>`:`<${k} style="thin"><color rgb="FFBFBFBF"/></${k}>`;
+        return `<border>${side("left","l")}${side("right","r")}${side("top","t")}${side("bottom","b")}<diagonal/></border>`;
+      }).join("");
+      st=st.replace(/(<borders count=")(\d+)(")/,(m,a,n,b2)=>a+(+n+comboList.length)+b2).replace(/<\/borders>/,bXml+"</borders>");
+      const B=cb=>baseB+comboList.indexOf(cb.split("").sort().join("")===cb?cb:cb); /* 정규화 생략: comboList 그대로 사용 */
+      const bIdx=cb=>{const i=comboList.indexOf(cb);return baseB+(i<0?0:i);};
+      /* cellXfs 관리자 */
+      const xfMap={},xfList=[];
+      function XF2(font,fill,border,fmt,align){
+        const key=[font,fill,border,fmt,align].join("|");
+        if(xfMap[key]!=null)return xfMap[key];
+        const al=align==="c"?'<alignment horizontal="center" vertical="center"/>':align==="l"?'<alignment horizontal="left" vertical="center"/>':align==="r"?'<alignment horizontal="right" vertical="center"/>':"";
+        xfList.push(`<xf numFmtId="${fmt}" fontId="${font}" fillId="${fill}" borderId="${border}" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">${al}</xf>`);
+        return xfMap[key]=baseX+xfList.length-1;
+      }
+      function bojagiXml(kind){
+        const col=kind==="menu"?"bojagiMenu":"bojagiDrinks";
+        const year=S.ui.bojagiYear||latestYearOf(col);
+        const base=kind==="menu"?S.data.menuItems:S.data.drinkItems;
+        const items=[...base];
+        const mdAll=S.data[col][year]?.months||{};
+        for(const m in mdAll)for(const id in mdAll[m])if(!items.some(x=>x.id===id))items.push({id,cat:"기타",name:"(삭제된 메뉴)"});
+        const monthsD=MONTHS.filter(m=>Object.keys(mdAll[m]||{}).length).sort((x,y)=>Number(y)-Number(x));
+        if(!monthsD.length)return null;
+        const bands=bojagiBandColor(items);
+        const W=5,lastC=2+monthsD.length*W-1;
+        const tot={};
+        for(const m of monthsD){let t={k:0,p:0,d:0,sum:0};for(const id in (mdAll[m]||{})){const q=mdAll[m][id];t.k+=q.k||0;t.p+=q.p||0;t.d+=q.d||0;}t.sum=t.k+t.p+t.d;tot[m]=t;}
+        const R=[];const MG=[];
+        const cell=(v,xf,txt)=>({v,xf,txt});
+        const push=(cellsArr,ht)=>R.push({cells:cellsArr,ht});
+        /* 제목 */
+        push([cell(`${year}년 보자기 ${kind==="menu"?"메뉴별":"주류·음료별"} 판매현황 (단위: 개)`,XF2(F.title,L.none,bIdx("lrtb"),0,"c"),true)],45);
+        MG.push([0,0,0,lastC]);
+        /* 머리글 */
+        const h1=[cell("",XF2(F.head,L.gray,bIdx("lt"),0,"c"),true),cell("",XF2(F.head,L.gray,bIdx("rt"),0,"c"),true)];
+        const h2=[cell("",XF2(F.head,L.gray,bIdx("lb"),0,"c"),true),cell("",XF2(F.head,L.gray,bIdx("rb"),0,"c"),true)];
+        monthsD.forEach((m,bi)=>{
+          for(let i=0;i<W;i++){
+            h1.push(cell(i===0?m+"월":"",XF2(F.head,L.gray,bIdx(i===W-1?"tr":"t"),0,"c"),true));
+            h2.push(cell(["키오스크","포스","배달","소계","점유율"][i],XF2(F.head,L.gray,bIdx(i===W-1?"r":""),0,"c"),true));
+          }
+          MG.push([1,2+bi*W,1,2+bi*W+W-1]);
+        });
+        push(h1,16.5);push(h2,16.5);
+        MG.push([1,0,2,1]);
+        /* 데이터 */
+        let ri=3,gi=0;
+        const cats=[...new Set(items.map(i=>i.cat))];
+        for(const cat of cats){
+          const catItems=items.filter(i=>i.cat===cat);
+          if(!catItems.length)continue;
+          const s0=ri;
+          catItems.forEach((it,ci)=>{
+            const fl=bands[gi]?L.green:L.none;gi++;
+            const top=ci===0?"t":"";
+            const row=[
+              cell(ci===0?cat:"",XF2(F.data,L.none,bIdx(("lr"+top)),0,"c"),true),
+              cell(it.name,XF2(F.data,fl,bIdx(("lr"+top)),0,"l"),true)
+            ];
+            monthsD.forEach(m=>{
+              const q=(mdAll[m]||{})[it.id];
+              const sum=q?(q.k||0)+(q.p||0)+(q.d||0):null;
+              row.push(cell(q?q.k:null,XF2(F.data,fl,bIdx(top||""),3,"r")));
+              row.push(cell(q?q.p:null,XF2(F.data,fl,bIdx(top||""),3,"r")));
+              row.push(cell(q?q.d:null,XF2(F.data,fl,bIdx(top||""),3,"r")));
+              row.push(cell(sum,XF2(F.head,fl,bIdx(top||""),3,"r")));
+              row.push(cell(sum!=null&&tot[m].sum?sum/tot[m].sum:null,XF2(F.data,fl,bIdx(("r"+top)),9,"c")));
+            });
+            push(row,16.5);ri++;
+          });
+          if(ri-1>s0)MG.push([s0,0,ri-1,0]);
+        }
+        /* 합계 */
+        const tr=[cell("합계",XF2(F.head,L.orange,bIdx("ltb"),0,"c"),true),cell("",XF2(F.head,L.orange,bIdx("rtb"),0,"c"),true)];
+        monthsD.forEach(m=>{
+          tr.push(cell(tot[m].k,XF2(F.head,L.orange,bIdx("tb"),3,"r")));
+          tr.push(cell(tot[m].p,XF2(F.head,L.orange,bIdx("tb"),3,"r")));
+          tr.push(cell(tot[m].d,XF2(F.head,L.orange,bIdx("tb"),3,"r")));
+          tr.push(cell(tot[m].sum,XF2(F.head,L.orange,bIdx("tb"),3,"r")));
+          tr.push(cell(1,XF2(F.head,L.orange,bIdx("rtb"),9,"c")));
+        });
+        push(tr,16.5);
+        MG.push([ri,0,ri,1]);
+        /* XML */
+        const widths=[7.2,17.5];monthsD.forEach(()=>widths.push(6.2,6.2,6.2,6.8,6.8));
+        let x='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols>'
+          +widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("")+'</cols><sheetData>';
+        R.forEach((row,ri2)=>{
+          x+=`<row r="${ri2+1}" ht="${row.ht}" customHeight="1">`;
+          row.cells.forEach((c,ci)=>{
+            if(c.v==null&&!c.txt&&c.v!==0){x+=`<c r="${pnlColL(ci)+(ri2+1)}" s="${c.xf}"/>`;return;}
+            const ref=pnlColL(ci)+(ri2+1);
+            if(c.txt)x+=`<c r="${ref}" s="${c.xf}" t="inlineStr"><is><t xml:space="preserve">${pnlXEsc(c.v==null?"":c.v)}</t></is></c>`;
+            else x+=`<c r="${ref}" s="${c.xf}"><v>${c.v}</v></c>`;
+          });
+          x+='</row>';
+        });
+        x+='</sheetData><mergeCells count="'+MG.length+'">'+MG.map(m=>`<mergeCell ref="${pnlColL(m[1])}${m[0]+1}:${pnlColL(m[3])}${m[2]+1}"/>`).join("")+'</mergeCells><pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/></worksheet>';
+        return x;
+      }
+      const menuXml=bojagiXml("menu"),drinkXml=bojagiXml("drinks");
+      if(xfList.length)st=st.replace(/(<cellXfs count=")(\d+)(")/,(m,a,n,b2)=>a+(+n+xfList.length)+b2).replace(/<\/cellXfs>/,xfList.join("")+"</cellXfs>");
+      zip.file("xl/styles.xml",st);
+      let wbx=await zip.file("xl/workbook.xml").async("string");
+      let rlx=await zip.file("xl/_rels/workbook.xml.rels").async("string");
+      let ctx=await zip.file("[Content_Types].xml").async("string");
+      let ins="";
+      if(menuXml){zip.file("xl/worksheets/sheet6.xml",menuXml);ins+='<sheet name="보자기메뉴별" sheetId="6" r:id="rId9"/>';rlx=rlx.replace("</Relationships>",'<Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet6.xml"/></Relationships>');ctx=ctx.replace("</Types>",'<Override PartName="/xl/worksheets/sheet6.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>');}
+      if(drinkXml){zip.file("xl/worksheets/sheet7.xml",drinkXml);ins+='<sheet name="보자기주류별" sheetId="7" r:id="rId10"/>';rlx=rlx.replace("</Relationships>",'<Relationship Id="rId10" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet7.xml"/></Relationships>');ctx=ctx.replace("</Types>",'<Override PartName="/xl/worksheets/sheet7.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>');}
+      if(ins)wbx=wbx.replace('<sheet name="판매대행" sheetId="5" r:id="rId5"/>',ins+'<sheet name="판매대행" sheetId="5" r:id="rId5"/>');
+      zip.file("xl/workbook.xml",wbx);
+      zip.file("xl/_rels/workbook.xml.rels",rlx);
+      zip.file("[Content_Types].xml",ctx);
+    }
+    const blob=await zip.generateAsync({type:"blob",compression:"DEFLATE",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+    const aEl=document.createElement("a");
+    aEl.href=URL.createObjectURL(blob);
+    aEl.download=`매출현황 ${String(yearM).slice(2)}${String(new Date().getMonth()+1).padStart(2,"0")}.xlsx`;
+    document.body.appendChild(aEl);aEl.click();
+    setTimeout(()=>{URL.revokeObjectURL(aEl.href);aEl.remove();},2000);
+    toast("원본 양식 그대로 채워서 내려받았어요"+(notes.length?" · "+notes.join(" / "):""));
+  }catch(e){console.error(e);toast(e.message||"엑셀 생성 실패",true);}
 }
 window.exportSalesAll=exportSalesAll;
 /* ---- 탭별 내보내기 ---- */
