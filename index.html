@@ -4614,8 +4614,10 @@ const JG_DEC=["대여금","외상매출금","선납세금","가지급급","상�
 const JG_SEED={};
 window.jgImportSeed=function(){
   const missing=Object.keys(JG_SEED).filter(k=>!jgGet(k));
-  if(!missing.length){toast("엑셀의 과거 자료가 이미 모두 들어와 있어요");return;}
-  if(!confirm(`보내주신 엑셀의 과거 자료 ${missing.length}개 반월(${missing[0].slice(0,10)} ~ ${missing[missing.length-1].slice(0,10)})을 불러올까요?\n이미 앱에서 입력한 반월은 건드리지 않아요.`))return;
+  const bsSeed=(typeof JG_BS_SEED!=="undefined")?JG_BS_SEED:{};
+  const bsMissing=Object.keys(bsSeed).filter(ym=>!jgBsGet(ym));
+  if(!missing.length&&!bsMissing.length){toast("엑셀의 과거 자료가 이미 모두 들어와 있어요");return;}
+  if(!confirm(`보내주신 엑셀의 과거 자료를 불러올까요?\n· 현금흐름 반월 ${missing.length}건\n· 재무상태표 ${bsMissing.length}개월\n이미 앱에서 입력한 것은 건드리지 않아요.`))return;
   const years=new Set();
   for(const k of missing){
     const y=k.slice(0,4);
@@ -4624,8 +4626,15 @@ window.jgImportSeed=function(){
     doc.periods[k.slice(5)]=JSON.parse(JSON.stringify(JG_SEED[k]));
     years.add(y);
   }
+  for(const ym of bsMissing){
+    const[y,m]=ym.split("-");
+    const doc=(S.data.jagum[y]=S.data.jagum[y]||{periods:{}});
+    doc.bs=doc.bs||{};
+    doc.bs[m]=JSON.parse(JSON.stringify(bsSeed[ym]));
+    years.add(y);
+  }
   for(const y of years)queueSave("jagum",y);
-  toast(`${missing.length}개 반월을 불러왔어요`);
+  toast(`현금흐름 ${missing.length}건 + 재무상태표 ${bsMissing.length}개월을 불러왔어요`);
   renderJagum();
 };
 function jgPeriods(){ /* 전체 반월 키 오름차순: 'YYYY-MM-DD'(마감일) */
@@ -4961,23 +4970,35 @@ function jgCmpHtml(){
   return ctl2+jgHalvesTables(halves,[ha.length])+bsHtml;
 }
 const JG_STATIC={};
-window.jgSetSub=function(k){S.ui.jagumSub=k;renderJagum();};
+const JG_BS_SEED={};
 function jgStaticHtml(key){
   const d=JG_STATIC[key];
   if(!d)return "";
-  const isNum=v=>typeof v==="number";
+  const cov={};
+  (d.mg||[]).forEach(([r,c,rs,cs])=>{for(let i=0;i<rs;i++)for(let j=0;j<cs;j++)if(i||j)cov[(r+i)+","+(c+j)]=1;});
+  const span={};
+  (d.mg||[]).forEach(([r,c,rs,cs])=>{span[r+","+c]=[rs,cs];});
+  const bd=v=>v===2?"2px solid #333":v===1?"1px solid #b9b7ae":"1px solid transparent";
   let rows="";
-  d.grid.forEach((r,ri)=>{
-    if(!r.length){rows+=`<tr><td colspan="${d.w}" style="border:none;height:8px"></td></tr>`;return;}
-    rows+=`<tr>${r.map((v,ci)=>{
-      const num=isNum(v);
-      const bold=ri<7||String(v).endsWith("총합")||/원금|상환일정|현황/.test(String(v));
-      return `<td style="text-align:${num?"right":"left"};${bold?"font-weight:700;":""}white-space:nowrap">${num?fmt(v):esc(String(v))}</td>`;
+  d.grid.forEach((row,ri)=>{
+    rows+=`<tr style="height:22px">${row.map((cell,ci)=>{
+      if(cov[ri+","+ci])return "";
+      const[v,si]=cell;
+      const st=d.styles[si]||{};
+      const sp=span[ri+","+ci];
+      const num=typeof v==="number";
+      const css=`padding:2px 6px;font-size:${Math.min(st.sz||11,12)}px;`+
+        (st.bg?`background:#${st.bg};`:"")+(st.b?"font-weight:700;":"")+
+        `text-align:${st.al||(num?"right":"left")};`+
+        `border-top:${bd(st.bd?st.bd[0]:0)};border-right:${bd(st.bd?st.bd[1]:0)};border-bottom:${bd(st.bd?st.bd[2]:0)};border-left:${bd(st.bd?st.bd[3]:0)};white-space:nowrap`;
+      return `<td${sp?` rowspan="${sp[0]}" colspan="${sp[1]}"`:""} style="${css}">${num?fmt(v):esc(String(v))}</td>`;
     }).join("")}</tr>`;
   });
-  return `<div class="card"><div class="card-title">${esc(d.name)} <span class="unit">보내주신 엑셀 내용 그대로 — 내용이 바뀌면 새 엑셀 파일을 주시면 갱신해드려요</span></div>
-    <div class="table-wrap"><table class="rpt" style="font-size:12px">${rows}</table></div></div>`;
+  const colg=`<colgroup>${(d.w||[]).map(w=>`<col style="width:${Math.min(w,160)}px">`).join("")}</colgroup>`;
+  return `<div class="card"><div class="card-title">${esc(d.name)} <span class="unit">보내주신 엑셀 서식 그대로 — 내용이 바뀌면 새 엑셀 파일을 주시면 갱신해드려요</span></div>
+    <div class="table-wrap"><table style="border-collapse:collapse">${colg}${rows}</table></div></div>`;
 }
+window.jgSetSub=function(k){S.ui.jagumSub=k;renderJagum();};
 function jgBsViewHtml(){
   const mos=[...jgBsMonths()].reverse().slice(0,6);
   if(!mos.length)return `<div class="card"><div class="hint" style="padding:14px">아직 입력된 재무상태표가 없어요.${S.user?.role==="admin"?" 위에서 월을 골라 입력해주세요.":""}</div></div>`;
@@ -5006,7 +5027,7 @@ function renderJagum(){
       <select id="jgM" class="ctl">${MONTHS.map(m=>`<option value="${m}" ${Number(m)===(now.getDate()<=16?now.getMonth():now.getMonth()+1)?"selected":""}>${m}</option>`).join("")}</select>월
       <select id="jgH" class="ctl"><option value="15" ${now.getDate()>16?"":"selected"}>전반 (1~15일)</option><option value="end" ${now.getDate()>16?"selected":""}>후반 (16~말일)</option></select>
       <button class="btn btn-sm btn-primary" onclick="jgOpenForm()">✏️ 입력 · 수정</button>
-      ${Object.keys(JG_SEED).some(k=>!jgGet(k))?`<button class="btn btn-sm" onclick="jgImportSeed()">📚 엑셀 과거 자료 불러오기</button>`:""}
+      ${(Object.keys(JG_SEED).some(k=>!jgGet(k))||Object.keys(JG_BS_SEED).some(ym=>!jgBsGet(ym)))?`<button class="btn btn-sm" onclick="jgImportSeed()">📚 엑셀 과거 자료 불러오기</button>`:""}
 
       <span style="flex:1"></span>
     </div></div>`:"";
