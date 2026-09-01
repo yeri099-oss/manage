@@ -4901,41 +4901,91 @@ function jgPrevSame(full){
 }
 window.jgSetView=function(v){S.ui.jagumView=v;renderJagum();};
 window.jgSetCmp=function(which,val){if(which==="a")S.ui.jgCmpA=val;else S.ui.jgCmpB=val;renderJagum();};
-function jgHalvesTables(halves,groupEnds){
-  /* halves: 반월 키 배열(표시 순서대로), 원값 그대로. groupEnds: 세로 굵은선 넣을 열 인덱스 */
-  const GC="#E2F0D9",DC="#C6E0B3",YC="#FFF2CC";
-  const sep=i=>groupEnds&&groupEnds.includes(i)?"border-left:2px solid #999;":"";
-  const td=(v,bg,bold,i)=>`<td style="text-align:right;${sep(i)}${bg?`background:${bg};`:""}${bold?"font-weight:700;":""}">${v==null?"":fmt(Math.round(v))}</td>`;
-  let r1="",r2="";
-  const line=(labA,labB,fn,bg,bold)=>{r1+=`<tr${bg?` style="background:${bg}"`:""}><td class="lab sticky"${bg?` style="background:${bg}"`:""}>${labA}</td><td class="l">${labB}</td>${halves.map((f,i)=>{const p=jgGet(f);return td(p?fn(p,f):null,bg,bold,i);}).join("")}</tr>`;};
-  line("현금","",p=>p.cash);
-  line("현금 계","",p=>Number(p.cash)||0,GC,1);
-  JG_ACC.forEach((a2,i)=>line(i===0?"보통예금":"",a2,p=>p.acc?.[i]));
-  line("보통예금 계","",p=>jgSum(p.acc),GC,1);
-  JG_DEP.forEach((a2,i)=>line(i===0?"정기예.적금":"",a2,p=>p.dep?.[i]));
-  line("정기예.적금 계","",p=>jgSum(p.dep),GC,1);
-  line("합계 (A)","",p=>jgTotalA(p),DC,1);
-  line("퇴직급여충당금(B)","",p=>p.toechung,YC);
-  line("유동부채 (C)","",p=>p.yudong,YC);
-  line("가용자금 (A-B-C)","",p=>p.toechung!=null||p.yudong!=null?jgTotalA(p)-(p.toechung||0)-(p.yudong||0):null,DC,1);
-  const line2=(labA,labB,fn,bg,bold)=>{
-    const vals=halves.map(f=>{const p=jgGet(f);return p?fn(p,f):null;});
-    if(!bg&&!bold&&vals.every(v=>v==null||v===0))return;
-    r2+=`<tr${bg?` style="background:${bg}"`:""}><td class="lab sticky"${bg?` style="background:${bg}"`:""}>${labA}</td><td class="l">${labB}</td>${vals.map((v,i)=>td(v,bg,bold,i)).join("")}</tr>`;
+function jgKpiCards(A,B){
+  const avOf=f=>{const p=jgGet(f);if(!p)return null;if(p.toechung==null&&p.yudong==null)return null;return jgTotalA(p)-(p.toechung||0)-(p.yudong||0);};
+  const pick=ym=>{
+    const hs=jgMonthHalves(ym); /* desc */
+    if(!hs.length)return null;
+    const last=hs[0],p=jgGet(last);
+    const base=jgBase(last),end=jgEnding(last);
+    /* 가용자금: 이 달에 없으면 가장 최근 월말 값 */
+    let av=null,avLab=null;
+    for(const f of hs){const v=avOf(f);if(v!=null){av=v;avLab=jgLabel(f);break;}}
+    if(av==null){
+      const all=[...jgPeriods()].reverse().filter(f2=>f2.slice(0,7)<=ym);
+      for(const f of all){const v=avOf(f);if(v!=null){av=v;avLab=jgLabel(f);break;}}
+    }
+    return {tA:jgTotalA(p),net:end!=null&&base!=null?end-base:null,av,avLab,label:jgLabel(last)};
   };
-  line2("기초잔액","",(p,f)=>jgBase(f),null,1);
-  JG_INC.forEach((a2,i)=>line2(i===0?"증가":"",a2,p=>p.inc?.[i]));
-  line2("증가 소계","",p=>jgIncSum(p),GC,1);
-  JG_DEC.forEach((a2,i)=>line2(i===0?"감소":"",a2,p=>p.dec?.[i]));
-  line2("감소 소계","",p=>jgDecSum(p),GC,1);
-  line2("잔액","",(p,f)=>jgEnding(f),DC,1);
+  const a2=pick(A),b2=B?pick(B):null;
+  if(!a2)return "";
+  const card=(name,va,vb,sub)=>{
+    let delta="";
+    if(va!=null&&vb!=null){
+      const d=va-vb;
+      if(d)delta=`<div style="font-size:12.5px;font-weight:700;color:${d>0?"#1c6b2f":"#C00000"};margin-top:2px">${d>0?"▲":"▼"} ${fmt(Math.abs(d))}</div>`;
+      else delta=`<div style="font-size:12.5px;color:var(--sub);margin-top:2px">변동 없음</div>`;
+    }
+    return `<div style="flex:1;min-width:200px;background:#fff;border:1px solid rgba(0,0,0,0.09);border-radius:12px;padding:12px 16px">
+      <div style="font-size:12px;color:var(--sub);font-weight:700">${name} <span style="font-weight:400">· ${sub}</span></div>
+      <div style="font-size:20px;font-weight:800;margin-top:3px">${va!=null?fmt(va):"—"}<span style="font-size:12px;font-weight:400"> 원</span></div>
+      ${delta}</div>`;
+  };
+  const netCard=(()=>{
+    const v=a2.net;
+    if(v==null)return "";
+    return `<div style="flex:1;min-width:200px;background:#fff;border:1px solid rgba(0,0,0,0.09);border-radius:12px;padding:12px 16px">
+      <div style="font-size:12px;color:var(--sub);font-weight:700">반월 순증감 <span style="font-weight:400">· ${a2.label} 기초 대비</span></div>
+      <div style="font-size:20px;font-weight:800;margin-top:3px;color:${v>=0?"#1c6b2f":"#C00000"}">${v>=0?"+":""}${fmt(v)}<span style="font-size:12px;font-weight:400;color:var(--ink-1)"> 원</span></div>
+      ${b2&&b2.net!=null?`<div style="font-size:12.5px;color:var(--sub);margin-top:2px">비교 달: ${b2.net>=0?"+":""}${fmt(b2.net)}</div>`:""}</div>`;
+  })();
+  return `<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+    ${card("가용자금 (A−B−C)",a2.av,b2?.av,a2.avLab||"월말 기준")}
+    ${card("자금 합계 (A)",a2.tA,b2?.tA,a2.label)}
+    ${netCard}
+  </div>`;
+}
+function jgHalvesTables(halves,groupEnds){
+  const sep=i=>groupEnds&&groupEnds.includes(i)?"border-left:2px solid #8a887f;":"";
+  const td=(v,i,color,bold)=>`<td style="text-align:right;${sep(i)}${color?`color:${color};`:""}${bold?"font-weight:700;":""}">${v==null?"":fmt(Math.round(v))}</td>`;
+  let r1="";
+  const line=(label,fn,opt)=>{
+    const o=opt||{};
+    const vals=halves.map(f=>{const p=jgGet(f);return p?fn(p,f):null;});
+    if(!o.always&&vals.every(v=>v==null||v===0))return;
+    r1+=`<tr${o.total?` class="total"`:""}${o.bg?` style="background:${o.bg}"`:""}><td class="l sticky" style="padding-left:${8+(o.lv||0)*14}px${o.bg?";background:"+o.bg:""}${o.sub?";font-weight:700":""}">${esc(label)}</td>${vals.map((v,i)=>td(v,i,o.color,o.sub||o.total)).join("")}</tr>`;
+  };
+  line("현금",p=>p.cash,{always:1});
+  JG_ACC.forEach((a2,i)=>line(a2,p=>p.acc?.[i],{lv:1}));
+  line("보통예금 계",p=>jgSum(p.acc),{sub:1,bg:"#F3F7EE",always:1});
+  JG_DEP.forEach((a2,i)=>line("정기예적금 · "+a2,p=>p.dep?.[i],{lv:1}));
+  line("합계 (A)",p=>jgTotalA(p),{total:1,always:1});
+  line("퇴직급여충당금 (B)",p=>p.toechung,{lv:1});
+  line("유동부채 (C)",p=>p.yudong,{lv:1});
+  line("가용자금 (A−B−C)",p=>p.toechung!=null||p.yudong!=null?jgTotalA(p)-(p.toechung||0)-(p.yudong||0):null,{total:1});
+  /* 증감 내역: 증가 초록·감소 빨강, 큰 항목 순 */
+  let r2="";
+  const line2=(label,fn,opt)=>{
+    const o=opt||{};
+    const vals=halves.map(f=>{const p=jgGet(f);return p?fn(p,f):null;});
+    if(!o.always&&vals.every(v=>v==null||v===0))return;
+    r2+=`<tr${o.total?` class="total"`:""}><td class="l sticky" style="padding-left:${8+(o.lv||0)*14}px${o.sub?";font-weight:700":""}">${esc(label)}</td>${vals.map((v,i)=>td(v,i,o.color,o.sub||o.total)).join("")}</tr>`;
+  };
+  const rank=(list,box)=>list.map((n,i)=>({n,i,m:Math.max(...halves.map(f=>{const p=jgGet(f);return p&&p[box]&&p[box][i]?Number(p[box][i]):0;}))}))
+    .filter(x=>x.m>0).sort((x,y2)=>y2.m-x.m);
+  line2("기초잔액",(p,f)=>jgBase(f),{sub:1,always:1});
+  rank(JG_INC,"inc").forEach(x=>line2("↑ "+x.n,p=>p.inc?.[x.i],{lv:1,color:"#1c6b2f"}));
+  line2("증가 소계",p=>jgIncSum(p),{sub:1,color:"#1c6b2f",always:1});
+  rank(JG_DEC,"dec").forEach(x=>line2("↓ "+x.n,p=>p.dec?.[x.i],{lv:1,color:"#C00000"}));
+  line2("감소 소계",p=>jgDecSum(p),{sub:1,color:"#C00000",always:1});
+  line2("잔액",(p,f)=>jgEnding(f),{total:1,always:1});
   const th1=halves.map((f,i)=>`<th style="${sep(i)}">${jgLabel(f)}</th>`).join("");
   const th2=halves.map((f,i)=>`<th style="${sep(i)}">${jgRange(f)}</th>`).join("");
   return `
-  <div class="card"><div class="card-title">1. 자금 현황 <span class="unit">반월 원값 그대로 · 단위: 원</span></div>
-    <div class="table-wrap"><table class="rpt"><thead><tr><th class="c sticky">계정명</th><th class="l">거래처명</th>${th1}</tr></thead><tbody>${r1}</tbody></table></div></div>
-  <div class="card"><div class="card-title">2. 증감 내역 <span class="unit">값이 있는 계정만 표시 (엑셀에는 전체 계정)</span></div>
-    <div class="table-wrap"><table class="rpt"><thead><tr><th class="c sticky">구분</th><th class="l">계정명</th>${th2}</tr></thead><tbody>${r2}</tbody></table></div></div>`;
+  <div class="card"><div class="card-title">1. 자금 현황 <span class="unit">반월 원값 그대로 · 단위: 원 · 값 없는 계정은 숨김 (엑셀엔 전체)</span></div>
+    <div class="table-wrap"><table class="rpt" style="width:100%"><thead><tr><th class="l sticky" style="min-width:180px">계정</th>${th1}</tr></thead><tbody>${r1}</tbody></table></div></div>
+  <div class="card"><div class="card-title">2. 증감 내역 <span class="unit">↑증가 초록 · ↓감소 빨강 · 금액 큰 순</span></div>
+    <div class="table-wrap"><table class="rpt" style="width:100%"><thead><tr><th class="l sticky" style="min-width:180px">계정</th>${th2}</tr></thead><tbody>${r2}</tbody></table></div></div>`;
 }
 function jgMonthHalves(ym){return jgPeriods().filter(k=>k.slice(0,7)===ym).sort().reverse();} /* 후반 먼저(최신 왼쪽) */
 window.jgSetMonth=function(v){S.ui.jgMonth=v;renderJagum();};
@@ -4967,7 +5017,7 @@ function jgCmpHtml(){
       <div class="table-wrap"><table class="rpt"><thead><tr><th class="l sticky">항목</th><th>${A.replace("-",".")}월</th><th>${B?B.replace("-",".")+"월":"-"}</th></tr></thead>
       <tbody>${rows}${tr2("자산총계","assets")}${tr2("부채총계","debt")}${tr2("자본총계","capT")}${tr2("부채와자본총계","both")}</tbody></table></div></div>`;
   }
-  return ctl2+jgHalvesTables(halves,[ha.length])+bsHtml;
+  return ctl2+jgKpiCards(A,B)+jgHalvesTables(halves,[ha.length])+bsHtml;
 }
 const JG_STATIC={};
 const JG_BS_SEED={};
