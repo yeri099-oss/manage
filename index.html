@@ -4611,6 +4611,23 @@ const JG_ACC=["011기업 꽃밥이야기","031기업 꽃밥이야기","636새마
 const JG_DEP=["적금","중금채"];
 const JG_INC=["단기대여금","외상매출금","미지급금","이자수익","잡이익","국고보조금","기타(부가세 환급)"];
 const JG_DEC=["대여금","외상매출금","선납세금","가지급급","상품","임차보증금","외상매입금","미지급금","미지급급여","미지급세금","예수금(원천세)","예수금(4대보험)","미지급비용","잡급(판)","복리후생비","여비교통비","접대비-일반(판)","소모품비(판)","지급임차료","세금과공과금","수선비","보험료(판)","차량유지비(판)","수도광열비(판)","교육훈련비","지급수수료(판)","운반비","도서인쇄비","기부금","기타"];
+const JG_SEED={};
+window.jgImportSeed=function(){
+  const missing=Object.keys(JG_SEED).filter(k=>!jgGet(k));
+  if(!missing.length){toast("엑셀의 과거 자료가 이미 모두 들어와 있어요");return;}
+  if(!confirm(`보내주신 엑셀의 과거 자료 ${missing.length}개 반월(${missing[0].slice(0,10)} ~ ${missing[missing.length-1].slice(0,10)})을 불러올까요?\n이미 앱에서 입력한 반월은 건드리지 않아요.`))return;
+  const years=new Set();
+  for(const k of missing){
+    const y=k.slice(0,4);
+    const doc=(S.data.jagum[y]=S.data.jagum[y]||{periods:{}});
+    doc.periods=doc.periods||{};
+    doc.periods[k.slice(5)]=JSON.parse(JSON.stringify(JG_SEED[k]));
+    years.add(y);
+  }
+  for(const y of years)queueSave("jagum",y);
+  toast(`${missing.length}개 반월을 불러왔어요`);
+  renderJagum();
+};
 function jgPeriods(){ /* 전체 반월 키 오름차순: 'YYYY-MM-DD'(마감일) */
   const out=[];
   for(const y in (S.data.jagum||{}))for(const k in (S.data.jagum[y].periods||{}))out.push(`${y}-${k}`);
@@ -4695,6 +4712,65 @@ function jgFormHtml(full){
   h+=`</div>`;
   return h;
 }
+function jgPrevSame(full){
+  const y=Number(full.slice(0,4)),m=Number(full.slice(5,7)),d=Number(full.slice(8));
+  let py=y,pm=m-1;if(pm===0){pm=12;py--;}
+  const key=d===15?`${py}-${String(pm).padStart(2,"0")}-15`:`${py}-${String(pm).padStart(2,"0")}-${String(jgLastDay(py,pm)).padStart(2,"0")}`;
+  if(jgGet(key))return key;
+  const all=jgPeriods();const i=all.indexOf(full);
+  return i>0?all[i-1]:null;
+}
+window.jgSetView=function(v){S.ui.jagumView=v;renderJagum();};
+window.jgSetCmp=function(which,val){if(which==="a")S.ui.jgCmpA=val;else S.ui.jgCmpB=val;renderJagum();};
+function jgCmpHtml(){
+  const all=jgPeriods();
+  const A=all.includes(S.ui.jgCmpA)?S.ui.jgCmpA:all[all.length-1];
+  const defB=jgPrevSame(A);
+  const B=all.includes(S.ui.jgCmpB)?S.ui.jgCmpB:defB;
+  S.ui.jgCmpA=A;S.ui.jgCmpB=B;
+  const sel=(id,cur)=>`<select class="ctl" onchange="jgSetCmp('${id}',this.value)">${[...all].reverse().map(k=>`<option value="${k}" ${k===cur?"selected":""}>${jgLabel(k)}</option>`).join("")}</select>`;
+  const pa=jgGet(A),pb=B?jgGet(B):null;
+  const GC="#E2F0D9",DC="#C6E0B3",YC="#FFF2CC";
+  const dcell=(a,b2)=>{
+    if(a==null||b2==null)return `<td></td>`;
+    const d=a-b2;
+    if(!d)return `<td style="text-align:right;color:var(--sub)">0</td>`;
+    return `<td style="text-align:right;font-weight:700;color:${d>0?"#1c6b2f":"#C00000"}">${d>0?"+":""}${fmt(Math.round(d))}</td>`;
+  };
+  const vcell=(v,bg,bold)=>`<td style="text-align:right;${bg?`background:${bg};`:""}${bold?"font-weight:700;":""}">${v==null?"":fmt(Math.round(v))}</td>`;
+  let r1="",r2="";
+  const mk=(target)=>(labA,labB,fn,bg,bold,alwaysShow)=>{
+    const va=pa?fn(pa,A):null;
+    const vb=pb?fn(pb,B):null;
+    if(!alwaysShow&&!bg&&!bold&&(va==null||va===0)&&(vb==null||vb===0))return;
+    const row=`<tr${bg?` style="background:${bg}"`:""}><td class="lab sticky"${bg?` style="background:${bg}"`:""}>${labA}</td><td class="l">${labB}</td>${vcell(va,bg,bold)}${vcell(vb,bg,bold)}${dcell(va,vb)}</tr>`;
+    if(target===1)r1+=row;else r2+=row;
+  };
+  const l1=mk(1),l2=mk(2);
+  l1("현금","",p=>p.cash,null,0,1);
+  JG_ACC.forEach((a,i)=>l1(i===0?"보통예금":"",a,p=>p.acc?.[i],null,0,1));
+  l1("보통예금 계","",p=>jgSum(p.acc),GC,1);
+  JG_DEP.forEach((a,i)=>l1(i===0?"정기예.적금":"",a,p=>p.dep?.[i],null,0,1));
+  l1("합계 (A)","",p=>jgTotalA(p),DC,1);
+  l1("퇴직급여충당금(B)","",p=>p.toechung,YC,0,1);
+  l1("유동부채 (C)","",p=>p.yudong,YC,0,1);
+  l1("가용자금 (A-B-C)","",p=>p.toechung!=null||p.yudong!=null?jgTotalA(p)-(p.toechung||0)-(p.yudong||0):null,DC,1);
+  l2("기초잔액","",(p,f)=>jgBase(f),null,1,1);
+  JG_INC.forEach((a,i)=>l2(i===0?"증가":"",a,p=>p.inc?.[i]));
+  l2("증가 소계","",p=>jgIncSum(p),GC,1);
+  JG_DEC.forEach((a,i)=>l2(i===0?"감소":"",a,p=>p.dec?.[i]));
+  l2("감소 소계","",p=>jgDecSum(p),GC,1);
+  l2("잔액","",(p,f)=>jgEnding(f),DC,1);
+  const head=`<tr><th class="c sticky">계정명</th><th class="l">거래처명</th><th>${jgLabel(A)}</th><th>${B?jgLabel(B):"-"}</th><th>증감</th></tr>`;
+  const head2=`<tr><th class="c sticky">구분</th><th class="l">계정명</th><th>${jgRange(A)}</th><th>${B?jgRange(B):"-"}</th><th>증감</th></tr>`;
+  return `
+  <div class="card"><div class="card-title">비교 기준 <span class="unit">기본은 전달 같은 반월 — 원하는 반월로 바꿀 수 있어요</span></div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:4px 2px">기준 ${sel("a",A)} <span style="color:var(--sub)">vs</span> 비교 ${sel("b",B||"")}</div></div>
+  <div class="card"><div class="card-title">1. 자금 현황 — 비교 <span class="unit">단위: 원</span></div>
+    <div class="table-wrap"><table class="rpt"><thead>${head}</thead><tbody>${r1}</tbody></table></div></div>
+  <div class="card"><div class="card-title">2. 증감 내역 — 비교 <span class="unit">값이 있는 계정만 표시</span></div>
+    <div class="table-wrap"><table class="rpt"><thead>${head2}</thead><tbody>${r2}</tbody></table></div></div>`;
+}
 function renderJagum(){
   const el=document.getElementById("tab-jagum");
   if(!el)return;
@@ -4708,11 +4784,15 @@ function renderJagum(){
       <select id="jgM" class="ctl">${MONTHS.map(m=>`<option value="${m}" ${Number(m)===(now.getDate()<=16?now.getMonth():now.getMonth()+1)?"selected":""}>${m}</option>`).join("")}</select>월
       <select id="jgH" class="ctl"><option value="15" ${now.getDate()>16?"":"selected"}>전반 (1~15일)</option><option value="end" ${now.getDate()>16?"selected":""}>후반 (16~말일)</option></select>
       <button class="btn btn-sm btn-primary" onclick="jgOpenForm()">✏️ 입력 · 수정</button>
+      ${Object.keys(JG_SEED).some(k=>!jgGet(k))?`<button class="btn btn-sm" onclick="jgImportSeed()">📚 엑셀 과거 자료 불러오기</button>`:""}
       <span style="flex:1"></span>
       ${all.length?`<button class="btn btn-sm" onclick="jgExportXlsx()">📥 엑셀 받기 (전체 기간·5개 시트)</button>`:""}
     </div></div>`:(all.length?`<div style="text-align:right;margin-bottom:8px"><button class="btn btn-sm" onclick="jgExportXlsx()">📥 엑셀 받기</button></div>`:"");
   const form=S.ui.jagumEdit&&isAd?jgFormHtml(S.ui.jagumEdit):"";
   if(!all.length){el.innerHTML=ctl+form+`<div class="card"><div class="hint" style="padding:14px">아직 입력된 반월이 없어요.${isAd?" 위에서 반월을 골라 입력해주세요.":""}</div></div>`;return;}
+  const view=S.ui.jagumView==="trend"?"trend":"cmp";
+  const viewTabs=`<div class="subtabs"><button class="subtab ${view==="cmp"?"active":""}" onclick="jgSetView('cmp')">비교 (전달 대비)</button><button class="subtab ${view==="trend"?"active":""}" onclick="jgSetView('trend')">추이 (최근 반월)</button></div>`;
+  if(view==="cmp"){el.innerHTML=ctl+form+viewTabs+jgCmpHtml();return;}
   const show=[...all].reverse().slice(0,6);
   const GC="#E2F0D9",DC="#C6E0B3",YC="#FFF2CC";
   const td=(v,bg,bold)=>`<td style="text-align:right;${bg?`background:${bg};`:""}${bold?"font-weight:700;":""}">${v==null?"":fmt(Math.round(v))}</td>`;
@@ -4743,7 +4823,7 @@ function renderJagum(){
   JG_DEC.forEach((a,i)=>line2(i===0?"감소":"",a,p=>p.dec?.[i]));
   line2("감소 소계","",p=>jgDecSum(p),GC,1);
   line2("잔액","",(p,f)=>jgEnding(f),DC,1);
-  el.innerHTML=ctl+form+`
+  el.innerHTML=ctl+form+viewTabs+`
   <div class="card"><div class="card-title">1. 자금 현황 <span class="unit">최근 ${show.length}개 반월 · 단위: 원 · 전체 기간은 엑셀로</span></div>
     <div class="table-wrap"><table class="rpt"><thead><tr><th class="c sticky">계정명</th><th class="l">거래처명</th>${show.map(th).join("")}</tr></thead><tbody>${r1}</tbody></table></div></div>
   <div class="card"><div class="card-title">2. 증감 내역 <span class="unit">값이 있는 계정만 표시 (엑셀에는 전체 계정이 나와요)</span></div>
