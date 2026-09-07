@@ -9623,8 +9623,13 @@ async function cfmBackfillGuests(){
   }catch(e){console.error(e);return true;}
 }
 (function(){
-  let tries=0;
-  const t=setInterval(async()=>{tries++;const done=await cfmBackfillGuests();if(done)await window.syncOnlineFromAgency();if(done||tries>30)clearInterval(t);},2000);
+  let tries=0,gDone=false,oDone=false;
+  const t=setInterval(async()=>{
+    tries++;
+    if(!gDone){try{gDone=await cfmBackfillGuests();}catch(e){console.error(e);gDone=true;}}
+    if(!oDone&&Object.keys(S.data.agency||{}).length){try{await window.syncOnlineFromAgency();oDone=true;}catch(e){console.error(e);oDone=true;}}
+    if((gDone&&oDone)||tries>40)clearInterval(t);
+  },2000);
 })();
 window.syncOnlineFromAgency=async function(){
   try{
@@ -9645,6 +9650,7 @@ window.syncOnlineFromAgency=async function(){
     }
     for(const y in chg)await saveYearDoc("monthly",y,S.data.monthly[y]);
     if(n&&typeof toast==="function")toast("월별 온라인 매출을 판매대행 온라인 합계로 맞췄어요 ("+n+"개월)");
+    if(n&&typeof renderSales==="function"&&S.ui&&S.ui.tab==="sales")try{renderSales();}catch(e){}
     return n;
   }catch(e){console.error(e);return 0;}
 };
