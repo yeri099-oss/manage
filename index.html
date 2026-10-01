@@ -478,7 +478,7 @@ window.FIREBASE_CONFIG = {
       <span class="brand-sub">매출현황</span>
     </div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v259</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v260</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -5550,6 +5550,12 @@ function jgCmpHtml(){
 }
 const JG_STATIC={};
 const JG_BS_SEED={};
+window.jgLoanToggle=function(key,y,label,on){
+  if(!(S.user&&S.user.role==="admin"))return;
+  const doc=(S.data.jagum[y]=S.data.jagum[y]||{periods:{}});doc.loans=doc.loans||{};doc.loans[key]=doc.loans[key]||{};
+  doc.loans[key][label]=!on;queueSave("jagum",y);flushSaves();renderJagum();
+  toast(y+"년 "+label+(on?" 입금 확인 표시를 지웠어요":" 입금 확인으로 표시했어요 ✓"));
+};
 function jgStaticHtml(key){
   const d=JG_STATIC[key];
   if(!d)return "";
@@ -5566,24 +5572,38 @@ function jgStaticHtml(key){
   const span={};
   mg.forEach(([r,c,rs,cs])=>{span[r+","+c]=[rs,cs];});
   const bd=v=>v===2?"2px solid #333":"1px solid #b9b7ae";
+  const isAd=S.user&&S.user.role==="admin";
+  const yOf={};mg.filter(([r,c])=>c===0).forEach(([r,c,rs])=>{const m=/(\d{4})\s*년/.exec(String((grid[r]&&grid[r][0]||[])[0]||""));if(m)for(let i=0;i<rs;i++)yOf[r+i]=m[1];});
+  const fcol=re=>{for(const row of grid)for(let ci=0;ci<row.length;ci++)if(re.test(String(row[ci]&&row[ci][0]||"").trim()))return ci;return -1;};
+  const bigoCol=fcol(/^비고$/)>=0?fcol(/^비고$/):lastC+1,totCol=fcol(/총\s*잔액/);
+  const styles=d.styles.slice();const sc={};const sty=(si,bg)=>{const k=si+"|"+bg;if(sc[k]==null){styles.push(Object.assign({},d.styles[si]||{},{bg}));sc[k]=styles.length-1;}return sc[k];};
+  const loanRow={};
+  grid.forEach((row,ri)=>{let lc=-1,label="",y=yOf[ri];
+    row.forEach((cell,ci)=>{if(lc>=0)return;const t=String(cell&&cell[0]||"").trim();let m;if(/^\d{1,2}월\s*\d{1,2}일$/.test(t)&&y){lc=ci;label=t;}else if(ci===0&&(m=/^(\d{4})\.\s*\d{1,2}\.\s*\d{1,2}$/.exec(t))){lc=ci;label=t;y=m[1];}});
+    if(lc<0)return;
+    const stv=((S.data.jagum&&S.data.jagum[y]&&S.data.jagum[y].loans&&S.data.jagum[y].loans[key])||{})[label];
+    const baked=!!((d.styles[row[lc][1]]||{}).bg);loanRow[ri]={y,label,lc,on:stv!=null?!!stv:baked};
+    if(stv==null)return;
+    for(let ci=lc;ci<bigoCol&&ci<row.length;ci++){if(!row[ci])continue;row[ci]=[row[ci][0],sty(row[ci][1],stv?(ci===totCol?"FFE598":"FFF2CB"):null)];}
+  });
   let rows="";
   grid.forEach((row,ri)=>{
     rows+=`<tr style="height:27px">${row.map((cell,ci)=>{
       if(cov[ri+","+ci])return "";
       const[v,si]=cell;
-      const st=d.styles[si]||{};
+      const st=styles[si]||{};const lr=loanRow[ri];const clk=isAd&&lr&&ci===lr.lc;
       const sp=span[ri+","+ci];
       const num=typeof v==="number";
       const css=`padding:3px 8px;font-size:${(st.sz||11)>=12?15:13.5}px;`+
         (st.bg?`background:#${st.bg};`:"")+(st.b?"font-weight:700;":"")+
         `text-align:${st.al||(num?"right":"left")};`+
         `border-top:${bd(st.bd?st.bd[0]:0)};border-right:${bd(st.bd?st.bd[1]:0)};border-bottom:${bd(st.bd?st.bd[2]:0)};border-left:${bd(st.bd?st.bd[3]:0)};white-space:nowrap`;
-      return `<td${sp?` rowspan="${sp[0]}" colspan="${sp[1]}"`:""} style="${css}">${num?fmt(v):esc(String(v))}</td>`;
+      return `<td${sp?` rowspan="${sp[0]}" colspan="${sp[1]}"`:""} style="${css}${clk?";cursor:pointer;text-decoration:underline dotted #999;text-underline-offset:3px":""}"${clk?` onclick="jgLoanToggle('${key}','${lr.y}','${esc(lr.label)}',${lr.on?1:0})" title="눌러서 입금 확인 표시 / 해제"`:""}>${num?fmt(v):esc(String(v))}${lr&&ci===lr.lc&&lr.on?' <span style="color:#2F6B3F;font-size:11px">✓</span>':""}</td>`;
     }).join("")}</tr>`;
   });
   const colg=`<colgroup>${widths.map(w=>`<col style="width:${Math.min(w,160)}px">`).join("")}</colgroup>`;
   const outer=key==="pullo"?"border:2px solid #333;":"";
-  return `<div class="card"><div class="card-title">${esc(d.name)}</div>
+  return `<div class="card"><div class="card-title">${esc(d.name)}${isAd?' <span class="unit">입금을 확인하면 그 달 날짜 칸을 눌러주세요 — 노란색·✓로 표시돼요 (다시 누르면 해제)</span>':""}</div>
     <div class="table-wrap"><table style="border-collapse:collapse;min-width:100%;${outer}">${colg}${rows}</table></div></div>`;
 }
 window.jgSetSub=function(k){S.ui.jagumSub=k;renderJagum();};
