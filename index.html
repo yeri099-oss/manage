@@ -96,7 +96,7 @@ body {
 .topbar {
   position: sticky; top: 0; z-index: 30;
   display: flex; align-items: center; justify-content: space-between;
-  padding: 10px max(16px, calc((100% - 1080px) / 2 + 16px));
+  padding: 10px max(16px, calc((100% - 1760px) / 2 + 16px));
   background: var(--surface-1);
   border-bottom: 1px solid var(--grid);
 }
@@ -113,7 +113,7 @@ body {
   display: flex; gap: 2px;
   background: var(--surface-1);
   border-bottom: 1px solid var(--grid);
-  padding: 0 max(10px, calc((100% - 1080px) / 2 + 10px));
+  padding: 0 max(10px, calc((100% - 1760px) / 2 + 10px));
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -145,9 +145,9 @@ body {
   }
   .tab:hover { background: rgba(0,0,0,0.045); }
   .tab.active { background: var(--brand); color: #fff; }
-  .main { margin-left: max(200px, calc((100% - 1080px) / 2)); margin-right: auto; }
-  body.has-subrail .main { margin-left: max(354px, calc((100% - 1080px) / 2)); }
-  .topbar { padding-left: max(28px, calc((100% - 1080px) / 2 + 16px)); }
+  body .main { margin-left: max(200px, calc((100% - 1760px) / 2)); margin-right: auto; }
+  body.has-subrail .main { margin-left: max(354px, calc((100% - 1760px) / 2)); }
+  .topbar { padding-left: max(28px, calc((100% - 1760px) / 2 + 16px)); }
   body.has-subrail #sideSubs {
     display: block !important;
     position: fixed; left: 186px; top: 49px; bottom: 0; width: 154px;
@@ -178,7 +178,7 @@ body {
 #sideSubs .subtab:hover { background: rgba(0,0,0,0.045); }
 #sideSubs .subtab.active { background: rgba(47,107,63,0.13); color: var(--brand); font-weight: 700; }
 /* ===== 본문 ===== */
-.main { max-width: 1080px; margin: 0 auto; padding: 18px 14px 60px; }
+.main { max-width: 1760px; margin: 0 auto; padding: 18px 14px 60px; }
 .card {
   background: var(--surface-1);
   border: 1px solid var(--border);
@@ -437,6 +437,10 @@ table.payws td.ec.edited{box-shadow:inset 0 0 0 2px #E8C84A}
 table.payws td.ec.autofill{box-shadow:inset 0 0 0 2px #7FB98E}
 table.payws td.ot{background:#F5F9F3;border-left:2px dashed #7FB98E}
 table.payws td.fx{color:#333}
+table.payws.web{min-width:0;width:auto;font-size:13px}
+table.payws.web td{border-color:#dedcd3;padding:7px 12px;min-width:64px}
+table.payws.web tr:first-child td{font-size:13px}
+table.payws.web td.fx{color:#222}
 table.payws tr:first-child td{font-size:14px}
 </style>
 <script>
@@ -478,7 +482,7 @@ window.FIREBASE_CONFIG = {
       <span class="brand-sub">매출현황</span>
     </div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v279</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v281</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -8176,6 +8180,60 @@ function payEmpGroups(){
   const miss=P.epc?P.epc.emps.filter((e)=>!have.has(e.name.replace(/\s+/g,""))):[];
   return {em:em,groups:gs,miss:miss};
 }
+/* 부서별로 이름이 묶여 있는 시트(휴일근무수당, 상여금)의 묶음: A열=부서 라벨, B열=이름 */
+function payNameGroups(shName){
+  const P=window.__pay,sh=paySheetByName(shName);
+  if(!sh)return null;
+  const ed=(P.edits||{})[shName]||{};
+  const sv=(ref)=>{const e=ed[ref];if(e!==undefined&&typeof e==="string")return e.trim();if(e!==undefined&&e==="")return "";const c=sh.cells[ref];return c&&c.typ==="str"?String(c.v).trim():"";};
+  let hr=0;
+  for(let r=1;r<=8&&!hr;r++){const t=sv("B"+r).replace(/\s+/g,"");if(t==="성명"||t==="이름"||t==="사원명")hr=r;}
+  if(!hr)return null;
+  /* 머리글이 두 줄(날짜 / 시간·수당)이면 그 아래부터 */
+  let start=hr+1;
+  for(let c=3;c<=sh.maxC;c++){const t=sv(payIdxCol(c)+(hr+1));if(t==="시간"||t==="수당"||t==="일수"){start=hr+2;break;}}
+  const groups=[];let cur=null;
+  for(let r=start;r<=sh.maxR;r++){
+    const a=sv("A"+r),b=sv("B"+r);
+    const an=a.replace(/\s+/g,""),bn=b.replace(/\s+/g,"");
+    if(/^(계|합계|총계)$/.test(an)||/^(계|합계|총계)$/.test(bn))break;
+    if(/소계/.test(an)||/소계/.test(bn))continue;
+    if(a&&(!cur||cur.label!==a)){cur={label:a,rows:[]};groups.push(cur);}
+    if(!b)continue;
+    if(!cur){cur={label:"",rows:[]};groups.push(cur);}
+    cur.rows.push({r:r,name:b});
+  }
+  return {sheet:sh,hdrRow:hr,groups:groups.filter((g)=>g.rows.length),sv:sv};
+}
+/* 새 직원을 시트 shName 에 추가: 같은 부서 동료가 가장 많은 묶음의 마지막 줄 아래. 성공하면 true */
+async function payAddToNameSheet(shName,name,mates,dept,pay){
+  const NG=payNameGroups(shName);
+  if(!NG||!NG.groups.length)return false;
+  const key=(t)=>String(t).replace(/\s+/g,"");
+  if(NG.groups.some((g)=>g.rows.some((x)=>key(x.name)===key(name))))return true; /* 이미 있음 */
+  const mset=new Set(mates.map(key));
+  let best=null,bn=0;
+  NG.groups.forEach((g)=>{const n=g.rows.filter((x)=>mset.has(key(x.name))).length;if(n>bn){best=g;bn=n;}});
+  if(!best&&dept){
+    const MAP={"꽃밥이야기":["꽃밥이야기","이야기","본사"],"꽃밥마켓":["마켓","꽃밥마켓"],"보자기꽃밥":["보자기","보자기꽃밥"],"꽃밥에피다":["인사동","피다","꽃밥에피다"]};
+    const cands=(MAP[dept]||[dept]).map(key);
+    best=NG.groups.find((g)=>cands.some((c)=>key(g.label)===c||(key(g.label)&&(key(g.label).indexOf(c)>=0||c.indexOf(key(g.label))>=0))))||null;
+  }
+  if(!best)best=NG.groups.length===1?NG.groups[0]:null;
+  if(!best)return false;
+  const k=best.rows[best.rows.length-1].r;
+  const fill={B:name};
+  if(pay>0){
+    /* '월급여' 열이 있고 본뜰 줄의 그 칸이 수식이 아니면 새 직원 급여를 적음 */
+    for(let c=3;c<=NG.sheet.maxC;c++){
+      const L=payIdxCol(c);let head="";
+      for(let r=NG.hdrRow;r>=1&&!head;r--)head=NG.sv(L+r);
+      if(/월급여/.test(head.replace(/\s+/g,""))){const tc=NG.sheet.cells[L+k];if(!(tc&&tc.f))fill[L]=Math.round(pay);break;}
+    }
+  }
+  await payInsertRowAfter(shName,k,fill);
+  return true;
+}
 function payEmpAddDialog(auto){
   const G=payEmpGroups();
   if(!G||!G.miss.length){if(!auto)toast("이카운트 급여대장에만 있는 직원이 없어요");return;}
@@ -8188,7 +8246,7 @@ function payEmpAddDialog(auto){
       <select class="payAddG" data-i="${i}" style="flex:1 1 auto;min-width:0;padding:6px 8px;border:1px solid #cfcdc4;border-radius:7px;font-family:inherit;font-size:13px">${G.groups.map((g,j)=>`<option value="${j}" ${j===gi?"selected":""}>${esc(g.label)} 아래</option>`).join("")}</select></div>`;
   }).join("");
   const body=`<div style="font-size:13.5px;line-height:1.6;margin-bottom:8px">이카운트 급여대장에는 있는데 상용직급여 시트에 없는 직원이에요. 체크한 직원은 고른 부서의 마지막 줄 아래에 줄을 새로 만들고, 이카운트 금액을 그대로 채워요.</div>${rows}
-    <div class="form-hint" style="margin-top:10px">손익과 4대보험 시트에도 같은 이름으로 줄을 추가해요. 휴일근무수당과 상여금 시트에는 추가하지 않으니, 필요하면 그 시트에서 직접 넣어 주세요.<br>시급직이나 용역직 직원이면 체크를 풀어 주세요. 추가한 직후에는 급여 화면 위쪽의 되돌리기로 한 번 되돌릴 수 있어요.</div>`;
+    <div class="form-hint" style="margin-top:10px">손익, 4대보험, 휴일근무수당, 상여금 시트에도 같은 부서 아래에 같은 이름으로 줄을 추가해요.<br>시급직이나 용역직 직원이면 체크를 풀어 주세요. 추가한 직후에는 급여 화면 위쪽의 되돌리기로 한 번 되돌릴 수 있어요.</div>`;
   openModal("상용직급여에 직원 추가",body,`<button class="btn btn-ghost" onclick="closeModal()">취소</button><button class="btn btn-primary" onclick="payEmpAddGo()">추가</button>`);
 }
 async function payEmpAddGo(){
@@ -8211,7 +8269,15 @@ async function payEmpAddGo(){
     for(const pk of picks){
       const G=payEmpGroups();
       const g=G.groups[Math.min(pk.gi,G.groups.length-1)];
+      const mates=g.rows.map((x)=>x.name);
+      const eNew=P.epc?P.epc.emps.find((e)=>e.name.replace(/\s+/g,"")===pk.name.replace(/\s+/g,"")):null;
       await payInsertRowAfter("상용직급여",g.last,{A:pk.name},{sumSingle:true});
+      for(const nmS of["휴일근무수당","상여금"]){
+        if(!paySheetByName(nmS))continue;
+        let ok=false;
+        try{ok=await payAddToNameSheet(nmS,pk.name,mates,eNew?eNew.dept:(g.dept||""),eNew?eNew.pay:0);}catch(e){console.warn(e);}
+        if(!ok)notes.push(nmS+" 시트는 넣을 자리를 못 찾아 "+pk.name+" 님을 못 넣었어요");
+      }
       /* 손익·4대보험: 마지막 이름 아래가 비어 있으면 이름만 적고, 막혀 있으면 줄을 끼워 넣음 */
       const pn=paySheetByName("손익");
       if(pn){
@@ -8246,6 +8312,62 @@ async function payEmpAddGo(){
   }
 }
 window.payEmpAddDialog=payEmpAddDialog;window.payEmpAddGo=payEmpAddGo;
+/* 이름이 적힌 줄 목록: 이름 열(성명/이름/사원명)과 사람 줄들 */
+function payPeopleRows(shName){
+  const P=window.__pay,sh=paySheetByName(shName);
+  if(!sh)return null;
+  const ed=(P.edits||{})[shName]||{};
+  const sv=(ref)=>{const e=ed[ref];if(e!==undefined)return typeof e==="string"?e.trim():"";const c=sh.cells[ref];return c&&c.typ==="str"?String(c.v).trim():"";};
+  let col="",hr=0;
+  for(let r=1;r<=8&&!hr;r++)for(const L of["A","B","C"]){const t=sv(L+r).replace(/\s+/g,"");if(t==="성명"||t==="이름"||t==="사원명"){col=L;hr=r;break;}}
+  if(!hr)return null;
+  const rows=[];
+  for(let r=hr+1;r<=sh.maxR;r++){
+    const a=sv("A"+r).replace(/\s+/g,""),b=sv(col+r);
+    const bn=b.replace(/\s+/g,"");
+    if(/^(합계|총계|계)$/.test(a)||/^(합계|총계|계)$/.test(bn))break;
+    if(!bn||/소계|^시간$|^수당$|^일수$/.test(bn)||/소계/.test(a))continue;
+    rows.push({r:r,name:b});
+  }
+  return {col:col,hr:hr,rows:rows};
+}
+function payRowAddBar(shName){
+  if(["용역직급여","시급직급여","상여금","휴일근무수당"].indexOf(shName)<0)return "";
+  const PR=payPeopleRows(shName);
+  if(!PR||!PR.rows.length)return "";
+  return `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+    <span class="footnote" style="font-weight:700">사람 추가:</span>
+    <input id="payRowName" placeholder="이름" style="width:110px;padding:4px 8px;border:1px solid rgba(0,0,0,.2);border-radius:8px;font-family:inherit">
+    <select id="payRowAfter" style="padding:4px 8px;border:1px solid rgba(0,0,0,.2);border-radius:8px;font-family:inherit;font-size:13px">${PR.rows.map((x,i)=>`<option value="${x.r}" ${i===PR.rows.length-1?"selected":""}>${esc(x.name)} 아래에</option>`).join("")}</select>
+    <button class="btn btn-sm" onclick="payRowAdd('${esc(shName)}')">➕ 줄 추가</button>
+    <span class="footnote">고른 사람 바로 아래에 같은 모양의 빈 줄이 생기고, 계와 합계에도 포함돼요</span>
+  </div>`;
+}
+async function payRowAdd(shName){
+  const P=window.__pay;
+  const nmEl=document.getElementById("payRowName"),afEl=document.getElementById("payRowAfter");
+  const name=nmEl?String(nmEl.value||"").trim():"";
+  if(!name){toast("이름을 먼저 적어주세요",true);return;}
+  const PR=payPeopleRows(shName);
+  if(!PR)return;
+  const k=afEl?Number(afEl.value):PR.rows[PR.rows.length-1].r;
+  const ym=payYm();
+  const undo={key:ym?ym.y+"-"+ym.m:"",what:"줄 추가",zipBuf:P.wb.zipBuf.slice(0),fileName:P.wb.fileName,edits:JSON.stringify(P.edits||{}),autoSet:JSON.stringify(P.autoSet||{})};
+  try{
+    const fill={};fill[PR.col]=name;
+    await payInsertRowAfter(shName,k,fill,{sumSingle:true});
+    P.undo=undo;
+    paySchedSave();
+    renderPay();
+    toast(name+" 님 줄을 추가했어요");
+  }catch(e){
+    console.error(e);
+    try{P.wb=await pumParse(undo.zipBuf.slice(0));P.wb.fileName=undo.fileName;P.edits=JSON.parse(undo.edits);P.autoSet=JSON.parse(undo.autoSet);}catch(e2){}
+    renderPay();
+    toast("줄 추가에 실패해서 원래대로 돌려놨어요: "+(e.message||""),true);
+  }
+}
+window.payRowAdd=payRowAdd;
 /* ---------- 급여지급표 (통장별 실지급액) ---------- */
 const PAY_ACCT_DEF={/* 2026-07 지급표 기준 초기 배정 */
   "송정은":"i","최예리":"i","오신일":"i","박소정":"i","이순복":"i","홍선미":"i","김은현":"i","정승영":"i","장희진":"i","문승주":"i","이경엽":"i",
@@ -8475,19 +8597,19 @@ function renderPay(){
     ${mchips}
     <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:8px">
       <div style="flex:1;min-width:260px;border:1px dashed rgba(0,0,0,.2);border-radius:10px;padding:10px 12px">
-        <div style="font-weight:700;font-size:13.5px">① 급여품의 (.xlsx)</div>
-        <div class="footnote" style="margin:4px 0 6px">모든 시트를 아래에서 보고 바로 수정할 수 있어요</div>
+        <div style="font-weight:700;font-size:13.5px">급여품의 양식 (.xlsx)</div>
+        <div class="footnote" style="margin:4px 0 6px">엑셀로 받을 때 쓰는 양식이에요. 처음 한 번만 올리면 되고, 다음 달부터는 '새로 시작'으로 이어받아요</div>
         <input type="file" accept=".xlsx" onchange="payPick('pum',this)">
         <div class="footnote" style="margin-top:4px">${wb?"✅ "+esc(wb.fileName||"")+" · 시트 "+wb.sheets.length+"개":"— 아직"}</div>
       </div>
       <div style="flex:1;min-width:260px;border:1px dashed rgba(0,0,0,.2);border-radius:10px;padding:10px 12px">
-        <div style="font-weight:700;font-size:13.5px">② 이카운트 급여대장 (.xlsx · EPC001E)</div>
-        <div class="footnote" style="margin:4px 0 6px">올리면 상용직급여 시트에 급여·제수당(연차 포함)·상여금·공제까지 전 항목이 이름 매칭으로 채워져요</div>
+        <div style="font-weight:700;font-size:13.5px">이카운트 급여대장 (.xlsx · EPC001E)</div>
+        <div class="footnote" style="margin:4px 0 6px">매달 이 파일을 올리면 급여대장(상용직)에 급여, 제수당, 상여금, 공제가 이름으로 맞춰 채워지고, 손익, 4대보험, 급여품의, 인건비현황이 따라서 계산돼요</div>
         <input type="file" accept=".xlsx" onchange="payPick('epc',this)">
         <div class="footnote" style="margin-top:4px">${epc?`✅ ${epc.emps.length}명 반영${epc.ym?` (${epc.ym.y}년 ${epc.ym.m}월)`:""}`:"— 아직"}${epc&&epc.ym&&ym&&(String(epc.ym.y)!==String(ym.y)||String(epc.ym.m)!==String(ym.m))?`<br><b style="color:#b45309">⚠ 이카운트는 ${epc.ym.y}년 ${epc.ym.m}월 자료인데 지금 급여품의는 ${ym.y}년 ${ym.m}월이에요</b>`:""}</div>
       </div>
     </div>
-    ${wb?`<div style="margin-top:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button class="btn btn-primary" onclick="payDownload()">📥 수정 반영해서 엑셀 받기</button>
+    ${wb?`<div style="margin-top:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button class="btn btn-primary" onclick="payDownload()">📥 급여품의 엑셀 받기</button>
     <span class="footnote" id="payCloudSt">${P.cloudState==="saving"?"☁ 저장 중…":P.cloudState==="saved"?"☁ 저장됨 ✓":P.cloudState==="err"?"⚠ 저장 실패":""}</span>
     <span class="footnote">수정하면 자동으로 저장되고, 소계·합계 수식은 엑셀에서 열 때 다시 계산돼요.</span></div>`:""}
   </div>`;
@@ -8563,10 +8685,12 @@ function renderPay(){
   /* 시트 보기 */
   let wbBox="";
   if(wb){
+    const PAY_ORDER=["상용직급여","휴일근무수당","상여금","시급직급여","용역직급여","손익","4대보험","급여품의","인건비현황"];
+    const PAY_LABEL={"상용직급여":"급여대장 (상용직)"};
+    if(P.sheet==="__cfg"||P.sheet==="퇴직금"||!P.sheet)P.sheet=wb.sheets.some(x=>x.name==="상용직급여")?"상용직급여":wb.sheets[0].name;
     const active=P.sheet||wb.sheets[0].name;
-    const chipList=wb.sheets.filter(x=>x.name!=="퇴직금").concat(wb.sheets.filter(x=>x.name==="퇴직금"));
-    const chips=chipList.map(s=>`<button class="paychip${s.name===active?" on":""}" onclick="window.__pay.sheet='${esc(s.name)}';renderPay()">${esc(s.name)}${(P.edits||{})[s.name]&&Object.keys(P.edits[s.name]).length?" ✎":""}</button>`).join("")
-      +`<button class="paychip${active==="__cfg"?" on":""}" style="border-style:dashed" onclick="window.__pay.sheet='__cfg';renderPay()">⚙ 사원 설정</button>`
+    const chipList=PAY_ORDER.map(n=>wb.sheets.find(x=>x.name===n)).filter(Boolean).concat(wb.sheets.filter(x=>PAY_ORDER.indexOf(x.name)<0&&x.name!=="퇴직금"));
+    const chips=chipList.map(s=>`<button class="paychip${s.name===active?" on":""}" onclick="window.__pay.sheet='${esc(s.name)}';renderPay()">${esc(PAY_LABEL[s.name]||s.name)}</button>`).join("")
       +`<button class="paychip${active==="__ecount"?" on":""}" style="border-style:dashed" onclick="window.__pay.sheet='__ecount';renderPay()">🧾 이카운트 입력</button>`
       +`<button class="paychip${active==="__hg"?" on":""}" style="border-style:dashed" onclick="window.__pay.sheet='__hg';renderPay()">🏛 한가람 대조</button>`
       +(active==="상용직급여"?`<button class="paychip" style="border-style:dashed;margin-left:6px" onclick="payPasteOpen()">📋 최종 표 붙여넣어 대조</button>`:"");
@@ -8689,12 +8813,36 @@ function renderPay(){
       }
       for(const ref in edits){const ci=payColIdx(ref.replace(/\d+/g,""));if(ci>useC)useC=ci;}
       useC=Math.min(useC,sh.maxC);
+      /* 웹 표 모양: 제목 줄은 표 밖 제목으로, 머리글 줄·소계·합계 줄은 색으로 구분 (엑셀 글꼴·색은 쓰지 않음) */
+      const cellTxt=(rf)=>{const e=edits[rf];if(e!==undefined)return typeof e==="string"?e.trim():"";const cc=sh.cells[rf];return cc&&cc.typ==="str"?String(cc.v).trim():"";};
+      const numIn=(r)=>{for(let c=1;c<=useC;c++){const rf=payIdxCol(c)+r,cc=sh.cells[rf],e=edits[rf];if(typeof e==="number"||(e&&typeof e==="object"))return true;if(cc&&(typeof cc.f==="string"||(cc.typ==="num"&&cc.v!=="")))return true;}return false;};
+      let titleRow=0,headFrom=0,headTo=0,titleText="";
+      for(let r=1;r<=Math.min(sh.maxR,8);r++){
+        let n=0,firstC=0,firstT="";
+        for(let c=1;c<=useC;c++){const t=cellTxt(payIdxCol(c)+r);if(t){n++;if(!firstC){firstC=c;firstT=t;}}}
+        const hasNum=numIn(r);
+        if(!n&&!hasNum)continue;
+        if(!titleRow&&!headFrom&&n===1&&firstC===1&&!hasNum&&!(mg["A"+r]&&mg["A"+r].rs>1)){titleRow=r;titleText=firstT;continue;}
+        if(hasNum)break;
+        if(!headFrom)headFrom=r;
+        headTo=r;
+        if(headTo-headFrom>=2)break;
+      }
+      const rowKind=(r)=>{
+        if(headFrom&&r>=headFrom&&r<=headTo)return "head";
+        for(let c=1;c<=Math.min(3,useC);c++){const t=cellTxt(payIdxCol(c)+r).replace(/\s+/g,"");if(!t)continue;if(/소계/.test(t))return "sub";if(/^(합계|총계|계)$/.test(t))return "tot";break;}
+        return "";
+      };
+      const KCSS={head:"background:#F3F1EA;font-weight:700;text-align:center;",sub:"background:#EEF4EA;font-weight:700;",tot:"background:#E1EBDB;font-weight:700;border-top:2px solid #9DB39A;"};
+      let curKind="";
       let trs="";
       for(let r=1;r<=sh.maxR;r++){
         let tds="";
         let hasAny=false;
+        if(r===titleRow)continue;
+        curKind=rowKind(r);
         for(let c=1;c<=useC;c++){
-          if(holHide.has(c))continue;
+          if(holHide.has(c)){if(hasTxt(sh.cells[payIdxCol(c)+r]))hasAny=true;continue;}
           const ref=payIdxCol(c)+r;
           if(cov[ref]){if(hasTxt(sh.cells[ref])||edits[ref]!==undefined)hasAny=true;continue;}
           const m=mg[ref];
@@ -8703,11 +8851,11 @@ function renderPay(){
           const span=m?` colspan="${spanC}" rowspan="${m.rs}"`:"";
           const cell=sh.cells[ref];
           if(hasTxt(cell)||edits[ref]!==undefined)hasAny=true;
-          const scss=cell?payXfCssLite(ST,cell.s):"";
+          const scss=KCSS[curKind]||"";
           const pct=cell&&payIsPct(ST,cell.s);
           const fv=(x)=>pct&&x!==""&&x!=null&&!isNaN(Number(x))&&String(x)!==""?(Math.round(Number(x)*10000)/100)+"%":payFmtCell(x);
           if(cell&&typeof cell.f==="string"&&!(isHol&&holHide.payCols&&holHide.payCols.has(c))){
-            tds+=`<td class="fx"${span} style="${scss}" title="=${esc(cell.f)}">${fv(val(ref))}</td>`;
+            tds+=`<td class="fx"${span} style="${scss}" title="=${esc(cell.f)}">${Math.round(val(ref)*100)===0?'<span style="color:#b9b7ad">-</span>':fv(val(ref))}</td>`;
           }else if(cell&&typeof cell.f==="string"){
             /* 휴일 수당 칸: 수식이지만 금액 직접 입력 가능 (지우면 수식 복원) */
             const edF=edits[ref];
@@ -8733,7 +8881,7 @@ function renderPay(){
       }
       let bjNote="";
       if(sh.name==="휴일근무수당"){
-        bjNote=` <b style="color:#2F6B3F">시간을 적으면 수당이 계산되고, 맨 오른쪽 '초과근무수당 직접입력' 열(다른 엑셀에서 정리한 값)과 합쳐져 상용직급여 제수당에 자동 반영돼요.</b> <span style="color:#6B5B95">임원 일급(⚙ 사원 설정에서 체크): 시간 칸에 <b>일수</b>만 적으면 1일 = 월급여÷241.6×14 (8h×1.5+초과1h×2)로 수당이 자동 계산돼요. 평일 초과근무는 1일 = 월급여÷241.6×9.5 — 초과근무수당 직접입력 열에 금액으로 적어주세요.</span>`;
+        bjNote=` <b style="color:#2F6B3F">시간을 적으면 수당이 계산되고, 맨 오른쪽 '초과근무수당 직접입력' 열(다른 엑셀에서 정리한 값)과 합쳐져 상용직급여 제수당에 자동 반영돼요.</b> <span style="color:#6B5B95">임원 일급: 시간 칸에 <b>일수</b>만 적으면 1일 = 월급여÷241.6×14 (8h×1.5+초과1h×2)로 수당이 자동 계산돼요. 평일 초과근무는 1일 = 월급여÷241.6×9.5 — 초과근무수당 직접입력 열에 금액으로 적어주세요.</span>`;
       }
       let bjCtl="",pnlCtl="";
       if(sh.name==="상용직급여"){
@@ -8761,9 +8909,10 @@ function renderPay(){
           </div>`;
         }
       }
-      body=`<div class="footnote" style="margin-bottom:6px">칸을 누르면 바로 수정할 수 있어요(Enter로 확정). 수식 칸은 자동 계산이라 수정이 안 돼요(마우스를 올리면 수식이 보여요). <span style="color:#4E8B60">초록 테두리</span>는 자동 채움, <span style="color:#B08A00">노란 테두리</span>는 직접 수정한 칸이에요.${bjNote}</div>
-      ${holCtl}${bjCtl}${pnlCtl}
-      <div class="table-wrap" style="max-height:560px;overflow:auto"><table class="payws"><tbody>${trs}</tbody></table></div>`;
+      body=`<div class="footnote" style="margin-bottom:6px">칸을 누르면 바로 고칠 수 있어요(Enter로 확정). 계산되는 칸은 고칠 수 없어요. <span style="color:#4E8B60">초록 테두리</span>는 자동으로 채운 칸, <span style="color:#B08A00">노란 테두리</span>는 직접 고친 칸이에요. 여기서 고친 내용은 '엑셀 받기'를 누르면 급여품의 양식 그대로 들어가요.${bjNote}</div>
+      ${holCtl}${bjCtl}${sh.name==="상용직급여"?`<div class="footnote" style="margin-bottom:8px">위에서 이카운트 급여대장을 올리면 이 표가 이름으로 맞춰 채워져요. 급여대장에만 있는 직원은 줄을 새로 만들지 물어봐요.</div>`:pnlCtl}${payRowAddBar(sh.name)}
+      ${titleText?`<div style="font-weight:700;font-size:15px;margin:2px 2px 8px">${esc(titleText)}</div>`:""}
+      <div class="table-wrap"><table class="payws web"><tbody>${trs}</tbody></table></div>`;
     }
     wbBox=`<div class="card"><div class="paychips">${chips}</div>${body}</div>`;
   }
