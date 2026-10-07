@@ -482,7 +482,7 @@ window.FIREBASE_CONFIG = {
       <span class="brand-sub">매출현황</span>
     </div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v282</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v283</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -6679,6 +6679,27 @@ function payEdit(shName,ref,v,auto){
   if(v===orig||(v===""&&orig==="")){delete ed[ref];delete as[ref];}
   else{ed[ref]=v;if(auto)as[ref]=1;else delete as[ref];}
 }
+/* 앱이 만든 열(특별상여금·기지급액)의 소계·합계 줄: 실지급액 열의 수식을 그 열로 옮겨 적음 (다른 열과 같은 덧셈 수식) */
+function payAggFill(sh,em,hdrRow,colL,on){
+  if(!colL)return;
+  const P=window.__pay,netL=em.cm.net,dc=payColIdx(colL)-payColIdx(netL);
+  P.edits=P.edits||{};P.autoSet=P.autoSet||{};
+  const sE=(P.edits["상용직급여"]=P.edits["상용직급여"]||{}),sA=(P.autoSet["상용직급여"]=P.autoSet["상용직급여"]||{});
+  const V=payMkVal(sh,sE);
+  for(let r=hdrRow+1;r<=sh.maxR;r++){
+    if(em.rows.some((x)=>x.r===r))continue;
+    const nc=sh.cells[netL+r];
+    if(!nc||typeof nc.f!=="string")continue;
+    const ref=colL+r,own=sh.cells[ref];
+    if(own&&(typeof own.f==="string"||(own.typ==="num"&&own.v!=="")))continue; /* 파일에 원래 있는 열은 그대로 */
+    if(on){
+      if(sE[ref]!==undefined&&!sA[ref])continue;
+      const f2=payShiftF(nc.f,0,dc);
+      const v2=payEvalFormula(f2,V);
+      payEdit("상용직급여",ref,{f:f2,v:Math.round(isNaN(v2)?0:v2)},true);
+    }else if(sA[ref]&&sE[ref]!==undefined){delete sE[ref];delete sA[ref];}
+  }
+}
 /* 급여품의·인건비현황 파생 칸 자동 채움 (자동 칸은 초록 테두리, 직접 고치면 그때부턴 안 덮음) */
 function payAutoFill(){
   const P=window.__pay;
@@ -6724,7 +6745,7 @@ function payAutoFill(){
         if(!emp)continue;
         const cmB=em.cm;
         /* 새 양식(특별상여금 열이 지급총액 SUM 안에 있음)이면 월상여만 상여금 열에 */
-        const sbonReal=cmB.sbon&&payColInSum(cmB.sbon,cmB.tot);
+        const sbonReal=true; /* 특별상여는 항상 특별상여금 열에(없으면 아래에서 열을 만들고 지급총액 수식에 더함) */
         let tot=0,hasVal=false;
         for(const L of cols){
           const ref=L+r;
@@ -6756,7 +6777,8 @@ function payAutoFill(){
       const specTotal=Math.round(P.bjSpecialSum||0);
       let shHdr=3;
       for(let r=1;r<=5;r++){const a0=sh.cells["A"+r];if(a0&&a0.typ==="str"&&String(a0.v).trim()==="사원명"){shHdr=r;break;}}
-      const sEd=(P.edits||{})["상용직급여"]||{};
+      P.edits=P.edits||{};
+      const sEd=(P.edits["상용직급여"]=P.edits["상용직급여"]||{});
       let scol=null;
       for(let c=2;c<=sh.maxC&&!scol;c++){
         const L2=payIdxCol(c),rf=L2+shHdr;
@@ -6764,7 +6786,7 @@ function payAutoFill(){
         if(t3.trim()==="특별상여금")scol=L2;
       }
       if(!scol&&specTotal>0){
-        for(let c=14;c<=30&&!scol;c++){
+        for(let c=payFreeColFrom(sh,shHdr,sEd);c<=30&&!scol;c++){
           if(c>sh.maxC)sh.maxC=c;
           const L2=payIdxCol(c);
           let has=false;
@@ -6782,6 +6804,22 @@ function payAutoFill(){
           if(asH&&sEd[hRef]!==undefined)payEdit("상용직급여",hRef,"",true);
         }
         for(const row of em.rows)af("상용직급여",scol+row.r,Math.round(spOf[row.r]||0));
+        {
+          /* 특별상여금 열이 지급총액 수식 밖(앱이 만든 열)이면 지급총액 = 원래 수식 + 특별상여금 */
+          const totL=em.cm.tot,inSum=payColInSum(scol,totL);
+          P.edits=P.edits||{};P.autoSet=P.autoSet||{};
+          const sE8=(P.edits["상용직급여"]=P.edits["상용직급여"]||{}),sA8=(P.autoSet["상용직급여"]=P.autoSet["상용직급여"]||{});
+          for(const row of em.rows){
+            const tref=totL+row.r,tc=sh.cells[tref];
+            if(!inSum&&specTotal>0&&tc&&typeof tc.f==="string"){
+              if(sE8[tref]!==undefined&&!sA8[tref])continue; /* 직접 고친 칸은 그대로 */
+              const V8=payMkVal(sh,sE8);
+              const base=payEvalFormula(tc.f,V8),add=V8(scol+row.r);
+              payEdit("상용직급여",tref,{f:tc.f+"+"+scol+row.r,v:Math.round((isNaN(base)?0:base)+add)},true);
+            }else if(sA8[tref]&&sE8[tref]!==undefined&&typeof sE8[tref]==="object"){delete sE8[tref];delete sA8[tref];}
+          }
+          payAggFill(sh,em,shHdr,scol,specTotal>0);
+        }
       }
       /* 선지급(기지급액) 처리: 기지급액 열 + 공제총액 수식에 합산 */
       const preOf=P.bjPreOf||{};
@@ -6807,7 +6845,7 @@ function payAutoFill(){
         else if(tt==="기지급액")preColI=c;
       }
       if(!preColI&&preTotal>0){
-        for(let c=14;c<=30&&!preColI;c++){
+        for(let c=payFreeColFrom(sh,shHdr,sEd);c<=30&&!preColI;c++){
           if(c>sh.maxC)sh.maxC=c;
           const L2=payIdxCol(c);
           const rf=L2+shHdr;
@@ -6842,6 +6880,7 @@ function payAutoFill(){
             delete sEd2[lref];delete sAs2[lref];
           }
         }
+        payAggFill(sh,em,shHdr,preL,preTotal>0);
       }
     }
     /* 휴일근무수당 시트 사람별 계 → 상용직급여 제수당(C열) 자동 반영 */
@@ -7121,7 +7160,15 @@ function payApplyEpc(){
     if(cmE.sbon){vals[cmE.bon]=e.bonus1;vals[cmE.sbon]=e.sbonus;}
     else vals[cmE.bon]=(e.bonus1||0)+(e.sbonus||0);
     vals[cmE.tax]=e.tax;vals[cmE.ltax]=e.ltax;vals[cmE.np]=e.pension;vals[cmE.hi]=e.health;vals[cmE.ltc]=e.care;vals[cmE.ei]=e.employ;
-    for(const col in vals)payEdit("상용직급여",col+row.r,Math.round(vals[col]));
+    for(const col in vals){
+      const v9=Math.round(vals[col]||0);
+      if((col===cmE.bon||col===cmE.sbon)&&v9===0){
+        const e9=(P.edits||{})["상용직급여"]||{},a9=(P.autoSet||{})["상용직급여"]||{};
+        if(e9[col+row.r]!==undefined&&!a9[col+row.r]&&(e9[col+row.r]===0||e9[col+row.r]===""))delete e9[col+row.r];
+        continue;
+      }
+      payEdit("상용직급여",col+row.r,v9);
+    }
     matched.push(row.name);
   }
   const em2=payEmpRows();/* 반영 후 값으로 대사 */
@@ -7129,7 +7176,8 @@ function payApplyEpc(){
     const e=byName[row.name.replace(/\s+/g,"")];
     if(!e)continue;
     const ev=em2.val(em2.cm.tot+row.r);
-    if(Math.abs(ev-e.total)>2)mismatch.push(row.name+" 지급총액 (품의 "+fmt(ev)+" / 이카운트 "+fmt(e.total)+")");
+    const sp9=Math.round(((P.bjSpecialOf||{})[row.r])||0); /* 웹에서 넣은 특별상여(이카운트 급여대장에 없을 수 있음) */
+    if(Math.abs(ev-e.total)>2&&Math.abs(ev-sp9-e.total)>2&&Math.abs(ev+sp9-e.total)>2)mismatch.push(row.name+" 지급총액 (품의 "+fmt(ev)+" / 이카운트 "+fmt(e.total)+")");
   }
   const notFound=P.epc.emps.filter(e=>!used.has(e.name)).map(e=>e.name+"("+(e.dept||"?")+")");
   P.result={matched:matched,notFound:notFound,mismatch:mismatch};
@@ -7626,21 +7674,80 @@ function payDashZeroStyles(xml){
   nf.setAttribute("count",String(nf.getElementsByTagName("numFmt").length));
   return new XMLSerializer().serializeToString(doc);
 }
+/* 서식 sBase 에서 한쪽(side: left/right) 테두리만 서식 sFrom 의 것으로 바꾼 서식 번호(없으면 styles.xml 에 새로 만듦) */
+function payBorderSwap(stDoc,sBase,sFrom,side){
+  if(!stDoc||sBase==null||sFrom==null)return sBase;
+  const NSX="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+  const memo=(stDoc.__memo=stDoc.__memo||{});
+  const key=side+"|"+sBase+"|"+sFrom;
+  if(key in memo)return memo[key];
+  memo[key]=sBase;
+  const kidsOf=(el,nm)=>[...el.childNodes].filter((x)=>x.nodeType===1&&x.localName===nm);
+  const cx=stDoc.getElementsByTagName("cellXfs")[0],bs=stDoc.getElementsByTagName("borders")[0];
+  if(!cx||!bs)return sBase;
+  const xfs=kidsOf(cx,"xf"),bl=kidsOf(bs,"border");
+  const xM=xfs[+sBase],xL=xfs[+sFrom];
+  if(!xM||!xL)return sBase;
+  const bM=bl[+(xM.getAttribute("borderId")||0)],bL=bl[+(xL.getAttribute("borderId")||0)];
+  if(!bM||!bL)return sBase;
+  const rM=kidsOf(bM,side)[0]||null,rL=kidsOf(bL,side)[0]||null;
+  const sig=(e)=>{if(!e)return "";const st=e.getAttribute("style")||"";if(!st)return "";const c9=kidsOf(e,"color")[0];return st+"/"+(c9?[c9.getAttribute("rgb"),c9.getAttribute("theme"),c9.getAttribute("indexed"),c9.getAttribute("auto")].join(","):"");};
+  if(sig(rM)===sig(rL))return sBase;
+  const nb=bM.cloneNode(true);
+  const old=kidsOf(nb,side)[0]||null;
+  const rep=rL?rL.cloneNode(true):stDoc.createElementNS(NSX,side);
+  if(old)nb.replaceChild(rep,old);
+  else if(side==="left")nb.insertBefore(rep,nb.firstChild);
+  else{const lf=kidsOf(nb,"left")[0]||null;nb.insertBefore(rep,lf?lf.nextSibling:nb.firstChild);}
+  bs.appendChild(nb);bs.setAttribute("count",String(bl.length+1));
+  const nx=xM.cloneNode(true);nx.setAttribute("borderId",String(bl.length));nx.setAttribute("applyBorder","1");
+  cx.appendChild(nx);cx.setAttribute("count",String(xfs.length+1));
+  stDoc.__dirty=true;
+  memo[key]=String(xfs.length);
+  return memo[key];
+}
+function payFreeColFrom(sh,hdrRow,ed){
+  /* 머리글 줄에서 글자가 있는 마지막 열의 다음 열(보통 N) */
+  let last=0;
+  for(let c=1;c<=sh.maxC;c++){
+    const rf=payIdxCol(c)+hdrRow;
+    const t3=(ed&&ed[rf]!==undefined)?String(ed[rf]||""):((sh.cells[rf]&&sh.cells[rf].typ==="str")?String(sh.cells[rf].v):"");
+    if(t3.trim())last=c;
+  }
+  return last>=5?Math.min(14,last+1):14;
+}
 /* ---------- 수정 반영 엑셀 다운로드 ---------- */
 async function payDownload(){
   try{
     const P=window.__pay;
     if(!P.wb){toast("급여품의 파일을 먼저 올려주세요",true);return;}
+    /* 상여금에 예전 방식(오른쪽 끝)으로 남은 열이 있으면 받기 전에 이름 옆으로 옮김 */
+    try{
+      if(typeof payBjFront==="function"&&typeof payBjLate==="function"&&payBjLate().length){
+        if(await payBjFront()){payAutoFill();if(typeof payPnlAuto==="function")payPnlAuto();paySchedSave();renderPay();}
+      }
+    }catch(e){console.warn("상여금 열 옮기기 실패",e);}
     const zip=await JSZip.loadAsync(P.wb.zipBuf.slice(0));
     const par=new DOMParser(),ser=new XMLSerializer();
     const NSX="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+    /* 새 열 서식용: 서식 파일(styles.xml) */
+    let stDoc=null,stDirty=false;const colExt={};
+    try{const sf0=zip.file("xl/styles.xml");if(sf0)stDoc=par.parseFromString(await sf0.async("string"),"application/xml");}catch(e){stDoc=null;}
+    const innerStyle=(sM,sL)=>{const r9=payBorderSwap(stDoc,sM,sL,"right");if(stDoc&&stDoc.__dirty)stDirty=true;return r9;};
     for(const sh of P.wb.sheets){
       const edits=(P.edits||{})[sh.name]||{};
       const doc=par.parseFromString(await zip.file(sh.path).async("string"),"application/xml");
       const sd=doc.getElementsByTagName("sheetData")[0];
       const rowsByN={};for(const rw of doc.getElementsByTagName("row"))rowsByN[rw.getAttribute("r")]=rw;
+      /* 값이 있는 열(서식만 있는 빈 칸은 빼고) / 앱이 새로 만든 열 */
+      const fileCols=new Set();
+      for(const k9 in sh.cells){const c0=sh.cells[k9];if((c0.v!==""&&c0.v!=null)||c0.f)fileCols.add(k9.replace(/\d+/g,""));}
+      const newCols=new Set();
+      for(const ref in edits){const v0=edits[ref];if(v0===""||v0==null)continue;const L0=ref.replace(/\d+/g,"");if(!fileCols.has(L0))newCols.add(payColIdx(L0));}
       for(const ref in edits){
         const col=ref.replace(/\d+/g,""),rn=ref.replace(/[A-Z]/g,"");
+        /* 비워 둔 새 열(예: 특별상여를 지운 뒤)은 엑셀에 만들지 않음 */
+        if(!fileCols.has(col)&&!newCols.has(payColIdx(col))&&(edits[ref]===""||edits[ref]==null))continue;
         let row=rowsByN[rn];
         if(!row){
           row=doc.createElementNS(NSX,"row");row.setAttribute("r",rn);
@@ -7655,6 +7762,15 @@ async function payDownload(){
           const ci=payColIdx(col);let before=null;
           for(const c of row.getElementsByTagName("c"))if(payColIdx(c.getAttribute("r").replace(/\d+/g,""))>ci){before=c;break;}
           row.insertBefore(cel,before);
+          if(!fileCols.has(col)){
+            /* 파일에 없던 열: 같은 줄에서 가장 가까운 왼쪽(원래 있던 열) 칸의 서식 */
+            let ls=null;
+            for(const c of row.getElementsByTagName("c")){
+              const L9=c.getAttribute("r").replace(/\d+/g,"");
+              if(payColIdx(L9)<ci&&fileCols.has(L9)&&c.getAttribute("s")!=null)ls=c.getAttribute("s");
+            }
+            if(ls!=null)cel.setAttribute("s",ls);
+          }else
           /* 스타일: 같은 열 위쪽 칸 상속 */
           for(let rr=Number(rn)-1;rr>=1;rr--){
             const up=rowsByN[String(rr)];if(!up)continue;
@@ -7677,6 +7793,92 @@ async function payDownload(){
           tt.textContent=String(val);is.appendChild(tt);cel.appendChild(is);
         }
       }
+      if(newCols.size&&fileCols.size){
+        const newMin=Math.min(...newCols),newMax=Math.max(...newCols);
+        let tblMax=0;
+        for(const L0 of fileCols){const ci=payColIdx(L0);if(ci<newMin&&ci>tblMax)tblMax=ci;}
+        const cellAt=(rw,ci)=>{const rf=payIdxCol(ci)+rw.getAttribute("r");for(const c of rw.getElementsByTagName("c"))if(c.getAttribute("r")===rf)return c;return null;};
+        const cellMake=(rw,ci)=>{
+          let c9=cellAt(rw,ci);
+          if(c9)return c9;
+          c9=doc.createElementNS(NSX,"c");c9.setAttribute("r",payIdxCol(ci)+rw.getAttribute("r"));
+          let before=null;
+          for(const c of rw.getElementsByTagName("c"))if(payColIdx(c.getAttribute("r").replace(/\d+/g,""))>ci){before=c;break;}
+          rw.insertBefore(c9,before);
+          return c9;
+        };
+        /* 열 너비: 표의 마지막 열과 같게 */
+        const colsEl=doc.getElementsByTagName("cols")[0];
+        const rightExt=tblMax>0&&newMin===tblMax+1&&![...fileCols].some((L0)=>payColIdx(L0)>newMax);
+        if(colsEl&&rightExt){
+          const defOf=(ci)=>{for(const co of colsEl.getElementsByTagName("col"))if(+co.getAttribute("min")<=ci&&ci<=+co.getAttribute("max"))return co;return null;};
+          [...newCols].sort((a,b)=>a-b).forEach((ci)=>{
+            const src=defOf(tblMax);
+            if(!src)return;
+            const cur=defOf(ci);
+            if(cur){
+              if(cur.getAttribute("width")===src.getAttribute("width")&&!cur.getAttribute("hidden"))return;
+              const mn=+cur.getAttribute("min"),mx=+cur.getAttribute("max");
+              if(mn<ci){const a9=cur.cloneNode(false);a9.setAttribute("max",String(ci-1));colsEl.insertBefore(a9,cur);}
+              if(mx>ci){const b9=cur.cloneNode(false);b9.setAttribute("min",String(ci+1));colsEl.insertBefore(b9,cur.nextSibling);}
+              colsEl.removeChild(cur);
+            }
+            const n9=src.cloneNode(false);n9.setAttribute("min",String(ci));n9.setAttribute("max",String(ci));n9.removeAttribute("hidden");
+            let before=null;
+            for(const co of colsEl.getElementsByTagName("col"))if(+co.getAttribute("min")>ci){before=co;break;}
+            colsEl.insertBefore(n9,before);
+          });
+        }
+        if(rightExt){
+          /* 표 오른쪽에 붙은 새 열: 머리글부터 합계 줄까지 빈 칸도 같은 서식으로 채우고, 바깥 테두리는 맨 오른쪽 새 열로 옮김 */
+          let r1=Infinity,r2=0;
+          for(const ref in edits){
+            const v0=edits[ref];if(v0===""||v0==null)continue;
+            if(!newCols.has(payColIdx(ref.replace(/\d+/g,""))))continue;
+            const rn9=+ref.replace(/[A-Z]/g,"");if(rn9<r1)r1=rn9;if(rn9>r2)r2=rn9;
+          }
+          for(let r9=r1;r9<=r2;r9++){
+            const rw9=rowsByN[String(r9)];if(!rw9)continue;
+            const cM=cellAt(rw9,tblMax);
+            if(!cM||cM.getAttribute("s")==null)continue;
+            const sM=cM.getAttribute("s"),cL=cellAt(rw9,tblMax-1);
+            const sIn=innerStyle(sM,cL?cL.getAttribute("s"):null);
+            for(let ci=tblMax+1;ci<=newMax;ci++)cellMake(rw9,ci).setAttribute("s",ci===newMax?sM:sIn);
+            cM.setAttribute("s",sIn);
+          }
+          const mcsEl=doc.getElementsByTagName("mergeCells")[0];
+          const tblL=payIdxCol(tblMax);
+          for(const mc of [...doc.getElementsByTagName("mergeCell")]){
+            const m9=String(mc.getAttribute("ref")).match(/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/);
+            if(!m9)continue;
+            if(m9[1]===tblL&&m9[3]===tblL&&+m9[2]>=r1&&+m9[4]<=r2&&mcsEl){
+              /* 머리글이 위아래로 합쳐져 있으면 새 열도 똑같이 합침 */
+              for(let ci=tblMax+1;ci<=newMax;ci++){
+                const n8=doc.createElementNS(NSX,"mergeCell");n8.setAttribute("ref",payIdxCol(ci)+m9[2]+":"+payIdxCol(ci)+m9[4]);
+                mcsEl.appendChild(n8);
+              }
+              continue;
+            }
+            /* 맨 왼쪽부터 표 마지막 열까지 가로로 합친 제목 칸은 새 열까지 늘림 */
+            if(payColIdx(m9[3])!==tblMax||payColIdx(m9[1])>2)continue;
+            mc.setAttribute("ref",m9[1]+m9[2]+":"+payIdxCol(newMax)+m9[4]);
+            for(let r9=+m9[2];r9<=+m9[4];r9++){
+              const rw9=rowsByN[String(r9)];
+              if(!rw9)continue;
+              const cM=cellAt(rw9,tblMax),st9=cM?cM.getAttribute("s"):null;
+              for(let ci=tblMax+1;ci<=newMax;ci++){
+                const had=cellAt(rw9,ci),nc9=cellMake(rw9,ci);
+                if(st9!=null)nc9.setAttribute("s",st9);
+                if(had){nc9.removeAttribute("t");for(const tg of["f","v","is"])for(const x of[...nc9.getElementsByTagName(tg)])nc9.removeChild(x);}
+              }
+            }
+          }
+          if(mcsEl)mcsEl.setAttribute("count",String(mcsEl.getElementsByTagName("mergeCell").length));
+          const dm9=doc.getElementsByTagName("dimension")[0];
+          if(dm9){const m8=String(dm9.getAttribute("ref")).match(/^([A-Z]+\d+):([A-Z]+)(\d+)$/);if(m8&&payColIdx(m8[2])<newMax)dm9.setAttribute("ref",m8[1]+":"+payIdxCol(newMax)+m8[3]);}
+          colExt[sh.name]={from:tblMax,to:newMax};
+        }
+      }
       /* 끊긴 공유수식 정리 + 선택영역 A1 */
       const masters=new Set();
       for(const fe of doc.getElementsByTagName("f"))if(fe.getAttribute("t")==="shared"&&fe.textContent)masters.add(fe.getAttribute("si"));
@@ -7685,6 +7887,25 @@ async function payDownload(){
       zip.file(sh.path,ser.serializeToString(doc));
     }
     if(zip.file("xl/calcChain.xml"))zip.remove("xl/calcChain.xml");
+    if(stDoc&&stDirty)zip.file("xl/styles.xml",ser.serializeToString(stDoc));
+    /* 인쇄 범위가 표의 마지막 열까지였으면 새 열까지 늘림 */
+    try{
+      if(Object.keys(colExt).length){
+        let wb9=await zip.file("xl/workbook.xml").async("string");
+        wb9=wb9.replace(/(<definedName[^>]*name="_xlnm\.Print_Area"[^>]*>)([^<]*)(<\/definedName>)/g,(m0,a,body,z)=>{
+          const parts=body.split(",").map((pt)=>{
+            const m7=pt.match(/^(.*)!\$?([A-Z]+)\$?(\d+):\$?([A-Z]+)\$?(\d+)$/);
+            if(!m7)return pt;
+            const nm=m7[1].replace(/^\x27|\x27$/g,"").replace(/\x27\x27/g,"\x27").replace(/&amp;/g,"&");
+            const ex=colExt[nm];
+            if(!ex||payColIdx(m7[4])!==ex.from)return pt;
+            return m7[1]+"!$"+m7[2]+"$"+m7[3]+":$"+payIdxCol(ex.to)+"$"+m7[5];
+          });
+          return a+parts.join(",")+z;
+        });
+        zip.file("xl/workbook.xml",wb9);
+      }
+    }catch(e){console.warn("인쇄 범위 조정 실패",e);}
     try{
       const sf=zip.file("xl/styles.xml");
       if(sf)zip.file("xl/styles.xml",payDashZeroStyles(await sf.async("string")));
@@ -8105,6 +8326,8 @@ async function payInsertColBefore(shName,c){
     if(pc&&typeof pc.f==="string"&&pc.f){for(const at of [...fe.attributes])fe.removeAttribute(at.name);fe.textContent=pc.f;}
   }
   for(const fe of doc.getElementsByTagName("f"))if(fe.textContent)fe.textContent=payInsShiftCol(fe.textContent,c,true);
+  let stDoc9=null;
+  try{const sf9=zip.file("xl/styles.xml");if(sf9)stDoc9=par.parseFromString(await sf9.async("string"),"application/xml");}catch(e){stDoc9=null;}
   for(const rw of [...doc.getElementsByTagName("row")]){
     let src=null;
     for(const ce of [...rw.getElementsByTagName("c")]){
@@ -8118,8 +8341,13 @@ async function payInsertColBefore(shName,c){
       if(fe&&fe.textContent){fe.textContent=payShiftF(fe.textContent,0,-1);for(const x of [...nc.getElementsByTagName("v")])nc.removeChild(x);nc.removeAttribute("t");}
       else{for(const tg of["f","v","is"])for(const x of [...nc.getElementsByTagName(tg)])nc.removeChild(x);nc.removeAttribute("t");}
       rw.insertBefore(nc,src);
+      /* 밀려난 원래 열: 왼쪽 테두리를 그 오른쪽 열과 같게(이름 옆 굵은 구분선이 두 번 그려지지 않게) */
+      const nxRef=payIdxCol(c+2)+rn;let nxt=null;
+      for(const ce of rw.getElementsByTagName("c"))if(ce.getAttribute("r")===nxRef){nxt=ce;break;}
+      if(stDoc9&&nxt&&src.getAttribute("s")!=null&&nxt.getAttribute("s")!=null)src.setAttribute("s",payBorderSwap(stDoc9,src.getAttribute("s"),nxt.getAttribute("s"),"left"));
     }
   }
+  if(stDoc9&&stDoc9.__dirty)zip.file("xl/styles.xml",ser.serializeToString(stDoc9));
   for(const mc of doc.getElementsByTagName("mergeCell"))mc.setAttribute("ref",payInsShiftCol(mc.getAttribute("ref"),c,false));
   for(const tag of["dimension","autoFilter"])for(const el of doc.getElementsByTagName(tag))if(el.getAttribute("ref"))el.setAttribute("ref",payInsShiftCol(el.getAttribute("ref"),c,false));
   for(const tag of["conditionalFormatting","dataValidation","selection"])for(const el of doc.getElementsByTagName(tag))if(el.getAttribute("sqref"))el.setAttribute("sqref",payInsShiftCol(el.getAttribute("sqref"),c,false));
@@ -8177,7 +8405,22 @@ function payBjLate(){
   const isAdded=(L)=>BJ.added.some((a)=>a.col===L);
   let c=3;
   while(isAdded(payIdxCol(c)))c++;
-  return BJ.added.filter((a)=>payColIdx(a.col)>c).sort((x,y)=>payColIdx(x.col)-payColIdx(y.col));
+  const out=BJ.added.filter((a)=>payColIdx(a.col)>c).map((a)=>({col:a.col,label:a.label}));
+  /* 파일 안에 굳어진 열: 머리글 칸에 서식이 전혀 없는(앱이 예전에 오른쪽 끝에 적은) 열 */
+  const bj=BJ.sheet,ed=(window.__pay.edits||{})["상여금"]||{};
+  const hB=bj.cells["B"+BJ.hdrRow];
+  if(hB&&hB.s!=null&&hB.s!=="0"){
+    for(let k=4;k<=bj.maxC;k++){
+      const L=payIdxCol(k),hc=bj.cells[L+BJ.hdrRow];
+      if(!hc||hc.typ!=="str"||!String(hc.v).trim()||(hc.s!=null&&hc.s!=="0"))continue;
+      if(ed[L+BJ.hdrRow]!==undefined)continue;
+      if(out.some((a)=>a.col===L))continue;
+      let bad=false;
+      for(let r=1;r<=bj.maxR&&!bad;r++){const cc=bj.cells[L+r];if(cc&&(cc.f||(cc.s!=null&&cc.s!=="0"&&r>BJ.hdrRow&&cc.v!=="")))bad=true;}
+      if(!bad)out.push({col:L,label:String(hc.v).trim(),baked:true});
+    }
+  }
+  return out.sort((x,y)=>payColIdx(x.col)-payColIdx(y.col));
 }
 async function payBjFront(){
   const P=window.__pay;
@@ -8198,6 +8441,17 @@ async function payBjFront(){
       }
       const pre=P.edits["__bjpre"];
       if(pre&&pre[from]){pre["C"]=pre[from];delete pre[from];}
+      if(late[i].baked){
+        /* 파일에 적혀 있던 값은 새 열로 옮겨 적고, 예전 자리는 비움 */
+        const sh2=paySheetByName("상여금");
+        const E9=(P.edits["상여금"]=P.edits["상여금"]||{});
+        for(let r=1;r<=sh2.maxR;r++){
+          const rf=from+r,cc=sh2.cells[rf];
+          if(!cc||cc.v===""||cc.v==null)continue;
+          if(E9["C"+r]===undefined)E9["C"+r]=(cc.typ==="num"&&!isNaN(Number(cc.v)))?Number(cc.v):cc.v;
+          E9[rf]="";
+        }
+      }
     }
   }finally{P.bjMoving=false;}
   return true;
@@ -9197,8 +9451,9 @@ function renderPay(){
           const scss=KCSS[curKind]||"";
           const pct=cell&&payIsPct(ST,cell.s);
           const fv=(x)=>pct&&x!==""&&x!=null&&!isNaN(Number(x))&&String(x)!==""?(Math.round(Number(x)*10000)/100)+"%":payFmtCell(x);
-          if(cell&&typeof cell.f==="string"&&!(isHol&&holHide.payCols&&holHide.payCols.has(c))){
-            tds+=`<td class="fx"${span} style="${scss}" title="=${esc(cell.f)}">${Math.round(val(ref)*100)===0?'<span style="color:#b9b7ad">-</span>':fv(val(ref))}</td>`;
+          const edObjF=(edits[ref]&&typeof edits[ref]==="object"&&edits[ref].f)?edits[ref].f:"";
+          if(((cell&&typeof cell.f==="string")||edObjF)&&!(isHol&&holHide.payCols&&holHide.payCols.has(c))){
+            tds+=`<td class="fx"${span} style="${scss}" title="=${esc(edObjF||(cell?cell.f:""))}">${Math.round(val(ref)*100)===0?'<span style="color:#b9b7ad">-</span>':fv(val(ref))}</td>`;
           }else if(cell&&typeof cell.f==="string"){
             /* 휴일 수당 칸: 수식이지만 금액 직접 입력 가능 (지우면 수식 복원) */
             const edF=edits[ref];
@@ -9247,7 +9502,8 @@ function renderPay(){
           <span class="footnote">상용직급여가 바뀌면 이 시트는 <b>자동으로</b> 따라와요 — A열 이름을 기준으로 급여·제수당·상여금·지급총액·공제·실지급액이 채워지고(초록), <b>4대보험 시트도 같은 줄에</b>(장기요양과 고용 사이 빈칸 유지) 같이 채워져요. 사람이 바뀌면 A열 이름만 고치세요. 이 버튼은 지금 당장 한 번 더 채우고 싶을 때 눌러요(직접 고친 노란 칸도 덮어써요).</span>
         </div>`;
       }
-      if(sh.name==="상여금"&&!P.bjMoving&&typeof payBjLate==="function"&&payBjLate().length){
+      if(!P.bjMoving&&(P.bjTried||0)<3&&typeof payBjLate==="function"&&payBjLate().length){
+        P.bjTried=(P.bjTried||0)+1;
         /* 예전에 오른쪽 끝에 만든 열을 이름 옆으로 옮김 (한 번) */
         payBjFront().then((ch)=>{if(ch){paySchedSave();renderPay();toast("추가한 상여 열을 이름 옆으로 옮겼어요");}}).catch((e)=>console.warn(e));
       }
