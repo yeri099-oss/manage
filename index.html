@@ -478,7 +478,7 @@ window.FIREBASE_CONFIG = {
       <span class="brand-sub">매출현황</span>
     </div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v278</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v279</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -6311,7 +6311,7 @@ async function payPick(which,inp){
       const aoa=await payReadX(f);
       window.__pay.epc=payParseEpc(aoa);
       toast("이카운트 급여대장 "+window.__pay.epc.emps.length+"명 읽음 — 급여탭에 반영돼요");
-      if(window.__pay.wb){payApplyEpc();paySchedSave();}
+      if(window.__pay.wb){payApplyEpc();paySchedSave();setTimeout(()=>{try{payEmpAddDialog(true);}catch(e){console.warn(e);}},80);}
     }else{
       const buf=await f.arrayBuffer();
       window.__pay.wb=await pumParse(buf);
@@ -7536,6 +7536,58 @@ function payCellEdit(el){
   paySchedSave();
   renderPay();
 }
+/* 숫자 서식 한 개를 '0이면 -' 로 바꾼 서식으로. 바꿀 필요가 없거나 숫자 서식이 아니면 null */
+function payDashZeroCode(code){
+  const secs=[];let cur="",q=false,br=false;
+  for(let i=0;i<code.length;i++){
+    const ch=code[i];
+    if(!q&&(ch==="\\"||((ch==="_"||ch==="*")&&!br))){cur+=ch+(code[i+1]||"");i++;continue;}
+    if(ch==='"')q=!q;else if(ch==="["&&!q)br=true;else if(ch==="]"&&!q)br=false;
+    if(ch===";"&&!q&&!br){secs.push(cur);cur="";}else cur+=ch;
+  }
+  secs.push(cur);
+  if(secs.length>4)return null;
+  const bare=(t)=>String(t).replace(/"[^"]*"/g,"").replace(/\[[^\]]*\]/g,"").replace(/\\./g,"").replace(/[_*]./g,"");
+  const b0=bare(secs[0]);
+  if(!/#,#/.test(b0))return null;                 /* 천 단위 콤마 숫자 서식만 */
+  if(/[%@yYmMdDhHsSeE?\/]/.test(b0))return null;   /* 퍼센트·날짜·분수 등은 그대로 */
+  if(secs[2]!==undefined&&!/[0#]/.test(bare(secs[2])))return null; /* 이미 0을 글자(대시 등)로 보여주는 서식 */
+  const tail=(secs[0].match(/(?:_.)+$/)||[""])[0];
+  const out=[secs[0],secs.length>1&&secs[1]!==""?secs[1]:"-"+secs[0],'"-"'+tail];
+  if(secs.length>3)out.push(secs[3]);
+  return out.join(";");
+}
+function payDashZeroStyles(xml){
+  const NSX="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+  const doc=new DOMParser().parseFromString(xml,"application/xml");
+  const root=doc.documentElement;
+  const cx=doc.getElementsByTagName("cellXfs")[0];
+  if(!cx)return xml;
+  let nf=doc.getElementsByTagName("numFmts")[0];
+  const codes={};let maxId=163;
+  if(nf)for(const n of nf.getElementsByTagName("numFmt")){const id=+n.getAttribute("numFmtId");codes[id]=n.getAttribute("formatCode");if(id>maxId)maxId=id;}
+  const BUILTIN={3:"#,##0",4:"#,##0.00",37:"#,##0_);(#,##0)",38:"#,##0_);[Red](#,##0)",39:"#,##0.00_);(#,##0.00)",40:"#,##0.00_);[Red](#,##0.00)"};
+  const made={};let changed=0;
+  for(const xf of cx.getElementsByTagName("xf")){
+    const id=+(xf.getAttribute("numFmtId")||0);
+    const code=codes[id]!==undefined?codes[id]:BUILTIN[id];
+    if(!code)continue;
+    const nc=payDashZeroCode(code);
+    if(!nc)continue;
+    if(!made[nc]){
+      if(!nf){nf=doc.createElementNS(NSX,"numFmts");root.insertBefore(nf,root.firstChild);}
+      const el=doc.createElementNS(NSX,"numFmt");
+      made[nc]=++maxId;
+      el.setAttribute("numFmtId",String(made[nc]));el.setAttribute("formatCode",nc);
+      nf.appendChild(el);
+    }
+    xf.setAttribute("numFmtId",String(made[nc]));xf.setAttribute("applyNumberFormat","1");
+    changed++;
+  }
+  if(!changed)return xml;
+  nf.setAttribute("count",String(nf.getElementsByTagName("numFmt").length));
+  return new XMLSerializer().serializeToString(doc);
+}
 /* ---------- 수정 반영 엑셀 다운로드 ---------- */
 async function payDownload(){
   try{
@@ -7595,6 +7647,10 @@ async function payDownload(){
       zip.file(sh.path,ser.serializeToString(doc));
     }
     if(zip.file("xl/calcChain.xml"))zip.remove("xl/calcChain.xml");
+    try{
+      const sf=zip.file("xl/styles.xml");
+      if(sf)zip.file("xl/styles.xml",payDashZeroStyles(await sf.async("string")));
+    }catch(e){console.warn("0 → - 서식 변환 실패",e);}
     /* 열 때 전체 재계산 */
     let wbx=await zip.file("xl/workbook.xml").async("string");
     if(wbx.indexOf("<calcPr")>=0)wbx=wbx.replace(/<calcPr([^>]*?)\/>/,(m,a)=>'<calcPr'+a.replace(/\s*fullCalcOnLoad="[^"]*"/,"")+' fullCalcOnLoad="1"/>');
@@ -7706,7 +7762,7 @@ function payMonBoxHtml(){
     <select onchange="payMonSelChange(this)" style="padding:5px 10px;border:1px solid rgba(0,0,0,.2);border-radius:8px;font-family:inherit;font-size:13px;font-weight:700">${opts}</select>
     <span class="footnote">달을 고르면 그 달 자료가 열려요</span>
     <button class="btn btn-sm" onclick="payResetDialog('cur')" title="휴일근무, 초과근무, 특별상여, 공제, 시급직 근무시간처럼 달마다 바뀌는 항목만 골라서 비워요">🧹 이번 달 변동 항목 비우기</button>
-    ${window.__pay.undo&&ym&&window.__pay.undo.key===ym.y+"-"+ym.m?`<button class="btn btn-sm" style="border-color:#B08A00;color:#7a5a00" onclick="payResetUndo()">↩ 비우기 되돌리기</button>`:""}</div>`;
+    ${window.__pay.undo&&ym&&window.__pay.undo.key===ym.y+"-"+ym.m?`<button class="btn btn-sm" style="border-color:#B08A00;color:#7a5a00" onclick="payResetUndo()">↩ ${window.__pay.undo.what||"비우기"} 되돌리기</button>`:""}</div>`;
 }
 function payMonSelChange(sel){
   const v=sel.value;
@@ -7911,7 +7967,7 @@ async function payResetUndo(){
     P.undo=null;
     paySchedSave();
     renderPay();
-    toast("비우기 전 상태로 되돌렸어요");
+    toast("되돌렸어요");
   }catch(e){console.error(e);toast("되돌리기에 실패했어요",true);}
 }
 /* 확인 창: mode "new"=새 달 시작, "cur"=지금 보는 달 비우기 */
@@ -7949,6 +8005,247 @@ async function payResetGo(mode,y2,m2){
   }catch(e){console.error(e);toast(e.message||"비우기에 실패했어요",true);}
 }
 window.payResetDialog=payResetDialog;window.payResetGo=payResetGo;window.payResetUndo=payResetUndo;
+/* k행 바로 아래에 한 줄을 끼워 넣을 때 같은 시트 안 참조 옮기기: k보다 아래는 한 줄씩 내리고, k에서 끝나는 세로 범위(소계 SUM 등)는 새 줄까지 늘림 */
+function payInsShift(f,k){
+  return String(f).replace(/(^|[^A-Za-z0-9_!'.$:])(\$?[A-Z]{1,3}\$?)(\d+)(?::(\$?[A-Z]{1,3}\$?)(\d+))?(?![A-Za-z0-9_(!])/g,(m,pre,c1,r1,c2,r2)=>{
+    let a=+r1;
+    if(r2===undefined){if(a>=k+1)a++;return pre+c1+a;}
+    let b=+r2;
+    if(a===b){if(a>=k+1){a++;b++;}else if(a===k&&c1.replace(/\$/g,"")===c2.replace(/\$/g,""))b++;}
+    else{if(a>=k+1)a++;if(b>=k)b++;}
+    return pre+c1+a+":"+c2+b;
+  });
+}
+function payInsShiftQ(f,shName,k){
+  const esc2=shName.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+  return String(f).replace(new RegExp("((?:'"+esc2+"'|"+esc2+")!)(\\$?[A-Z]{1,3}\\$?)(\\d+)(?::(\\$?[A-Z]{1,3}\\$?)(\\d+))?","g"),(m,q,c1,r1,c2,r2)=>{
+    let a=+r1;
+    if(r2===undefined){if(a>=k+1)a++;return q+c1+a;}
+    let b=+r2;
+    if(a===b){if(a>=k+1){a++;b++;}else if(a===k&&c1.replace(/\$/g,"")===c2.replace(/\$/g,""))b++;}
+    else{if(a>=k+1)a++;if(b>=k)b++;}
+    return q+c1+a+":"+c2+b;
+  });
+}
+async function payAdoptBuf(buf){
+  const P=window.__pay,fn=P.wb.fileName,cur=P.sheet;
+  P.wb=await pumParse(buf);
+  P.wb.fileName=fn;
+  if(cur&&P.wb.sheets.some((x)=>x.name===cur))P.sheet=cur;
+  for(const sh2 of P.wb.sheets){
+    const ed2=(P.edits||{})[sh2.name]||{};
+    for(const ref in ed2){
+      const ci=payColIdx(ref.replace(/\d+/g,"")),ri=Number(ref.replace(/[A-Z]/g,""));
+      if(ci>sh2.maxC)sh2.maxC=Math.min(ci,30);
+      if(ri>sh2.maxR)sh2.maxR=Math.min(ri,300);
+    }
+  }
+}
+/* 시트 shName 의 k행 아래에 k행을 본뜬 새 줄을 넣음 (서식·수식은 물려받고 값은 비움). fill={열글자:값} */
+async function payInsertRowAfter(shName,k,fill,opt){
+  const P=window.__pay,sh=paySheetByName(shName);
+  if(!sh)throw new Error(shName+" 시트를 찾지 못했어요");
+  const NSX="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+  const zip=await JSZip.loadAsync(P.wb.zipBuf.slice(0));
+  const par=new DOMParser(),ser=new XMLSerializer();
+  const doc=par.parseFromString(await zip.file(sh.path).async("string"),"application/xml");
+  /* 1) 공유수식을 포함해 모든 수식을 풀어서 적어 둠 (줄이 밀려도 안 깨지게) */
+  for(const c of [...doc.getElementsByTagName("c")]){
+    const fe=c.getElementsByTagName("f")[0];
+    if(!fe||fe.getAttribute("t")==="array")continue;
+    const pc=sh.cells[c.getAttribute("r")];
+    if(pc&&typeof pc.f==="string"&&pc.f){for(const at of [...fe.attributes])fe.removeAttribute(at.name);fe.textContent=pc.f;}
+  }
+  /* 2) 아래 줄들을 한 줄씩 내림 */
+  let tpl=null;
+  for(const rw of [...doc.getElementsByTagName("row")]){
+    const rn=+rw.getAttribute("r");
+    if(rn===k)tpl=rw;
+    if(rn>=k+1){
+      rw.setAttribute("r",String(rn+1));
+      for(const c of rw.getElementsByTagName("c"))c.setAttribute("r",c.getAttribute("r").replace(/\d+/g,"")+(rn+1));
+    }
+  }
+  if(opt&&opt.sumSingle)for(const c of doc.getElementsByTagName("c")){
+    /* k행 아래 소계가 '=E8'처럼 한 칸만 가리키면 SUM(E8:E8)로 바꿔 두어 새 줄까지 늘어나게 */
+    const fe=c.getElementsByTagName("f")[0];
+    if(!fe||!fe.textContent)continue;
+    const ref=c.getAttribute("r"),col=ref.replace(/\d+/g,""),rn=Number(ref.replace(/[A-Z]/g,""));
+    if(rn!==k+2)continue; /* 이미 한 줄 내려간 뒤의 소계 줄 */
+    const m=fe.textContent.trim().match(/^\+?\$?([A-Z]{1,3})\$?(\d+)$/);
+    if(m&&m[1]===col&&Number(m[2])===k)fe.textContent="SUM("+col+k+":"+col+k+")";
+  }
+  for(const fe of doc.getElementsByTagName("f"))if(fe.textContent)fe.textContent=payInsShift(fe.textContent,k);
+  /* 3) 새 줄 = k행 복제 (파일에 k행이 없으면 빈 줄) */
+  let nr;
+  if(tpl)nr=tpl.cloneNode(true);
+  else{nr=doc.createElementNS(NSX,"row");}
+  nr.setAttribute("r",String(k+1));
+  for(const c of [...nr.getElementsByTagName("c")]){
+    const col=c.getAttribute("r").replace(/\d+/g,"");
+    c.setAttribute("r",col+(k+1));
+    const fe=c.getElementsByTagName("f")[0];
+    if(fe&&fe.textContent){fe.textContent=payShiftF(fe.textContent,1,0);for(const x of [...c.getElementsByTagName("v")])c.removeChild(x);c.removeAttribute("t");}
+    else{for(const tg of["f","v","is"])for(const x of [...c.getElementsByTagName(tg)])c.removeChild(x);c.removeAttribute("t");}
+  }
+  if(tpl)tpl.parentNode.insertBefore(nr,tpl.nextSibling);
+  else{
+    const sd=doc.getElementsByTagName("sheetData")[0];let before=null;
+    for(const rw of sd.getElementsByTagName("row"))if(Number(rw.getAttribute("r"))>k+1){before=rw;break;}
+    sd.insertBefore(nr,before);
+  }
+  for(const col in (fill||{})){
+    const ref=col+(k+1);let cel=null;
+    for(const c of nr.getElementsByTagName("c"))if(c.getAttribute("r")===ref){cel=c;break;}
+    if(!cel){
+      cel=doc.createElementNS(NSX,"c");cel.setAttribute("r",ref);
+      const ci=payColIdx(col);let before=null;
+      for(const c of nr.getElementsByTagName("c"))if(payColIdx(c.getAttribute("r").replace(/\d+/g,""))>ci){before=c;break;}
+      nr.insertBefore(cel,before);
+    }
+    for(const tg of["f","v","is"])for(const x of [...cel.getElementsByTagName(tg)])cel.removeChild(x);
+    const v=fill[col];
+    if(typeof v==="number"){cel.removeAttribute("t");const vv=doc.createElementNS(NSX,"v");vv.textContent=String(v);cel.appendChild(vv);}
+    else{cel.setAttribute("t","inlineStr");const is=doc.createElementNS(NSX,"is"),tt=doc.createElementNS(NSX,"t");tt.textContent=String(v);is.appendChild(tt);cel.appendChild(is);}
+  }
+  /* 4) 병합·범위 정보 */
+  for(const mc of doc.getElementsByTagName("mergeCell"))mc.setAttribute("ref",payInsShift(mc.getAttribute("ref"),k));
+  for(const tag of["dimension","autoFilter"])for(const el of doc.getElementsByTagName(tag))if(el.getAttribute("ref"))el.setAttribute("ref",payInsShift(el.getAttribute("ref"),k));
+  for(const tag of["conditionalFormatting","dataValidation","selection"])for(const el of doc.getElementsByTagName(tag))if(el.getAttribute("sqref"))el.setAttribute("sqref",payInsShift(el.getAttribute("sqref"),k));
+  zip.file(sh.path,ser.serializeToString(doc));
+  /* 5) 다른 시트에서 이 시트를 가리키는 수식 */
+  for(const o of P.wb.sheets){
+    if(o.name===shName)continue;
+    const d2=par.parseFromString(await zip.file(o.path).async("string"),"application/xml");
+    let hit=false;
+    for(const fe of d2.getElementsByTagName("f")){
+      const t0=fe.textContent;
+      if(!t0||t0.indexOf(shName)<0)continue;
+      const t1=payInsShiftQ(t0,shName,k);
+      if(t1!==t0){fe.textContent=t1;hit=true;}
+    }
+    if(hit)zip.file(o.path,ser.serializeToString(d2));
+  }
+  /* 6) 앱에서 고친 값도 같이 내림 */
+  const mv=(obj)=>{
+    if(!obj)return obj;
+    const out={};
+    for(const ref in obj){
+      const col=ref.replace(/\d+/g,""),rn=Number(ref.replace(/[A-Z]/g,""));
+      let v=obj[ref];
+      if(v&&typeof v==="object"&&v.f)v=Object.assign({},v,{f:payInsShift(v.f,k)});
+      out[rn>=k+1?col+(rn+1):ref]=v;
+    }
+    return out;
+  };
+  P.edits=P.edits||{};P.autoSet=P.autoSet||{};
+  if(P.edits[shName])P.edits[shName]=mv(P.edits[shName]);
+  if(P.autoSet[shName])P.autoSet[shName]=mv(P.autoSet[shName]);
+  if(shName==="상용직급여"&&P.edits["__ot"]){
+    const o2={};
+    for(const r0 in P.edits["__ot"])o2[String(Number(r0)>=k+1?Number(r0)+1:Number(r0))]=P.edits["__ot"][r0];
+    P.edits["__ot"]=o2;
+  }
+  await payAdoptBuf(await zip.generateAsync({type:"arraybuffer",compression:"DEFLATE"}));
+}
+/* 상용직급여의 부서 묶음(소계 사이)과 이카운트에만 있는 직원 */
+function payEmpGroups(){
+  const P=window.__pay,em=payEmpRows();
+  if(!em)return null;
+  const sh=em.sheet,groups=[];let cur=[];
+  for(let r=em.cm.hRow;r<=sh.maxR;r++){
+    const a=sh.cells["A"+r];
+    if(!a||a.typ!=="str")continue;
+    const nm=String(a.v).trim();
+    if(nm.indexOf("소계")>=0){if(cur.length)groups.push(cur);cur=[];continue;}
+    if(nm.indexOf("합계")>=0)break;
+    const row=em.rows.find((x)=>x.r===r);
+    if(row)cur.push(row);
+  }
+  if(cur.length)groups.push(cur);
+  const byName={};
+  if(P.epc)P.epc.emps.forEach((e)=>{byName[e.name.replace(/\s+/g,"")]=e;});
+  const gs=groups.map((g)=>{
+    const cnt={};
+    g.forEach((row)=>{const e=byName[row.name.replace(/\s+/g,"")];if(e&&e.dept)cnt[e.dept]=(cnt[e.dept]||0)+1;});
+    let dept="",bn=0;
+    for(const d in cnt)if(cnt[d]>bn){dept=d;bn=cnt[d];}
+    return {rows:g,last:g[g.length-1].r,dept:dept,label:(dept||"부서 미확인")+" ("+g[0].name+(g.length>1?" 외 "+(g.length-1)+"명":"")+")"};
+  });
+  const have=new Set(em.rows.map((x)=>x.name.replace(/\s+/g,"")));
+  const miss=P.epc?P.epc.emps.filter((e)=>!have.has(e.name.replace(/\s+/g,""))):[];
+  return {em:em,groups:gs,miss:miss};
+}
+function payEmpAddDialog(auto){
+  const G=payEmpGroups();
+  if(!G||!G.miss.length){if(!auto)toast("이카운트 급여대장에만 있는 직원이 없어요");return;}
+  if(!G.groups.length){toast("상용직급여 시트에서 직원 줄을 찾지 못했어요",true);return;}
+  const rows=G.miss.map((e,i)=>{
+    let gi=G.groups.findIndex((g)=>g.dept&&g.dept===e.dept);
+    if(gi<0)gi=G.groups.length-1;
+    return `<div style="display:flex;gap:8px;align-items:center;padding:7px 2px;border-bottom:1px solid rgba(0,0,0,.06)">
+      <label style="display:flex;gap:6px;align-items:center;flex:0 0 190px;cursor:pointer"><input type="checkbox" class="payAddCk" value="${i}" checked><b style="font-weight:600">${esc(e.name)}</b><span style="font-size:12px;color:#888">${esc(e.dept||"")}</span></label>
+      <select class="payAddG" data-i="${i}" style="flex:1 1 auto;min-width:0;padding:6px 8px;border:1px solid #cfcdc4;border-radius:7px;font-family:inherit;font-size:13px">${G.groups.map((g,j)=>`<option value="${j}" ${j===gi?"selected":""}>${esc(g.label)} 아래</option>`).join("")}</select></div>`;
+  }).join("");
+  const body=`<div style="font-size:13.5px;line-height:1.6;margin-bottom:8px">이카운트 급여대장에는 있는데 상용직급여 시트에 없는 직원이에요. 체크한 직원은 고른 부서의 마지막 줄 아래에 줄을 새로 만들고, 이카운트 금액을 그대로 채워요.</div>${rows}
+    <div class="form-hint" style="margin-top:10px">손익과 4대보험 시트에도 같은 이름으로 줄을 추가해요. 휴일근무수당과 상여금 시트에는 추가하지 않으니, 필요하면 그 시트에서 직접 넣어 주세요.<br>시급직이나 용역직 직원이면 체크를 풀어 주세요. 추가한 직후에는 급여 화면 위쪽의 되돌리기로 한 번 되돌릴 수 있어요.</div>`;
+  openModal("상용직급여에 직원 추가",body,`<button class="btn btn-ghost" onclick="closeModal()">취소</button><button class="btn btn-primary" onclick="payEmpAddGo()">추가</button>`);
+}
+async function payEmpAddGo(){
+  const P=window.__pay;
+  const G0=payEmpGroups();
+  if(!G0)return;
+  const picks=[];
+  document.querySelectorAll("#modal-body .payAddCk").forEach((c)=>{
+    if(!c.checked)return;
+    const i=+c.value,sel=document.querySelector('#modal-body .payAddG[data-i="'+i+'"]');
+    picks.push({name:G0.miss[i].name,gi:sel?+sel.value:0});
+  });
+  closeModal();
+  if(!picks.length){toast("체크한 직원이 없어요");return;}
+  const ym=payYm();
+  const undo={key:ym?ym.y+"-"+ym.m:"",what:"직원 추가",zipBuf:P.wb.zipBuf.slice(0),fileName:P.wb.fileName,edits:JSON.stringify(P.edits||{}),autoSet:JSON.stringify(P.autoSet||{})};
+  try{
+    toast("직원 줄을 추가하는 중…");
+    const notes=[];
+    for(const pk of picks){
+      const G=payEmpGroups();
+      const g=G.groups[Math.min(pk.gi,G.groups.length-1)];
+      await payInsertRowAfter("상용직급여",g.last,{A:pk.name},{sumSingle:true});
+      /* 손익·4대보험: 마지막 이름 아래가 비어 있으면 이름만 적고, 막혀 있으면 줄을 끼워 넣음 */
+      const pn=paySheetByName("손익");
+      if(pn){
+        const ed=(P.edits||{})["손익"]||{};
+        const nmAt=(r)=>{const e=ed["A"+r];if(e!==undefined)return String(e||"").trim();const a=pn.cells["A"+r];return a&&a.typ==="str"?String(a.v).trim():"";};
+        let last=0;
+        for(let r=2;r<=pn.maxR;r++){const t=nmAt(r);if(t&&t!=="사원명"&&!/합계|소계|총계|^계$/.test(t))last=r;}
+        if(last){
+          const busy=(shx,r)=>{if(!shx)return false;for(let c=1;c<=shx.maxC;c++){const cc=shx.cells[payIdxCol(c)+r];if(cc&&(cc.f||(cc.typ==="str"&&String(cc.v).trim())||(cc.typ==="num"&&cc.v!=="")))return true;}const e2=(P.edits||{})[shx.name]||{};for(const ref in e2)if(Number(ref.replace(/[A-Z]/g,""))===r&&e2[ref]!=="")return true;return false;};
+          const bo=paySheetByName("4대보험");
+          if(!busy(pn,last+1)&&!busy(bo,last+1)){
+            payEdit("손익","A"+(last+1),pk.name);
+            if(last+1>pn.maxR)pn.maxR=Math.min(last+1,300);
+          }else{
+            await payInsertRowAfter("손익",last,{A:pk.name});
+            const bo2=paySheetByName("4대보험");
+            if(bo2){try{await payInsertRowAfter("4대보험",last,{});}catch(e){notes.push("4대보험 시트는 줄을 못 넣었어요 ("+pk.name+")");}}
+          }
+        }else notes.push("손익 시트에서 이름 줄을 찾지 못해 "+pk.name+" 님을 못 넣었어요");
+      }
+    }
+    P.undo=undo;
+    if(P.epc)payApplyEpc();
+    paySchedSave();
+    renderPay();
+    toast(picks.map((x)=>x.name).join(", ")+" 님 줄을 추가하고 이카운트 금액을 채웠어요"+(notes.length?" — "+notes.join(" / "):""));
+  }catch(e){
+    console.error(e);
+    try{P.wb=await pumParse(undo.zipBuf.slice(0));P.wb.fileName=undo.fileName;P.edits=JSON.parse(undo.edits);P.autoSet=JSON.parse(undo.autoSet);}catch(e2){}
+    renderPay();
+    toast("직원 줄 추가에 실패해서 원래대로 돌려놨어요: "+(e.message||""),true);
+  }
+}
+window.payEmpAddDialog=payEmpAddDialog;window.payEmpAddGo=payEmpAddGo;
 /* ---------- 급여지급표 (통장별 실지급액) ---------- */
 const PAY_ACCT_DEF={/* 2026-07 지급표 기준 초기 배정 */
   "송정은":"i","최예리":"i","오신일":"i","박소정":"i","이순복":"i","홍선미":"i","김은현":"i","정승영":"i","장희진":"i","문승주":"i","이경엽":"i",
@@ -8198,7 +8495,7 @@ function renderPay(){
   let res="";
   if(P.result&&(P.result.mismatch.length||P.result.notFound.length)){
     res=`<div class="card"><div class="card-title">이카운트 반영 확인</div>
-      <div class="footnote">${P.result.mismatch.length?`<b style="color:#b45309">지급총액 불일치:</b> ${P.result.mismatch.map(esc).join(", ")} — 이카운트와 품의의 급여·수당 입력이 다른지 확인하세요<br>`:""}${P.result.notFound.length?`<b style="color:#b45309">품의 상용직 시트에 없는 직원:</b> ${P.result.notFound.map(esc).join(", ")} — 시급직·용역직이면 해당 시트에서 직접 적어주세요`:""}</div></div>`;
+      <div class="footnote">${P.result.mismatch.length?`<b style="color:#b45309">지급총액 불일치:</b> ${P.result.mismatch.map(esc).join(", ")} — 이카운트와 품의의 급여·수당 입력이 다른지 확인하세요<br>`:""}${P.result.notFound.length?`<b style="color:#b45309">품의 상용직 시트에 없는 직원:</b> ${P.result.notFound.map(esc).join(", ")} — 시급직·용역직이면 해당 시트에서 직접 적어주세요 <button class="btn btn-sm" style="margin-left:6px" onclick="payEmpAddDialog()">➕ 상용직급여에 줄 추가</button>`:""}</div></div>`;
   }
   /* 지급 요약 */
   let sumBox="";
