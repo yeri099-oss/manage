@@ -482,7 +482,7 @@ window.FIREBASE_CONFIG = {
       <span class="brand-sub">매출현황</span>
     </div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v285</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v288</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -6992,6 +6992,22 @@ function payAutoFill(){
           const hasFileVal=alwCell&&!alwCell.f&&alwCell.typ==="num"&&alwCell.v!=="";
           const owned=(((P.autoSet||{})["상용직급여"]||{})[alwRef])||ot>0||editRows.has(r);
           if(hasFileVal&&!owned)continue;
+          {
+            /* 초과근무수당을 웹에서 적은 사람: 이카운트에서 온 제수당(노란 칸)보다 웹 값이 우선. 원래 값은 적어 뒀다가 직접입력을 지우면 되돌림 */
+            P.edits=P.edits||{};P.autoSet=P.autoSet||{};
+            const e8=(P.edits["상용직급여"]=P.edits["상용직급여"]||{}),a8=(P.autoSet["상용직급여"]=P.autoSet["상용직급여"]||{});
+            const ob=(P.edits["__otbase"]=P.edits["__otbase"]||{});
+            const k8=String(emp.r);
+            let restored=false;
+            if(ot>0){
+              if(e8[alwRef]!==undefined&&!a8[alwRef]){ob[k8]=e8[alwRef];delete e8[alwRef];}
+            }else if(ob[k8]!==undefined){
+              const bv8=ob[k8];delete ob[k8];
+              if(a8[alwRef]||e8[alwRef]===undefined){delete a8[alwRef];delete e8[alwRef];payEdit("상용직급여",alwRef,bv8);restored=true;}
+            }
+            if(!Object.keys(ob).length)delete P.edits["__otbase"];
+            if(restored)continue;
+          }
           if(v>0)payEdit("상용직급여",alwRef,v,true);
           else{
             /* 0이면: 이 칸을 자동으로 채웠던 경우에만 되돌림 (직접 적은 별도 수당은 보존) */
@@ -7141,6 +7157,7 @@ function payAutoFill(){
       }
     }
     try{if(typeof payLaborFollow==="function")payLaborFollow();}catch(e3){console.warn("지난달 줄 맞추기",e3);}
+    try{if(typeof payDueFill==="function")payDueFill();}catch(e3){console.warn("지급일",e3);}
   }catch(e){console.warn("autofill",e);}
 }
 function payApplyEpc(){
@@ -7172,6 +7189,7 @@ function payApplyEpc(){
     }
     matched.push(row.name);
   }
+  try{payAutoFill();}catch(e9){} /* 웹에서 적은 초과근무수당까지 넣은 값으로 대사 */
   const em2=payEmpRows();/* 반영 후 값으로 대사 */
   for(const row of em2.rows){
     const e=byName[row.name.replace(/\s+/g,"")];
@@ -7603,6 +7621,17 @@ window.payOtEdit=payOtEdit;
 function payCellEdit(el){
   const shName=el.dataset.sh,ref=el.dataset.ref;
   let t=String(el.textContent||"").trim();
+  if(shName==="급여품의"&&window.__pay.dueRefs&&window.__pay.dueRefs[ref]&&t!==""){
+    /* 날짜 칸(지급일): 날짜로 적으면 날짜 값으로 저장 */
+    const P9=window.__pay,m9=t.match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
+    const sh9=paySheetByName(shName),c9=sh9?sh9.cells[ref]:null;
+    const cur9=((P9.edits||{})[shName]||{})[ref]!==undefined?P9.edits[shName][ref]:(c9?Number(c9.v):null);
+    if(!m9){toast("날짜는 2026년 10월 10일처럼 적어 주세요",true);renderPay();return;}
+    const s9=Math.round(Date.UTC(+m9[1],+m9[2]-1,+m9[3])/86400000)+25569;
+    if(s9!==cur9){payEdit(shName,ref,s9);paySchedSave();}
+    renderPay();
+    return;
+  }
   /* 수식 칸을 비우면 수식으로 복원 */
   {
     const sh0=paySheetByName(shName);
@@ -8159,7 +8188,7 @@ function payColsNeed(){
   if(!P||!P.wb||P.colsBusy||P.bjMoving)return false;
   if((P.syncFail||0)>=3)return false;
   try{
-    if(!P.wb.__gb&&paySheetByName("휴일근무수당"))return true;
+    if(!P.wb.__gb&&(paySheetByName("휴일근무수당")||paySheetByName("상여금")))return true;
     if(typeof payBjLate==="function"&&payBjLate().length)return true;
     return paySbNeed();
   }catch(e){return false;}
@@ -8175,8 +8204,8 @@ async function payColsSync(){
     try{if(await paySbMatSync())ch=true;}catch(e){console.warn("특별상여금 열 만들기 실패",e);}
     try{
       if(!P.wb.__gb){
-        const r=paySheetByName("휴일근무수당")?await payGroupBorderFix("휴일근무수당"):false;
-        if(r)ch=true;
+        if(paySheetByName("휴일근무수당")&&await payNormHol())ch=true;
+        if(paySheetByName("상여금")&&await payNormBj())ch=true;
       }
     }catch(e){console.warn("테두리 바로잡기 실패",e);}
     P.wb.__gb=true;
@@ -8249,6 +8278,372 @@ function payLaborFollow(){
       payEdit("인건비현황",ref,v,true);
     }
   }
+}
+/* 파일 이름의 연월 표기를 지금 보는 달로 (급여품의2608 → 급여품의2609, 표기가 없으면 뒤에 붙임) */
+function payNameYm(name,ym){
+  let base=String(name||"급여품의").replace(/\.xlsx$/i,"");
+  if(!ym)return base+".xlsx";
+  const tag=String(ym.y).slice(2)+String(Number(ym.m)).padStart(2,"0");
+  if(/\d{4}년\s*\d{1,2}월/.test(base))base=base.replace(/\d{4}년\s*\d{1,2}월/,ym.y+"년 "+Number(ym.m)+"월");
+  else if(/(^|\D)\d{2}(0[1-9]|1[0-2])(?!\d)/.test(base))base=base.replace(/(^|\D)\d{2}(0[1-9]|1[0-2])(?!\d)/,(m0,p1)=>p1+tag);
+  else base=base+tag;
+  return base+".xlsx";
+}
+/* ===== v287: 테두리를 정해진 모양으로 맞추기 (상여금, 휴일근무수당) ===== */
+function payBorderEl(stDoc,s,side){
+  if(!stDoc||s==null)return null;
+  const kidsOf=(el,nm)=>[...el.childNodes].filter((x)=>x.nodeType===1&&x.localName===nm);
+  const cx=stDoc.getElementsByTagName("cellXfs")[0],bs=stDoc.getElementsByTagName("borders")[0];
+  if(!cx||!bs)return null;
+  const xf=kidsOf(cx,"xf")[+s];
+  if(!xf)return null;
+  const b=kidsOf(bs,"border")[+(xf.getAttribute("borderId")||0)];
+  if(!b)return null;
+  const e=kidsOf(b,side)[0]||null;
+  return (e&&e.getAttribute("style"))?e:null;
+}
+/* 서식 sBase 에서 지정한 쪽의 테두리만 바꾼 서식 번호. spec={left|right|top|bottom: 본뜰 테두리 요소 또는 null(선 없음)} */
+function payBorderWith(stDoc,sBase,spec){
+  if(!stDoc||sBase==null)return sBase;
+  const NSX="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+  const kidsOf=(el,nm)=>[...el.childNodes].filter((x)=>x.nodeType===1&&x.localName===nm);
+  const cx=stDoc.getElementsByTagName("cellXfs")[0],bs=stDoc.getElementsByTagName("borders")[0];
+  if(!cx||!bs)return sBase;
+  const xfs=kidsOf(cx,"xf"),bl=kidsOf(bs,"border");
+  const xM=xfs[+sBase];
+  if(!xM)return sBase;
+  const bM=bl[+(xM.getAttribute("borderId")||0)];
+  if(!bM)return sBase;
+  const sigEl=(e)=>{if(!e)return "";const st=e.getAttribute("style")||"";if(!st)return "";const c9=kidsOf(e,"color")[0];return st+"/"+(c9?[c9.getAttribute("rgb"),c9.getAttribute("theme"),c9.getAttribute("indexed"),c9.getAttribute("auto")].join(","):"");};
+  const SIDES=["left","right","top","bottom"];
+  let same=true;
+  for(const sd of SIDES){if(!(sd in spec))continue;if(sigEl(kidsOf(bM,sd)[0]||null)!==sigEl(spec[sd]))same=false;}
+  if(same)return sBase;
+  const memo=(stDoc.__memo2=stDoc.__memo2||{});
+  const key=sBase+"|"+SIDES.map((sd)=>(sd in spec)?sigEl(spec[sd]):"~").join("|");
+  if(key in memo)return memo[key];
+  const ser=(el)=>new XMLSerializer().serializeToString(el).replace(/ xmlns(:\w+)?="[^"]*"/g,"");
+  const nb=bM.cloneNode(true);
+  const ord=["left","right","top","bottom","diagonal","vertical","horizontal"];
+  for(const sd of SIDES){
+    if(!(sd in spec))continue;
+    const rep=stDoc.createElementNS(NSX,sd);
+    const src=spec[sd];
+    if(src){
+      if(src.getAttribute("style"))rep.setAttribute("style",src.getAttribute("style"));
+      for(const ch of [...src.childNodes])if(ch.nodeType===1)rep.appendChild(ch.cloneNode(true));
+    }
+    const old=kidsOf(nb,sd)[0]||null;
+    if(old)nb.replaceChild(rep,old);
+    else{
+      const my=ord.indexOf(sd);let before=null;
+      for(const ch of [...nb.childNodes]){if(ch.nodeType!==1)continue;const ix=ord.indexOf(ch.localName==="start"?"left":(ch.localName==="end"?"right":ch.localName));if(ix>my){before=ch;break;}}
+      nb.insertBefore(rep,before);
+    }
+  }
+  /* 같은 테두리·같은 서식이 이미 있으면 다시 씀 (서식이 계속 늘어나지 않게) */
+  const nbS=ser(nb);
+  let bi=-1;
+  for(let i=0;i<bl.length;i++)if(ser(bl[i])===nbS){bi=i;break;}
+  if(bi<0){bs.appendChild(nb);bi=bl.length;bs.setAttribute("count",String(bi+1));}
+  const nx=xM.cloneNode(true);
+  nx.setAttribute("borderId",String(bi));nx.setAttribute("applyBorder","1");
+  const nxS=ser(nx);
+  let xi=-1;
+  for(let i=0;i<xfs.length;i++)if(ser(xfs[i])===nxS){xi=i;break;}
+  if(xi<0){cx.appendChild(nx);xi=xfs.length;cx.setAttribute("count",String(xi+1));}
+  stDoc.__dirty=true;
+  memo[key]=String(xi);
+  return memo[key];
+}
+/* 계획(build)이 돌려준 칸마다 테두리를 맞춤. 달라진 칸이 없으면 파일을 건드리지 않음 */
+async function payBorderNormRun(shName,build){
+  const P=window.__pay,sh=paySheetByName(shName);
+  if(!sh)return false;
+  const NSX="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+  const zip=await JSZip.loadAsync(P.wb.zipBuf.slice(0));
+  const sf=zip.file("xl/styles.xml");
+  if(!sf)return false;
+  const par=new DOMParser(),ser=new XMLSerializer();
+  const stDoc=par.parseFromString(await sf.async("string"),"application/xml");
+  const doc=par.parseFromString(await zip.file(sh.path).async("string"),"application/xml");
+  const rowEl={},cellAt={};
+  for(const rw of doc.getElementsByTagName("row")){
+    rowEl[rw.getAttribute("r")]=rw;
+    for(const ce of rw.getElementsByTagName("c"))cellAt[ce.getAttribute("r")]=ce;
+  }
+  const sOf=(ref)=>{const ce=cellAt[ref];return ce?ce.getAttribute("s"):null;};
+  const ctx={sh:sh,stDoc:stDoc,sOf:sOf,sig:(ref,side)=>payBorderSig(stDoc,sOf(ref),side),el:(ref,side)=>payBorderEl(stDoc,sOf(ref),side),has:(ref)=>{const s=sOf(ref);return s!=null&&payStyleHasBorder(stDoc,s);}};
+  const plan=build(ctx);
+  if(!plan||!plan.cells||!plan.cells.length)return false;
+  let n=0;
+  for(const it of plan.cells){
+    const L=payIdxCol(it.c),ref=L+it.r;
+    let ce=cellAt[ref];
+    if(!ce||!ctx.has(ref)){
+      /* 서식이 없는 칸: 같은 열의 가까운 줄 칸 서식을 빌림 */
+      if(!it.fill)continue;
+      const dref=plan.donor?plan.donor(it.r,it.c,ctx):null;
+      const ds=dref?sOf(dref):null;
+      if(ds==null)continue;
+      if(!ce){
+        let rw=rowEl[String(it.r)];
+        if(!rw){
+          rw=doc.createElementNS(NSX,"row");rw.setAttribute("r",String(it.r));
+          const sd=doc.getElementsByTagName("sheetData")[0];let before=null;
+          for(const r9 of sd.getElementsByTagName("row"))if(+r9.getAttribute("r")>it.r){before=r9;break;}
+          sd.insertBefore(rw,before);rowEl[String(it.r)]=rw;
+        }
+        ce=doc.createElementNS(NSX,"c");ce.setAttribute("r",ref);
+        let before=null;
+        for(const c9 of rw.getElementsByTagName("c"))if(payColIdx(c9.getAttribute("r").replace(/\d+/g,""))>it.c){before=c9;break;}
+        rw.insertBefore(ce,before);cellAt[ref]=ce;
+      }
+      ce.setAttribute("s",ds);n++;
+    }
+    const s0=ce.getAttribute("s"),s1=payBorderWith(stDoc,s0,it.spec);
+    if(s1!==s0){ce.setAttribute("s",s1);n++;}
+  }
+  if(!n)return false;
+  zip.file(sh.path,ser.serializeToString(doc));
+  zip.file("xl/styles.xml",ser.serializeToString(stDoc));
+  await payAdoptBuf(await zip.generateAsync({type:"arraybuffer",compression:"DEFLATE"}));
+  return true;
+}
+/* 가는 선·굵은 선 고르기: sigs 가운데 가장 흔한 것 */
+function payModeSig(list,skip){
+  const cnt={};let best="";
+  list.forEach((g)=>{if(!g||(skip&&skip.indexOf(g)>=0))return;cnt[g]=(cnt[g]||0)+1;if(!best||cnt[g]>cnt[best])best=g;});
+  return best;
+}
+function payMediumEl(stDoc){
+  const NSX="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+  const e=stDoc.createElementNS(NSX,"left");e.setAttribute("style","medium");
+  const c=stDoc.createElementNS(NSX,"color");c.setAttribute("auto","1");e.appendChild(c);
+  return e;
+}
+/* 휴일근무수당: 부서 묶음 안은 가는 선, 묶음 사이·머리글 아래·계 위는 굵은 선, 세로선은 열마다 한 가지로 */
+async function payNormHol(){
+  return payBorderNormRun("휴일근무수당",(ctx)=>{
+    const sh=ctx.sh;
+    let hdr=0;
+    for(let r=1;r<=8;r++){const b=sh.cells["B"+r];if(b&&b.typ==="str"&&String(b.v).replace(/\s+/g,"")==="성명"){hdr=r;break;}}
+    if(!hdr)return null;
+    const hm=(sh.merges||{})["A"+hdr];
+    const hEnd=hdr+((hm&&hm.rs)?hm.rs-1:0);
+    let tot=0;
+    for(let r=hEnd+1;r<=sh.maxR;r++){const a=sh.cells["A"+r];if(a&&a.typ==="str"&&String(a.v).replace(/\s+/g,"")==="계"){tot=r;break;}}
+    if(!tot||tot-1<hEnd+1)return null;
+    const r1=hEnd+1,r2=tot-1;
+    let maxCol=0;
+    for(let c=1;c<=sh.maxC;c++)for(let r=hdr;r<=hEnd;r++){const h=sh.cells[payIdxCol(c)+r];if(h&&h.typ==="str"&&String(h.v).trim())maxCol=c;}
+    if(maxCol<4)return null;
+    const first={},last={};let prev=null;
+    for(let r=r1;r<=r2;r++){
+      const a=sh.cells["A"+r];
+      if(r===r1||(a&&a.typ==="str"&&String(a.v).trim())){if(prev!=null)last[prev]=1;first[r]=1;}
+      prev=r;
+    }
+    last[r2]=1;
+    const inner=[],edge=[];
+    for(let r=r1;r<=r2;r++)for(let c=2;c<=maxCol;c++){
+      const ref=payIdxCol(c)+r;
+      (last[r]?edge:inner).push(ctx.sig(ref,"bottom"));
+      (first[r]?edge:inner).push(ctx.sig(ref,"top"));
+    }
+    const thinSig=payModeSig(inner);
+    if(!thinSig)return null;
+    let thickSig=payModeSig(edge,[thinSig]);
+    const findEl=(sg)=>{
+      for(let r=hdr;r<=tot;r++)for(let c=1;c<=maxCol;c++){const ref=payIdxCol(c)+r;for(const sd of ["top","bottom","left","right"])if(ctx.sig(ref,sd)===sg)return ctx.el(ref,sd);}
+      return null;
+    };
+    const thin=findEl(thinSig);
+    const thick=(thickSig&&findEl(thickSig))||payMediumEl(ctx.stDoc);
+    if(!thin)return null;
+    /* 세로선: 열마다 가장 흔한 모양 */
+    const vL={},vR={};
+    for(let c=2;c<=maxCol;c++){
+      const L=payIdxCol(c),ls=[],rs=[];
+      for(let r=r1;r<=r2;r++){if(!ctx.has(L+r))continue;ls.push(ctx.sig(L+r,"left")||"-");rs.push(ctx.sig(L+r,"right")||"-");}
+      const ml=payModeSig(ls),mr=payModeSig(rs);
+      vL[c]=(ml&&ml!=="-")?findEl(ml):null;vR[c]=(mr&&mr!=="-")?findEl(mr):null;
+      if(!ls.length){vL[c]=thin;vR[c]=thin;}
+    }
+    const cells=[];
+    for(let r=r1;r<=r2;r++){
+      for(let c=2;c<=maxCol;c++)cells.push({r:r,c:c,fill:true,spec:{top:first[r]?thick:thin,bottom:last[r]?thick:thin,left:vL[c],right:vR[c]}});
+      const sa={};
+      if(first[r])sa.top=thick;
+      if(last[r])sa.bottom=thick;
+      if(first[r]||last[r])cells.push({r:r,c:1,spec:sa});
+    }
+    for(let c=1;c<=maxCol;c++)cells.push({r:tot,c:c,spec:{top:thick}});
+    const donor=(r,c,cx2)=>{
+      const L=payIdxCol(c);
+      for(let d=1;d<=r2-r1;d++){
+        if(r-d>=r1&&cx2.has(L+(r-d)))return L+(r-d);
+        if(r+d<=r2&&cx2.has(L+(r+d)))return L+(r+d);
+      }
+      return null;
+    };
+    return {cells:cells,donor:donor};
+  });
+}
+/* 상여금: 금액 칸은 모두 가는 선. 굵은 선은 표 바깥, 머리글 위아래, 이름과 금액 사이, 합계 줄 위아래에만 */
+async function payNormBj(){
+  const P=window.__pay;
+  return payBorderNormRun("상여금",(ctx)=>{
+    const sh=ctx.sh,ed=(P.edits||{})["상여금"]||{};
+    let hdr=0;
+    for(let r=1;r<=6;r++){const b=sh.cells["B"+r];if(b&&b.typ==="str"&&String(b.v).trim()==="이름"){hdr=r;break;}}
+    if(!hdr)return null;
+    let maxCol=0;
+    for(let c=1;c<=sh.maxC;c++){
+      const ref=payIdxCol(c)+hdr,cell=sh.cells[ref];
+      const t=ed[ref]!==undefined?String(ed[ref]||"").trim():((cell&&cell.typ==="str")?String(cell.v).trim():"");
+      if(t)maxCol=c;
+    }
+    if(maxCol<3)return null;
+    /* 합계 줄: 이름 칸이 '계'·'합계'이거나, 이름이 없고 금액 칸에 SUM 수식이 있는 마지막 줄 */
+    let tot=0,lastAny=hdr;
+    for(let r=hdr+1;r<=sh.maxR;r++){
+      const a=sh.cells["A"+r],b=sh.cells["B"+r];
+      const at=(a&&a.typ==="str")?String(a.v).replace(/\s+/g,""):"",bt=(b&&b.typ==="str")?String(b.v).replace(/\s+/g,""):"";
+      let rowHas=false,sum=false;
+      for(let c=1;c<=maxCol;c++){
+        const cell=sh.cells[payIdxCol(c)+r];
+        if(cell&&(cell.v!==""||cell.f||ctx.has(payIdxCol(c)+r)))rowHas=true;
+        if(c>=3&&cell&&typeof cell.f==="string"&&/SUM\(/i.test(cell.f)&&cell.f.indexOf(payIdxCol(c))>=0&&!new RegExp("SUM\\("+"[A-Z]+"+r+":").test(cell.f))sum=true;
+      }
+      if(rowHas)lastAny=r;
+      if(bt==="계"||bt==="합계"||at==="계"||at==="합계"||(!bt&&sum))tot=r;
+    }
+    if(!tot&&lastAny>hdr+1){
+      /* 이름표 없는 합계 줄(번호·이름 칸이 비어 있고 금액만 있는 맨 아래 줄) */
+      const a9=sh.cells["A"+lastAny],b9=sh.cells["B"+lastAny];
+      const emp=(x)=>!x||x.v===""||x.v==null;
+      let num=false;
+      for(let c=3;c<=maxCol;c++){const cell=sh.cells[payIdxCol(c)+lastAny];if(cell&&(cell.f||(cell.typ==="num"&&cell.v!=="")))num=true;}
+      if(emp(a9)&&emp(b9)&&num)tot=lastAny;
+    }
+    const r1=hdr+1,r2=(tot?tot:lastAny+1)-1;
+    if(r2<r1)return null;
+    const all=[];
+    for(let r=r1;r<=r2;r++)for(let c=3;c<=maxCol;c++){const ref=payIdxCol(c)+r;for(const sd of ["top","bottom","left","right"])all.push(ctx.sig(ref,sd));}
+    const thinSig=payModeSig(all);
+    if(!thinSig)return null;
+    const outer=[];
+    for(let c=1;c<=maxCol;c++){outer.push(ctx.sig(payIdxCol(c)+hdr,"top"));outer.push(ctx.sig(payIdxCol(c)+hdr,"bottom"));}
+    for(let r=hdr;r<=r2;r++){outer.push(ctx.sig("A"+r,"left"));outer.push(ctx.sig(payIdxCol(maxCol)+r,"right"));}
+    const thickSig=payModeSig(outer,[thinSig]);
+    const lastRow=tot||r2;
+    const findEl=(sg)=>{
+      for(let r=hdr;r<=lastRow;r++)for(let c=1;c<=maxCol;c++){const ref=payIdxCol(c)+r;for(const sd of ["top","bottom","left","right"])if(ctx.sig(ref,sd)===sg)return ctx.el(ref,sd);}
+      return null;
+    };
+    const thin=findEl(thinSig);
+    if(!thin)return null;
+    const thick=(thickSig&&findEl(thickSig))||payMediumEl(ctx.stDoc);
+    const lr=(c)=>({left:(c===1||c===3)?thick:thin,right:(c===maxCol||c===2)?thick:thin});
+    const cells=[];
+    for(let c=1;c<=maxCol;c++)cells.push({r:hdr,c:c,spec:Object.assign({top:thick,bottom:thick},lr(c))});
+    for(let r=r1;r<=r2;r++)for(let c=1;c<=maxCol;c++)cells.push({r:r,c:c,fill:true,spec:Object.assign({top:r===r1?thick:thin,bottom:r===r2?thick:thin},lr(c))});
+    if(tot)for(let c=1;c<=maxCol;c++)cells.push({r:tot,c:c,spec:Object.assign({top:thick,bottom:thick},lr(c))});
+    const donor=(r,c,cx2)=>{
+      const L=payIdxCol(c);
+      for(let d=1;d<=r2-r1;d++){
+        if(r-d>=r1&&cx2.has(L+(r-d)))return L+(r-d);
+        if(r+d<=r2&&cx2.has(L+(r+d)))return L+(r+d);
+      }
+      return null;
+    };
+    return {cells:cells,donor:donor};
+  });
+}
+/* ===== v288: 급여품의 지급일 = 다음 달 10일 ===== */
+/* 글자 안의 날짜를 y년 m월 d일로 바꿈 (원래 적힌 모양 그대로). 날짜가 없으면 null */
+function payDueText(str,y,m,d){
+  const s=String(str);
+  const pad=(n,old)=>(old.length>=2&&old.charAt(0)==="0"||(old.length===2&&n>=10))?String(n).padStart(2,"0"):String(n);
+  const P2=(n,old)=>old.length===2?String(n).padStart(old.charAt(0)==="0"||Number(old)>=10?2:1,"0"):String(n);
+  let out=null;
+  const tryRe=(re,fn)=>{if(out!==null)return;if(re.test(s))out=s.replace(re,fn);};
+  const mm=(old)=>(old.charAt(0)==="0")?String(m).padStart(2,"0"):String(m);
+  const dd=(old)=>(old.charAt(0)==="0")?String(d).padStart(2,"0"):String(d);
+  tryRe(/(\d{4})(\s*년\s*)(\d{1,2})(\s*월\s*)(\d{1,2})(\s*일)/,(m0,a,s1,b,s2,c,s3)=>y+s1+mm(b)+s2+dd(c)+s3);
+  tryRe(/(\d{4})(\s*[.\-\/]\s*)(\d{1,2})(\s*[.\-\/]\s*)(\d{1,2})/,(m0,a,s1,b,s2,c)=>y+s1+(b.length===2?String(m).padStart(2,"0"):String(m))+s2+(c.length===2?String(d).padStart(2,"0"):String(d)));
+  tryRe(/(^|\D)(\d{2})(\s*[.\-\/]\s*)(\d{1,2})(\s*[.\-\/]\s*)(\d{1,2})(?!\d)/,(m0,p,a,s1,b,s2,c)=>p+String(y).slice(2)+s1+(b.length===2?String(m).padStart(2,"0"):String(m))+s2+(c.length===2?String(d).padStart(2,"0"):String(d)));
+  tryRe(/(\d{1,2})(\s*월\s*)(\d{1,2})(\s*일)/,(m0,b,s2,c,s3)=>mm(b)+s2+dd(c)+s3);
+  tryRe(/(^|\D)(\d{1,2})(\s*\/\s*)(\d{1,2})(?!\d)/,(m0,p,b,s2,c)=>p+(b.length===2&&b.charAt(0)==="0"?String(m).padStart(2,"0"):String(m))+s2+(c.length===2?String(d).padStart(2,"0"):String(d)));
+  return out;
+}
+function payDueFill(){
+  const P=window.__pay,pw=paySheetByName("급여품의"),ym=payYm();
+  if(!pw||!ym)return;
+  let y=Number(ym.y),m=Number(ym.m)+1;
+  if(m>12){m=1;y++;}
+  const d=10;
+  const ed=(P.edits||{})["급여품의"]||{};
+  const serial=Math.round(Date.UTC(y,m-1,d)/86400000)+25569;
+  P.dueRefs={};
+  const tx=(ref)=>{const e=ed[ref];if(e!==undefined)return (typeof e==="string")?e:null;const c=pw.cells[ref];return (c&&c.typ==="str"&&!c.f)?String(c.v):null;};
+  const isSerial=(ref)=>{
+    const e=ed[ref];
+    if(e!==undefined)return typeof e==="number"&&e>30000&&e<80000&&Math.round(e)===e;
+    const c=pw.cells[ref];
+    return !!(c&&!c.f&&c.typ==="num"&&c.v!==""&&Number(c.v)>30000&&Number(c.v)<80000&&Math.round(Number(c.v))===Number(c.v));
+  };
+  const dateLike=(ref)=>{const t=tx(ref);return isSerial(ref)||(t!==null&&payDueText(t,y,m,d)!==null);};
+  const setCell=(ref)=>{
+    if(isSerial(ref)){P.dueRefs[ref]=1;payEdit("급여품의",ref,serial,true);return true;}
+    const t=tx(ref);
+    if(t===null)return false;
+    const nt=payDueText(t,y,m,d);
+    if(nt===null)return false;
+    if(nt!==t)payEdit("급여품의",ref,nt,true);
+    return true;
+  };
+  for(let r=1;r<=Math.min(pw.maxR,200);r++)for(let c=1;c<=Math.min(pw.maxC,40);c++){
+    const ref=payIdxCol(c)+r,t=tx(ref);
+    if(t===null||!/지\s*급\s*일/.test(t)||/지\s*급\s*일\s*수/.test(t))continue;
+    /* ① 같은 칸에 날짜가 같이 적힌 경우 */
+    if(payDueText(t,y,m,d)!==null){setCell(ref);continue;}
+    /* ② 이름표만 있는 경우: 오른쪽 칸(가까운 순), 없으면 바로 아래 칸 */
+    let done=false;
+    for(let k=1;k<=4&&!done;k++){
+      const rf=payIdxCol(c+k)+r,cc=pw.cells[rf];
+      const has=(ed[rf]!==undefined&&ed[rf]!=="")||(cc&&(cc.v!==""||cc.f));
+      if(!has)continue;
+      if(dateLike(rf))done=setCell(rf);
+      break;
+    }
+    if(!done){
+      const rf=payIdxCol(c)+(r+1),rf2=payIdxCol(c)+(r+2);
+      if(dateLike(rf)&&!dateLike(rf2))setCell(rf);
+    }
+  }
+}
+function payDateTxt(serial){
+  const dt=new Date((Number(serial)-25569)*86400000);
+  return dt.getUTCFullYear()+"년 "+(dt.getUTCMonth()+1)+"월 "+dt.getUTCDate()+"일";
+}
+/* 이카운트 급여대장과 지급총액 대사를 지금 값으로 다시 (웹에서 값을 고친 뒤 예전 경고가 남지 않게) */
+function payEpcRecheck(){
+  const P=window.__pay;
+  if(!P.epc||!P.result)return;
+  const em2=payEmpRows();
+  if(!em2)return;
+  const byName={};P.epc.emps.forEach((e)=>{byName[e.name.replace(/\s+/g,"")]=e;});
+  const mismatch=[];
+  for(const row of em2.rows){
+    const e=byName[row.name.replace(/\s+/g,"")];
+    if(!e)continue;
+    const ev=em2.val(em2.cm.tot+row.r);
+    const sp9=Math.round(((P.bjSpecialOf||{})[row.r])||0);
+    if(Math.abs(ev-e.total)>2&&Math.abs(ev-sp9-e.total)>2&&Math.abs(ev+sp9-e.total)>2)mismatch.push(row.name+" 지급총액 (품의 "+fmt(ev)+" / 이카운트 "+fmt(e.total)+")");
+  }
+  P.result.mismatch=mismatch;
 }
 /* ---------- 수정 반영 엑셀 다운로드 ---------- */
 async function payDownload(){
@@ -8453,7 +8848,7 @@ async function payDownload(){
     const blob=await zip.generateAsync({type:"blob",compression:"DEFLATE",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
     const aEl=document.createElement("a");
     aEl.href=URL.createObjectURL(blob);
-    const base=(P.wb.fileName||"급여품의").replace(/\.xlsx$/i,"").replace(/(_채움|_수정)+$/,"");
+    const base=payNameYm(String(P.wb.fileName||"급여품의").replace(/\.xlsx$/i,"").replace(/(_채움|_수정)+$/,""),payYm()).replace(/\.xlsx$/i,"");
     aEl.download=base+"_수정.xlsx";
     document.body.appendChild(aEl);aEl.click();
     setTimeout(()=>{URL.revokeObjectURL(aEl.href);aEl.remove();},2000);
@@ -8468,6 +8863,7 @@ function paySchedSave(){
   if(!P.wb)return;
   payAutoFill();
   if(typeof payPnlAuto==="function")payPnlAuto();
+  try{if(typeof payEpcRecheck==="function")payEpcRecheck();}catch(e9){}
   P.cloudState="saving";
   const st=document.getElementById("payCloudSt");
   if(st)st.textContent="☁ 저장 중…";
@@ -8517,7 +8913,7 @@ async function payLoadMonth(key){
   try{
     const buf=payB64Buf(fd.b64);
     P.wb=await pumParse(buf);
-    P.wb.fileName=fd.fileName;
+    P.wb.fileName=payNameYm(String(fd.fileName||"급여품의").replace(/(_채움|_수정)+(?=\.xlsx$|$)/i,""),{y:fd.y,m:fd.m});
     P.wb.b64=fd.b64;
     P.edits=JSON.parse(JSON.stringify(fd.edits||{}));
     P.autoSet=JSON.parse(JSON.stringify(fd.autoSet||{}));
@@ -8592,6 +8988,7 @@ async function payStartMonth(y2,m2,rst){
   /* 기준 달을 지금 기준으로 한 번 더 계산해 저장해 둠 (새 달 파일의 지난달 줄이 이 값을 따라감) */
   try{payAutoFill();clearTimeout(P.saveTimer);await paySaveCloud();}catch(e9){console.warn(e9);}
   payEdit("급여품의","A1",y2+"년 "+m2+"월 인건비 현황");
+  P.wb.fileName=payNameYm(P.wb.fileName,{y:y2,m:m2});
   P.epc=null;P.result=null;
   /* 상여금 시트에 새 달 열이 없으면 빈 열에 만들어 줌 */
   const BJ=payBjCols();
@@ -8715,7 +9112,7 @@ async function payResetApply(plan){
   P.undo={key:ym?ym.y+"-"+ym.m:"",zipBuf:P.wb.zipBuf.slice(0),fileName:P.wb.fileName,edits:JSON.stringify(P.edits||{}),autoSet:JSON.stringify(P.autoSet||{})};
   P.edits=P.edits||{};P.autoSet=P.autoSet||{};
   for(const nm in plan.del)for(const ref in plan.del[nm]){if(P.edits[nm])delete P.edits[nm][ref];if(P.autoSet[nm])delete P.autoSet[nm][ref];}
-  if(plan.ot)delete P.edits["__ot"];
+  if(plan.ot){delete P.edits["__ot"];delete P.edits["__otbase"];}
   if(plan.bjpre.length&&P.edits["__bjpre"]){plan.bjpre.forEach((c)=>delete P.edits["__bjpre"][c]);if(!Object.keys(P.edits["__bjpre"]).length)delete P.edits["__bjpre"];}
   if(Object.keys(plan.blank).length){
     const zip=await JSZip.loadAsync(P.wb.zipBuf.slice(0));
@@ -9301,6 +9698,11 @@ async function payInsertRowAfter(shName,k,fill,opt){
   P.edits=P.edits||{};P.autoSet=P.autoSet||{};
   if(P.edits[shName])P.edits[shName]=mv(P.edits[shName]);
   if(P.autoSet[shName])P.autoSet[shName]=mv(P.autoSet[shName]);
+  if(shName==="상용직급여"&&P.edits["__otbase"]){
+    const o3={};
+    for(const r0 in P.edits["__otbase"])o3[String(Number(r0)>=k+1?Number(r0)+1:Number(r0))]=P.edits["__otbase"][r0];
+    P.edits["__otbase"]=o3;
+  }
   if(shName==="상용직급여"&&P.edits["__ot"]){
     const o2={};
     for(const r0 in P.edits["__ot"])o2[String(Number(r0)>=k+1?Number(r0)+1:Number(r0))]=P.edits["__ot"][r0];
@@ -9847,7 +10249,8 @@ function renderPay(){
     const PAY_LABEL={"상용직급여":"급여대장 (상용직)"};
     if(P.sheet==="__cfg"||P.sheet==="퇴직금"||!P.sheet)P.sheet=wb.sheets.some(x=>x.name==="상용직급여")?"상용직급여":wb.sheets[0].name;
     const active=P.sheet||wb.sheets[0].name;
-    const chipList=PAY_ORDER.map(n=>wb.sheets.find(x=>x.name===n)).filter(Boolean).concat(wb.sheets.filter(x=>PAY_ORDER.indexOf(x.name)<0&&x.name!=="퇴직금"));
+    const PAY_TAIL=["손익","4대보험"];
+    const chipList=wb.sheets.filter(x=>PAY_TAIL.indexOf(x.name)<0&&x.name!=="퇴직금").concat(PAY_TAIL.map(n=>wb.sheets.find(x=>x.name===n)).filter(Boolean));
     const chips=chipList.map(s=>`<button class="paychip${s.name===active?" on":""}" onclick="window.__pay.sheet='${esc(s.name)}';renderPay()">${esc(PAY_LABEL[s.name]||s.name)}</button>`).join("")
       +`<button class="paychip${active==="__ecount"?" on":""}" style="border-style:dashed" onclick="window.__pay.sheet='__ecount';renderPay()">🧾 이카운트 입력</button>`
       +`<button class="paychip${active==="__hg"?" on":""}" style="border-style:dashed" onclick="window.__pay.sheet='__hg';renderPay()">🏛 한가람 대조</button>`
@@ -10026,8 +10429,9 @@ function renderPay(){
           }else{
             const ed=edits[ref];
             const isAuto=ed!==undefined&&((P.autoSet||{})[sh.name]||{})[ref];
-            const disp=ed!==undefined?fv(ed):(cell?(cell.typ==="str"?cell.v:fv(cell.v)):"");
-            const isStr=ed!==undefined?typeof ed!=="number":(cell?cell.typ==="str":false);
+            const isDue=sh.name==="급여품의"&&P.dueRefs&&P.dueRefs[ref];
+            const disp=isDue?payDateTxt(ed!==undefined?ed:cell.v):(ed!==undefined?fv(ed):(cell?(cell.typ==="str"?cell.v:fv(cell.v)):""));
+            const isStr=isDue?true:(ed!==undefined?typeof ed!=="number":(cell?cell.typ==="str":false));
             tds+=`<td class="ec${isStr?" ls":""}${ed!==undefined?(isAuto?" autofill":" edited"):""}"${span} style="${scss}" title="${isAuto?"자동 채움 — 직접 고치면 그 값이 우선돼요":""}" contenteditable="true" data-sh="${esc(sh.name)}" data-ref="${ref}" onblur="payCellEdit(this)" onkeydown="payKeyDown(event,this)">${esc(disp)}</td>`;
           }
         }
