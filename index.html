@@ -483,7 +483,7 @@ window.FIREBASE_CONFIG = {
       <span class="brand-sub">경영관리</span>
     </div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v620</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v621</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -1158,7 +1158,7 @@ async function loadAllData() {
   jobs.push(fsCol("config").doc("bojagiDrinkItems").get().then((d) => { S.data.drinkItems = d.data()?.items || []; }));
   jobs.push(db.collection("salesStatus_months").get().then((snap) => { S.cfmYms = []; snap.forEach((d) => S.cfmYms.push(d.id)); }).catch(() => {}));
   jobs.push(fsCol("config").doc("epidaDrink").get().then((d) => { S.data.epidaDrink = d.data() || { add: [], remove: [] }; }).catch(() => {}));
-  jobs.push(fsCol("payMonthly").get().then((snap)=>{const out={},files={};snap.forEach((d)=>{if(d.id.indexOf("file_")===0)files[d.id.slice(5)]=d.data();else if(d.id==="acctConfig")S.data.payAcct=d.data().acctOf||{};else if(d.id==="taxConfig")S.data.payTax=d.data()||{byName:{}};else if(d.id==="taxTable")S.data.payTaxTable=d.data()||null;else if(d.id==="bizConfig")S.data.payBiz=d.data()||{bizOf:{}};else if(d.id.indexOf("hg_")===0){S.data.payHg=S.data.payHg||{};S.data.payHg[d.id.slice(3)]=d.data();}else if(d.id.indexOf("pach_")===0){S.data.payPach=S.data.payPach||{};S.data.payPach[d.id.slice(5)]=d.data();}else if(d.id.indexOf("ret_")===0){S.data.payRet=S.data.payRet||{};S.data.payRet[d.id.slice(4)]=d.data();}else if(d.id.indexOf("taxTpl_")===0){S.data.payTaxTpl=S.data.payTaxTpl||{};S.data.payTaxTpl[d.id.slice(7)]=d.data();}else out[d.id]=d.data();});S.data.payMonthly=out;S.data.payFiles=files;}).catch(()=>{S.data.payMonthly=S.data.payMonthly||{};S.data.payFiles=S.data.payFiles||{};S.data.payAcct=S.data.payAcct||{};}));
+  jobs.push(fsCol("payMonthly").get().then((snap)=>{const out={},files={};snap.forEach((d)=>{if(d.id.indexOf("file_")===0)files[d.id.slice(5)]=d.data();else if(d.id==="acctConfig")S.data.payAcct=d.data().acctOf||{};else if(d.id==="taxConfig")S.data.payTax=d.data()||{byName:{}};else if(d.id==="taxTable")S.data.payTaxTable=d.data()||null;else if(d.id==="bizConfig")S.data.payBiz=d.data()||{bizOf:{}};else if(d.id.indexOf("hg_")===0){S.data.payHg=S.data.payHg||{};S.data.payHg[d.id.slice(3)]=d.data();}else if(d.id.indexOf("pach_")===0){S.data.payPach=S.data.payPach||{};S.data.payPach[d.id.slice(5)]=d.data();}else if(d.id.indexOf("ret_")===0){S.data.payRet=S.data.payRet||{};S.data.payRet[d.id.slice(4)]=d.data();}else if(d.id.indexOf("taxTpl_")===0){S.data.payTaxTpl=S.data.payTaxTpl||{};S.data.payTaxTpl[d.id.slice(7)]=d.data();}else if(d.id.indexOf("nbimg_")===0){S.data.payNbImg=S.data.payNbImg||{};S.data.payNbImg[d.id.slice(6)]=d.data();}else out[d.id]=d.data();});S.data.payMonthly=out;S.data.payFiles=files;}).catch(()=>{S.data.payMonthly=S.data.payMonthly||{};S.data.payFiles=S.data.payFiles||{};S.data.payAcct=S.data.payAcct||{};}));
   jobs.push(fsCol("config").doc("bojagiPosMap").get().then((d) => { S.data.bojagiPosMap = (d.data() || {}).map || {}; }).catch(() => {}));
   if(S.user&&S.user.role==="admin")jobs.push(fsCol("buy").get().then((snap)=>{const B={files:{},close:{},stat:{},vendorMap:{}};snap.forEach((d)=>{const id=d.id;if(id==="file_close")B.files.close=d.data();else if(id==="file_stat")B.files.stat=d.data();else if(id.indexOf("close_")===0)B.close[id.slice(6)]=d.data();else if(id.indexOf("stat_")===0)B.stat[id.slice(5)]=d.data();else if(id==="vendorMap"){B.vendorMap=(d.data()||{}).map||{};B.vendorSkip=(d.data()||{}).skip||{};}else if(id==="expenseCheck"){B.expense=d.data()||{months:{}};}else if(id.indexOf("free_")===0){B.free=B.free||{};B.free[id.slice(5)]=d.data();}else if(id.indexOf("card_")===0){B.card=B.card||{};B.card[id.slice(5)]=d.data();}else if(id==="cardConfig"){B.cardCfg=d.data()||{};}else if(id.indexOf("debit_")===0){B.debit=B.debit||{};B.debit[id.slice(6)]=d.data();}else if(id==="debitConfig"){B.debitCfg=d.data()||{};}});S.data.buy=B;}).catch(()=>{S.data.buy=S.data.buy||{files:{},close:{},stat:{},vendorMap:{}};}));
   await Promise.all(jobs);
@@ -20079,6 +20079,21 @@ function nbTrim(c){
   }catch(e){return c;}
 }
 function nbStoreImgs(){window.__pay.nbImg=window.__pay.nbImg||{};return window.__pay.nbImg;}
+/* v621: 잘라낸 영수증 이미지를 저장 (salesApp_payMonthly/nbimg_{귀속월}_{main|branch}) → 다시 접속해도 바로 복사 */
+function nbJpeg(c){const W=Math.min(1400,c.width),h=Math.round(c.height*W/c.width);const o=document.createElement("canvas");o.width=W;o.height=h;const x=o.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,W,h);x.imageSmoothingQuality="high";x.drawImage(c,0,0,W,h);return o.toDataURL("image/jpeg",0.9);}
+async function nbSaveImgs(key,biz,imgs){
+  const doc={at:Date.now(),imgs:imgs.map(c=>({lab:c.nbLab||"",u:nbJpeg(c)}))};
+  S.data.payNbImg=S.data.payNbImg||{};S.data.payNbImg[key+"_"+biz]=doc;
+  if(typeof IS_DEMO!=="undefined"&&IS_DEMO)return;
+  try{await fsCol("payMonthly").doc("nbimg_"+key+"_"+biz).set(doc);}catch(e){console.error(e);toast("납부서 이미지 저장 실패: "+(e.message||""),true);}
+}
+function nbRestore(key){
+  const IM=nbStoreImgs();const SD=S.data.payNbImg||{};window.__pay.nbRest=window.__pay.nbRest||{};
+  if(window.__pay.nbRest[key])return;window.__pay.nbRest[key]=1;
+  const jobs=NB_BIZ.map(([b])=>{const d=SD[key+"_"+b];if(!d||!d.imgs||!d.imgs.length||(IM[key]&&IM[key][b]&&IM[key][b].length))return null;
+    return Promise.all(d.imgs.map(o=>new Promise(res=>{const im=new Image();im.onload=()=>{const c=document.createElement("canvas");c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext("2d").drawImage(im,0,0);c.nbLab=o.lab;res(c);};im.onerror=()=>res(null);im.src=o.u;}))).then(cs=>{IM[key]=IM[key]||{};IM[key][b]=cs.filter(Boolean);});}).filter(Boolean);
+  if(jobs.length)Promise.all(jobs).then(()=>{if(typeof renderPay==="function")renderPay();});
+}
 window.nbPick=async function(inp){
   const fl=[...(inp.files||[])];if(!fl.length)return;
   try{
@@ -20097,7 +20112,7 @@ window.nbPick=async function(inp){
         for(const n of r.nat)if(n.page!=null){const c=await nbCrop(pages[n.page],10,585,n.y0,n.y1,3);c.nbLab=n.name||"국세";imgs.push(c);}
         if(r.localPage!=null){const c=await nbCrop(pages[r.localPage],52,548,r.localY0,r.localY1,3);c.nbLab="지방소득세";imgs.push(c);}
       }catch(e){console.error(e);toast(f.name+": 금액은 읽었는데 이미지로 바꾸지 못했어요",true);}
-      IM[key]=IM[key]||{};IM[key][r.biz]=imgs;
+      IM[key]=IM[key]||{};IM[key][r.biz]=imgs;if(imgs.length)await nbSaveImgs(key,r.biz,imgs);
       done.push((r.biz==="branch"?"꽃밥에피다":"꽃밥이야기")+" "+r.nat.map(n=>n.name+" "+fmt(n.amt)).concat(r.local?["지방소득세 "+fmt(r.local)]:[]).join(", "));
     }
     if(key){window.__pay.nbKey=key;hgSave(key);}
@@ -20111,9 +20126,10 @@ const NB_BIZ=[["main","꽃밥이야기"],["branch","꽃밥에피다"]];
 const nbYm=(key)=>{const m=/^(\d{4})-(\d{2})$/.exec(key||"");return m?m[1].slice(2)+m[2]:"";};
 function nbText(nb,key){
   const lines=[];
+  /* v621: 사업장별 금액 → 빈 줄 → '26년 10월 소득세 납부서 입니다.' */
   NB_BIZ.forEach(([k,n])=>{const b=nb.biz[k];if(!b)return;lines.push(n);b.nat.forEach(x=>lines.push(x.name+" "+fmt(x.amt)));if(b.local)lines.push("지방소득세 "+fmt(b.local));lines.push("");});
   const py=nbYm(key)||nb.payYm||"";const yy=py?py.slice(0,2):"",mm=py?Number(py.slice(2)):"";
-  lines.push("");lines.push((py?`${yy}년 ${mm}월 `:"")+"소득세 납부서 입니다.");lines.push("확인주시면 납부하겠습니다.");
+  lines.push((py?`${yy}년 ${mm}월 `:"")+"소득세 납부서 입니다.");
   return lines.join("\n");
 }
 async function nbComposite(key,only){
@@ -20148,7 +20164,9 @@ window.nbCopyOne=async function(key,biz,i,btn){
   }catch(e){console.error(e);toast("복사 실패: "+(e.message||e),true);}
 };
 window.nbCopyText=function(key){const t=nbText(hgStore()[key].nb,key);navigator.clipboard.writeText(t).then(()=>toast("금액 문구를 복사했어요")).catch(()=>toast("복사 실패",true));};
-window.nbClear=function(key){const d=hgStore()[key];if(!d||!d.nb)return;if(!confirm("이 달 납부서 자료를 지울까요?"))return;delete d.nb;const IM=nbStoreImgs();delete IM[key];hgSave(key);renderPay();};
+window.nbClear=function(key){const d=hgStore()[key];if(!d||!d.nb)return;if(!confirm("이 달 납부서 자료를 지울까요?"))return;delete d.nb;const IM=nbStoreImgs();delete IM[key];
+  NB_BIZ.forEach(([b])=>{if(S.data.payNbImg)delete S.data.payNbImg[key+"_"+b];if(!(typeof IS_DEMO!=="undefined"&&IS_DEMO))fsCol("payMonthly").doc("nbimg_"+key+"_"+b).delete().catch(e=>console.warn(e));});
+  hgSave(key);renderPay();};
 /* 한가람 급여대장·사업소득·일용직 PDF 합계와 맞는지 */
 function nbExpect(d,biz){
   const F=d.files||{};const isB=biz==="branch";const e={nat:{},local:0,have:false};
@@ -20166,6 +20184,7 @@ function nbHtml(curKey){
   const up=`<button class="btn btn-sm btn-primary" onclick="document.getElementById('nbFile').click()">📄 납부서 PDF 올리기</button><input type="file" id="nbFile" accept=".pdf" multiple style="display:none" onchange="nbPick(this)">`;
   let h=`<div class="card"><div class="card-head"><div class="card-title">🧾 원천세 납부서 보고 <span class="unit">한가람에서 받은 사업장별 납부서 PDF를 올리면 영수증 부분만 잘라 보고용 이미지와 금액 문구를 만들어요</span></div><div class="card-actions">${up}${key?`<button class="btn btn-sm" onclick="nbClear('${key}')">자료 지우기</button>`:""}</div></div>`;
   if(!key)return h+`<div class="footnote">꽃밥이야기·꽃밥에피다 납부서 PDF 두 개를 한 번에 골라 올려주세요.</div></div>`;
+  nbRestore(key);
   const d=H[key],nb=d.nb;const IM=(nbStoreImgs()[key])||{};
   const py=nbYm(key)||nb.payYm||"";
   const chk=NB_BIZ.map(([k,n])=>{const b=nb.biz[k];if(!b)return "";const e=nbExpect(d,k);
@@ -20177,7 +20196,7 @@ function nbHtml(curKey){
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center"><button class="btn btn-sm btn-primary" onclick="nbCopyText('${key}')">📋 금액 문구 복사</button>
       ${imgsHave?`<div style="flex-basis:100%;display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 10px;border:1px dashed #9DBBA4;border-radius:10px;background:#F4F9F4"><b style="font-size:12.5px">🖼 한 장씩 복사</b> <span class="unit">보고 창에서 크게 보여요 — 복사 → 붙여넣기를 차례로</span>
         ${NB_BIZ.filter(([k])=>IM[k]&&IM[k].length).map(([k,n])=>IM[k].map((c,i)=>`<button class="btn btn-sm" id="nbOne_${k}_${i}" onclick="nbCopyOne('${key}','${k}',${i},this)">${n} ${esc(c.nbLab||(i===IM[k].length-1?"지방소득세":"국세"))}</button>`).join("")).join("")}</div>
-      <button class="btn btn-sm" onclick="nbCopyImg('${key}')">📸 한 장으로 합쳐 복사 (전체)</button>${NB_BIZ.filter(([k])=>IM[k]&&IM[k].length).map(([k,n])=>`<button class="btn btn-sm" onclick="nbCopyImg('${key}','${k}')">${n}만</button>`).join("")}`:`<span class="unit">이미지는 PDF를 올린 화면에서만 만들 수 있어요 — 다시 보내려면 PDF를 한 번 더 올려주세요</span>`}</div>
+      `:`<span class="unit">이 달 영수증 이미지가 저장돼 있지 않아요 — PDF를 한 번 더 올리면 저장돼서 다음부터 언제든 바로 복사할 수 있어요</span>`}</div>
     <pre style="margin-top:10px;padding:10px 12px;background:#FAFAF7;border:1px solid var(--line,#e5e5e0);border-radius:8px;font:inherit;font-size:13px;white-space:pre-wrap;max-width:420px">${esc(nbText(nb,key))}</pre>`;
   if(imgsHave){
     h+=`<div style="margin-top:8px;display:flex;flex-direction:column;gap:10px;max-width:640px" id="nbPreview"></div>`;
