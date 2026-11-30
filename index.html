@@ -483,7 +483,7 @@ window.FIREBASE_CONFIG = {
       <span class="brand-sub">경영관리</span>
     </div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v622</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v623</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -20164,9 +20164,11 @@ window.nbCopyOne=async function(key,biz,i,btn){
   }catch(e){console.error(e);toast("복사 실패: "+(e.message||e),true);}
 };
 /* v622: 업무일지용 — 급여 업무일지와 같은 모양 '이야기 - 합계 / 피다 - 합계' (국세 + 지방소득세) */
-function nbWorkLog(nb){const tot=k=>{const b=nb.biz[k];return b?b.nat.reduce((a,x)=>a+(x.amt||0),0)+(b.local||0):null;};
-  return NB_BIZ.map(([k])=>{const v=tot(k);return v==null?null:(k==="branch"?"피다":"이야기")+" - "+fmt(v);}).filter(Boolean).join(" / ");}
-window.nbCopyWorkLog=function(key,btn){const t=nbWorkLog(hgStore()[key].nb);navigator.clipboard.writeText(t).then(()=>{toast("업무일지용 문구를 복사했어요");if(btn){const o=btn.textContent;btn.textContent="✅ 복사됨!";setTimeout(()=>{btn.textContent=o;},1600);}}).catch(()=>toast("복사 실패",true));};
+function nbWorkLog(nb,key){const tot=k=>{const b=nb.biz[k];return b?b.nat.reduce((a,x)=>a+(x.amt||0),0)+(b.local||0):null;};
+  /* v623: '2610 소득세 납부' + '꽃밥이야기 총 … / 꽃밥에피다 총 …' */
+  const py=nbYm(key)||nb.payYm||"";
+  return (py?py+" ":"")+"소득세 납부\n"+NB_BIZ.map(([k,n])=>{const v=tot(k);return v==null?null:n+" 총 "+fmt(v);}).filter(Boolean).join(" / ");}
+window.nbCopyWorkLog=function(key,btn){const t=nbWorkLog(hgStore()[key].nb,key);navigator.clipboard.writeText(t).then(()=>{toast("업무일지용 문구를 복사했어요");if(btn){const o=btn.textContent;btn.textContent="✅ 복사됨!";setTimeout(()=>{btn.textContent=o;},1600);}}).catch(()=>toast("복사 실패",true));};
 window.nbCopyText=function(key){const t=nbText(hgStore()[key].nb,key);navigator.clipboard.writeText(t).then(()=>toast("금액 문구를 복사했어요")).catch(()=>toast("복사 실패",true));};
 window.nbClear=function(key){const d=hgStore()[key];if(!d||!d.nb)return;if(!confirm("이 달 납부서 자료를 지울까요?"))return;delete d.nb;const IM=nbStoreImgs();delete IM[key];
   NB_BIZ.forEach(([b])=>{if(S.data.payNbImg)delete S.data.payNbImg[key+"_"+b];if(!(typeof IS_DEMO!=="undefined"&&IS_DEMO))fsCol("payMonthly").doc("nbimg_"+key+"_"+b).delete().catch(e=>console.warn(e));});
@@ -20197,7 +20199,7 @@ function nbHtml(curKey){
   const imgsHave=NB_BIZ.some(([k])=>IM[k]&&IM[k].length);
   h+=`<div style="font-weight:700;font-size:15px;margin:2px 0 8px">${py?py+" 소득세 납부":key+" 귀속"} ${nb.due?`<span class="unit">납부기한 ${nb.due}</span>`:""} <span class="unit">(${key.replace("-","년 ")}월 귀속${nb.payYm?` · ${Number(nb.payYm.slice(2))}월 지급분`:""})</span></div>
     <div style="display:flex;gap:14px;flex-wrap:wrap">${chk}</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center"><button class="btn btn-sm btn-primary" onclick="nbCopyText('${key}')">📋 금액 문구 복사</button><button class="btn btn-sm" onclick="nbCopyWorkLog('${key}',this)">📄 업무일지용 복사</button><span style="padding:4px 10px;border:1px solid #c7e3cc;background:#F4F9F4;border-radius:8px;font-weight:700;font-size:13px">${esc(nbWorkLog(nb))}</span>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center"><button class="btn btn-sm btn-primary" onclick="nbCopyText('${key}')">📋 금액 문구 복사</button><button class="btn btn-sm" onclick="nbCopyWorkLog('${key}',this)">📄 업무일지용 복사</button><span style="padding:4px 10px;border:1px solid #c7e3cc;background:#F4F9F4;border-radius:8px;font-weight:700;font-size:13px;white-space:pre-line">${esc(nbWorkLog(nb,key))}</span>
       ${imgsHave?`<div style="flex-basis:100%;display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 10px;border:1px dashed #9DBBA4;border-radius:10px;background:#F4F9F4"><b style="font-size:12.5px">🖼 한 장씩 복사</b> <span class="unit">보고 창에서 크게 보여요 — 복사 → 붙여넣기를 차례로</span>
         ${NB_BIZ.filter(([k])=>IM[k]&&IM[k].length).map(([k,n])=>IM[k].map((c,i)=>`<button class="btn btn-sm" id="nbOne_${k}_${i}" onclick="nbCopyOne('${key}','${k}',${i},this)">${n} ${esc(c.nbLab||(i===IM[k].length-1?"지방소득세":"국세"))}</button>`).join("")).join("")}</div>
       `:`<span class="unit">이 달 영수증 이미지가 저장돼 있지 않아요 — PDF를 한 번 더 올리면 저장돼서 다음부터 언제든 바로 복사할 수 있어요</span>`}</div>
