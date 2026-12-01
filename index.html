@@ -483,7 +483,7 @@ window.FIREBASE_CONFIG = {
       <span class="brand-sub">경영관리</span>
     </div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v628</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v629</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -13150,7 +13150,10 @@ window.vatVerifySet=function(ym,k,v){const st=window.__vat;const R=st.rep||vatEm
 function vatOkCell(ok,txt){return ok==null?'<td style="color:#94a3b8;text-align:center">—</td>':`<td style="text-align:center"><span class="ox ${ok?"O":"X"}">${ok?"✓":"⚠"}</span>${txt?` <span style="font-size:11px;color:${ok?"#16a34a":"#b91c1c"}">${txt}</span>`:""}</td>`;}
 function vatVerifyHtml(){
   const st=window.__vat,R=st.rep,ep=st.ui.co==="epida",yms=vatPkYms();
-  const cfmOk=!!(window.__cfmApp&&window.__cfmApp.MONTHS);
+  /* v629: 매출확정 자료는 매출확정 탭을 열어야 불러와져서, 새로고침 뒤 부가세 탭만 열면 '매출확정 없음'으로 나왔음 → 여기서 바로 불러오기 */
+  if(window.__cfmInit&&!window.__vatCfmTried&&!(window.__cfmApp&&Object.keys(window.__cfmApp.MONTHS||{}).length)){
+    window.__vatCfmTried=true;window.__vatCfmLoading=true;Promise.resolve(window.__cfmInit()).then(()=>{if(typeof renderVat==="function")renderVat();}).catch(e=>console.warn(e)).finally(()=>{window.__vatCfmLoading=false;});}
+  const cfmOk=!!(window.__cfmApp&&Object.keys(window.__cfmApp.MONTHS||{}).length);
   let warn=0;
   /* ① 국세청 */
   const items=ep?[["card","신용카드",m=>m.kkotbap.ntsCard],["zero","제로페이",m=>m.kkotbap.ntsZero||0],["hyeon","현금영수증",m=>m.kkotbap.ntsHyeon]]
