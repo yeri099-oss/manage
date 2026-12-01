@@ -483,7 +483,7 @@ window.FIREBASE_CONFIG = {
       <span class="brand-sub">경영관리</span>
     </div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v627</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v628</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -12802,7 +12802,10 @@ function vatMergeInto(R2,fs,name,src){
     if(!B2){if(name&&src===k&&R[k]){const n0=R[k].rows.length;R[k].rows=R[k].rows.filter(x=>vatTypeTab(k,{a:x.a0||x.a})!==name);removed+=n0-R[k].rows.length;tabsAll.add(name);}continue;}
     if(!R[k])R[k]={title:B2.title,head:B2.head,C:B2.C,rows:[]};
     if(B2.title)R[k].title=B2.title;
-    const m=R[k].head.join("|")!==B2.head.join("|")?R[k].head.map(h=>B2.head.indexOf(h)):null;
+    /* v628: 머리글이 다르면(예전 형식 자료가 남아 있을 때) 새 파일 머리글로 맞추고 기존 줄을 옮김 — 예전엔 새 줄이 옛 머리글에 맞춰져 금액·부서 칸이 비었음 */
+    if(R[k].head.join("|")!==B2.head.join("|")){const mo=B2.head.map(h=>R[k].head.indexOf(h));const cv=arr=>arr?mo.map(j=>j>=0?arr[j]:""):arr;
+      R[k].rows.forEach(x=>{x.a=cv(x.a);if(x.a0)x.a0=cv(x.a0);});R[k].head=B2.head;R[k].C=B2.C;}
+    const m=null;
     const seen=new Set(),news=[];
     for(const x of B2.rows){const a=m?m.map(j=>j>=0?x.a[j]:""):x.a,key=a.join("|");if(seen.has(key))continue;seen.add(key);news.push({a,rn:x.rn});}
     const tabs=new Set(news.map(x=>vatTypeTab(k,x)));if(name&&src===k)tabs.add(name);
