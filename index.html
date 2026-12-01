@@ -483,7 +483,7 @@ window.FIREBASE_CONFIG = {
       <span class="brand-sub">경영관리</span>
     </div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v630</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v631</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -13184,7 +13184,7 @@ function vatVerifyHtml(){
       const ex=vatExpected(ym),ac=ec[ym]||{};
       if(ex){const mm=vatCfm(ym);const UN={mkt:"market",boj:"bojagi",onl:"market",pida:"insadong"};
         for(const k in ac){if(!/\.somae\.x/.test(k))continue;const un=UN[k.split(".")[0]],myeon=/\.m$/.test(k);
-          const pool=((mm&&mm.extra)||[]).filter(x=>x.unit===un&&x.amt&&((x.tax==="면세")===myeon)).map(x=>{const amt=x.amt||0;if(x.tax==="면세")return {g:amt,v:0};if(x.gong!=null&&x.buga!=null&&x.gong+x.buga===amt)return {g:x.gong,v:x.buga};const g=Math.round(amt/1.1);return {g,v:amt-g};});
+          const pool=((mm&&mm.extra)||[]).filter(x=>x.unit===un&&x.amt&&!(window.exIsTerm&&exIsTerm(x))&&((x.tax==="면세")===myeon)).map(x=>{const amt=x.amt||0;if(x.tax==="면세")return {g:amt,v:0};if(x.gong!=null&&x.buga!=null&&x.gong+x.buga===amt)return {g:x.gong,v:x.buga};const g=Math.floor(amt/1.1+1e-6);return {g,v:amt-g};});
           const used=new Set();let g=0,v=0,miss=[];
           (ac[k].rows||[]).forEach(r=>{const i=pool.findIndex((p,j)=>!used.has(j)&&Math.abs(p.g-r.g)<=1);if(i>=0){used.add(i);g+=pool[i].g;v+=pool[i].v;}else miss.push(r);});
           ex[k]=[g,v];ac[k].miss=miss;}}
@@ -22844,6 +22844,9 @@ function splitAddr(a){const m=a.match(/^([A-Z]+)(\d+)$/);return [m[1],parseInt(m
 function fmt(n){if(n===''||n===null||n===undefined||isNaN(n))return'';return Math.round(n).toLocaleString('ko-KR');}
 function parseNum(s){const v=parseFloat(String(s).replace(/[,\s원]/g,''));return isNaN(v)?0:v;}
 function exVat(t){return Math.floor(t/1.1+1e-6);}
+/* v631: ⑩ 중 우리 카드단말기 매출 — 국세청 카드(→ 마켓 카드매출)에 이미 들어 있어서 이카운트엔 따로 안 넣음 (매출비교·매출현황엔 그대로 더함) */
+function exIsTerm(x){return x&&(x.term!=null?!!x.term:!!x.nice);}
+window.exIsTerm=exIsTerm;
 /* v311: ⑩ 기타 거래처 한 줄의 과세/면세·공급가·부가세 (예전 자료는 과세로 보고 계에서 나눔) */
 function exSplit(it){
   const amt=it.amt||0;
@@ -24792,11 +24795,12 @@ function renderInput(){
     <td>${sp.tax==='면세'?'<span style="color:#94a3b8">— (면세)</span>':`<input data-ex="${i}.buga" value="${sp.v?fmt(sp.v):''}" title="부가세를 넣으면 계가 자동 계산">`}</td>
     <td><input data-ex="${i}.amt" value="${it.amt?fmt(it.amt):''}" title="계를 넣으면 공급가·부가세로 자동으로 나눠요" style="font-weight:600"></td>
     <td style="text-align:center"><select data-ex="${i}.unit" style="${selSt}">${exUnits.map(([k,n])=>`<option value="${k}" ${it.unit===k?'selected':''}>${n}</option>`).join('')}</select></td>
+    <td style="text-align:center"><label style="cursor:pointer;font-size:12px;white-space:nowrap" title="우리 카드단말기로 받은 매출 — 국세청 카드(마켓 카드매출)에 이미 들어 있어서 이카운트엔 따로 안 넣어요. 매출비교·매출현황엔 그대로 더해요"><input type="checkbox" data-exterm="${i}" ${exIsTerm(it)?'checked':''} style="width:auto;margin:0 3px 0 0;vertical-align:middle">💳</label></td>
     <td class="au" style="text-align:center"><span class="addrow" data-exdel="${i}">삭제</span></td></tr>`;}).join('');
   h+=`<div class="card"><h2>⑩ 기타 거래처 매출 <small>이카운트에 별도 입력하는 거래처 (농림부·네니아·비즈플레이·백패커 등) — 보고앱 매출비교에 합산됩니다</small></h2>
-  <table class="g"><tr><th style="width:160px">거래처명</th><th style="width:80px">구분</th><th>공급가액</th><th>부가세</th><th>계</th><th style="width:90px">소속</th><th style="width:60px"></th></tr>
+  <table class="g"><tr><th style="width:160px">거래처명</th><th style="width:80px">구분</th><th>공급가액</th><th>부가세</th><th>계</th><th style="width:90px">소속</th><th style="width:70px" title="우리 카드단말기 매출 (국세청 카드에 포함 · 이카운트 입력 안 함)">단말기</th><th style="width:60px"></th></tr>
     ${exRows}
-    <tr><td colspan="7" style="text-align:left;border:1px solid var(--line);padding:6px"><span class="addrow" id="exAdd">+ 거래처 추가</span> <span style="color:var(--sub);font-size:12px;margin-left:8px">공급가액·부가세를 넣으면 계가, 계를 넣으면 공급가·부가세가 자동으로 채워져요 · 과세·면세가 같이 있는 거래처(네니아 등)는 두 줄로 넣어주세요</span></td></tr>
+    <tr><td colspan="8" style="text-align:left;border:1px solid var(--line);padding:6px"><span class="addrow" id="exAdd">+ 거래처 추가</span> <span style="color:var(--sub);font-size:12px;margin-left:8px">공급가액·부가세를 넣으면 계가, 계를 넣으면 공급가·부가세가 자동으로 채워져요 · 과세·면세가 같이 있는 거래처(네니아 등)는 두 줄로 넣어주세요</span></td></tr>
     <tr><td class="lb">합계</td><td class="au"></td>`+autoCell('ex_totg',mm=>(mm.extra||[]).reduce((a,b)=>a+exSplit(b).g,0))+autoCell('ex_totv',mm=>(mm.extra||[]).reduce((a,b)=>a+exSplit(b).v,0))+autoCell('ex_tot',mm=>(mm.extra||[]).reduce((a,b)=>a+(b.amt||0),0),true)+`<td class="au" colspan="2"></td></tr>
   </table>
   <div class="flex" style="margin-top:10px"><span class="addrow" id="ecPasteBtn">📋 이카운트 거래처별 표 붙여넣기 (여러 달 한꺼번에 자동 채움)</span></div>
@@ -24892,6 +24896,7 @@ function renderInput(){
     });
   });
   pg.querySelectorAll("[data-exdel]").forEach(el=>el.addEventListener("click",()=>{m.extra.splice(+el.dataset.exdel,1);touch();renderInput();}));
+  pg.querySelectorAll("[data-exterm]").forEach(el=>el.addEventListener("change",()=>{const it=m.extra[+el.dataset.exterm];if(!it)return;it.term=el.checked;touch();renderInput();}));
   const ftIn=$("#feeTotalIn");
   if(ftIn){
     const curFee=m.misc.feeMarket+m.misc.feeBojagi;
@@ -25343,7 +25348,9 @@ function renderMonths(){
     a+=row5('보자기 계',V.B26,V.C26,V.D26,V.E26,V.F26,'sub');
     /* v297: ⑩ 기타 거래처 중 소속 보자기/마켓 (카페24·비바리퍼블리카 등) — 전부 과세로 보고 공급가/부가세 분리 */
     const exT={G:0,V:0,M:0,T:0};
-    const exRows=(unit,pre)=>{let r='';for(const x of(m.extra||[]).filter(x=>x.unit===unit&&x.amt)){const sp=exSplit(x),nm=x.name||'기타 거래처';exT.G+=sp.g-sp.m;exT.V+=sp.v;exT.M+=sp.m;exT.T+=x.amt;r+=row5(esc(nm)+(sp.tax==='면세'?' (면세)':''),sp.g-sp.m,sp.v,sp.g-sp.m+sp.v,sp.m,x.amt,'',pre+nm+(sp.tax==='면세'?'#m':''),nm);}return r;};
+    const exRows=(unit,pre)=>{let r='';const tm=(m.extra||[]).filter(x=>x.unit===unit&&x.amt&&exIsTerm(x));
+      if(tm.length)r+=`<tr><td colspan="6" style="text-align:left;font-size:12px;color:var(--sub);padding:4px 8px">💳 ${tm.map(x=>esc(x.name||'카드단말기')+' '+fmt(x.amt)).join(', ')} — 우리 카드단말기 매출이라 위 카드(국세청)에 이미 포함 · 이카운트엔 따로 안 넣어요</td></tr>`;
+      for(const x of(m.extra||[]).filter(x=>x.unit===unit&&x.amt&&!exIsTerm(x))){const sp=exSplit(x),nm=x.name||'기타 거래처';exT.G+=sp.g-sp.m;exT.V+=sp.v;exT.M+=sp.m;exT.T+=x.amt;r+=row5(esc(nm)+(sp.tax==='면세'?' (면세)':''),sp.g-sp.m,sp.v,sp.g-sp.m+sp.v,sp.m,x.amt,'',pre+nm+(sp.tax==='면세'?'#m':''),nm);}return r;};
     a+=exRows('bojagi','boj.ex.');
     a+=grp('온라인 (스마트스토어)',6);
     a+=row5('카드',V.B27,V.C27,V.D27,V.E27,V.F27,'','onl.card');
@@ -25372,7 +25379,7 @@ function renderMonths(){
     b+=row3('캐치테이블',m.kkotbap.catchGong,m.kkotbap.catchBuga,m.kkotbap.catchGye,'','pida.catch');
     const insG=m.kkotbap.ntsCardGong+zG+m.kkotbap.ntsHyeonGong+tiG+kb.somaeGong+m.kkotbap.catchGong,insV=m.kkotbap.ntsCardBuga+zV+m.kkotbap.ntsHyeonBuga+tiV+smBuga+m.kkotbap.catchBuga;
     /* v294: ⑩ 기타 거래처 중 소속 '인사동' (네이버파이낸셜 등 판매대행) — 전부 과세로 보고 공급가/부가세 분리 */
-    const insEx=(m.extra||[]).filter(x=>x.unit==='insadong'&&x.amt);
+    const insEx=(m.extra||[]).filter(x=>x.unit==='insadong'&&x.amt&&!exIsTerm(x));
     b+=row3(insEx.length?'계 (캐치 포함)':'인사동 계',insG,insV,kb.all,insEx.length?'sub':'tot');
     if(insEx.length){
       let exG=0,exV=0,exT=0;
