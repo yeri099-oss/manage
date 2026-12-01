@@ -483,7 +483,7 @@ window.FIREBASE_CONFIG = {
       <span class="brand-sub">경영관리</span>
     </div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v623</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v624</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -6024,9 +6024,11 @@ function jgDetStore(){const D=window.__jgDet;if(!D)return null;const p=jgGet(D.f
 window.jgDetPaste=function(txt){
   const D=window.__jgDet,p=jgDetStore();if(!D||!p)return;const P=jgDetParse(txt);
   if(!P.rows.filter(r=>r.k==="r").length&&!P.rows.length){toast("붙여넣은 내용에서 원장 줄을 못 찾았어요 (전표번호·적요·거래처·차변·대변·잔액·부서명 순서)",true);return;}
+  {const old=p.det[D.box+"|"+D.key];const sig=r=>[r.no,r.memo,r.cust,r.dr,r.cr].join("|");const X=new Set(((old&&old.rows)||[]).filter(r=>r.x).map(sig));if(X.size)P.rows.forEach(r=>{if(r.k==="r"&&X.has(sig(r)))r.x=1;});} /* v624: 다시 붙여넣어도 뺀 줄 유지 */
   p.det[D.box+"|"+D.key]={rows:P.rows,acct:P.acct,range:P.range,at:Date.now()};
   queueSave("jagum",D.full.slice(0,4));jgDetRender();renderJagum();toast(P.rows.filter(r=>r.k==="r").length+"줄 넣었어요");
 };
+window.jgDetTog=function(ri,on){const D=window.__jgDet,p=jgDetStore();if(!D||!p)return;const det=p.det[D.box+"|"+D.key];const r=det&&det.rows[ri];if(!r)return;if(on)delete r.x;else r.x=1;queueSave("jagum",D.full.slice(0,4));jgDetRender();};
 window.jgDetClear=function(){const D=window.__jgDet,p=jgDetStore();if(!D||!p)return;if(!confirm("이 계정의 세부내역을 지울까요?"))return;delete p.det[D.box+"|"+D.key];queueSave("jagum",D.full.slice(0,4));jgDetRender();renderJagum();};
 function jgDetRender(){
   const D=window.__jgDet;if(!D)return;const p=jgGet(D.full);if(!p)return;
@@ -6035,23 +6037,26 @@ function jgDetRender(){
   if(!ov){ov=document.createElement("div");ov.id="jgDetOv";ov.style.cssText="position:fixed;inset:0;z-index:130;background:rgba(20,24,20,.45);overflow-y:auto";ov.addEventListener("click",e=>{if(e.target===ov)jgDetClose();});document.body.appendChild(ov);}
   const n=(v)=>v==null||v===0?"":fmt(v);
   const bd="border:1px solid #d8dde8;padding:7px 10px;";
-  let rows="",sumDr=0,sumCr=0,lastBal=null,carry=null;
-  if(det)det.rows.forEach(r=>{
-    if(r.k==="carry"){carry=r;lastBal=r.bal;rows+=`<tr style="font-weight:700"><td colspan="3" style="${bd}text-align:center">이월잔액</td><td style="${bd}text-align:right">${n(r.dr)}</td><td style="${bd}text-align:right">${n(r.cr)}</td><td style="${bd}text-align:right">${n(r.bal)}</td><td style="${bd}"></td></tr>`;return;}
-    if(r.k==="r"){sumDr+=r.dr||0;sumCr+=r.cr||0;if(r.bal!=null)lastBal=r.bal;rows+=`<tr><td style="${bd}color:#2F5FD0;white-space:nowrap">${esc(r.no)}</td><td style="${bd}">${esc(r.memo)}</td><td style="${bd}">${esc(r.cust)}</td><td style="${bd}text-align:right">${n(r.dr)}</td><td style="${bd}text-align:right">${n(r.cr)}</td><td style="${bd}text-align:right">${n(r.bal)}</td><td style="${bd}">${esc(r.dept)}</td></tr>`;return;}
-    rows+=`<tr style="background:#F1F4FA;font-weight:700"><td colspan="3" style="${bd}text-align:center">${esc(r.label)}</td><td style="${bd}text-align:right">${n(r.dr)}</td><td style="${bd}text-align:right">${n(r.cr)}</td><td style="${bd}"></td><td style="${bd}"></td></tr>`;
+  let rows="",sumDr=0,sumCr=0,lastBal=null,carry=null,xN=0,xDr=0,xCr=0;
+  if(det)det.rows.forEach((r,ri)=>{
+    if(r.k==="carry"){carry=r;lastBal=r.bal;rows+=`<tr style="font-weight:700"><td style="${bd}"></td><td colspan="3" style="${bd}text-align:center">이월잔액</td><td style="${bd}text-align:right">${n(r.dr)}</td><td style="${bd}text-align:right">${n(r.cr)}</td><td style="${bd}text-align:right">${n(r.bal)}</td><td style="${bd}"></td></tr>`;return;}
+    if(r.k==="r"){if(r.x){xN++;xDr+=r.dr||0;xCr+=r.cr||0;}else{sumDr+=r.dr||0;sumCr+=r.cr||0;}if(r.bal!=null)lastBal=r.bal;
+      /* v624: 줄마다 '반영' 체크 — 끄면 자금일보 대조 합계에서 빠짐 (예: 미지급금으로 처리한 소모품비) */
+      rows+=`<tr${r.x?' style="color:#aaa;text-decoration:line-through;background:#FAFAFA"':""}><td style="${bd}text-align:center;text-decoration:none"><input type="checkbox" ${r.x?"":"checked"} onchange="jgDetTog(${ri},this.checked)" style="width:auto;margin:0;cursor:pointer" title="체크 해제 = 자금일보 대조에서 빼기"></td><td style="${bd}${r.x?"":"color:#2F5FD0;"}white-space:nowrap">${esc(r.no)}</td><td style="${bd}">${esc(r.memo)}</td><td style="${bd}">${esc(r.cust)}</td><td style="${bd}text-align:right">${n(r.dr)}</td><td style="${bd}text-align:right">${n(r.cr)}</td><td style="${bd}text-align:right">${n(r.bal)}</td><td style="${bd}">${esc(r.dept)}</td></tr>`;return;}
+    rows+=`<tr style="background:#F1F4FA;font-weight:700"><td style="${bd}"></td><td colspan="3" style="${bd}text-align:center">${esc(r.label)}</td><td style="${bd}text-align:right">${n(r.dr)}</td><td style="${bd}text-align:right">${n(r.cr)}</td><td style="${bd}"></td><td style="${bd}"></td></tr>`;
   });
   const hasTot=det&&det.rows.some(r=>r.k==="total");
-  if(det&&!hasTot&&carry){const td2=(carry.dr||0)+sumDr,tc=(carry.cr||0)+sumCr;rows+=`<tr style="background:#F1F4FA;font-weight:700"><td colspan="3" style="${bd}text-align:center">합계</td><td style="${bd}text-align:right">${n(td2)}</td><td style="${bd}text-align:right">${n(tc)}</td><td style="${bd}"></td><td style="${bd}"></td></tr>`;}
+  if(det&&!hasTot&&carry){const td2=(carry.dr||0)+sumDr,tc=(carry.cr||0)+sumCr;rows+=`<tr style="background:#F1F4FA;font-weight:700"><td style="${bd}"></td><td colspan="3" style="${bd}text-align:center">합계</td><td style="${bd}text-align:right">${n(td2)}</td><td style="${bd}text-align:right">${n(tc)}</td><td style="${bd}"></td><td style="${bd}"></td></tr>`;}
   const mv=Math.max(sumDr,sumCr);const ok=det&&(sumDr===amt||sumCr===amt||Math.abs(sumCr-sumDr)===amt);
-  const chk=!det?"":ok?`<span style="color:#2F6B3F;font-weight:700">✓ 원장 합계 ${fmt(mv)}원 = 자금일보 ${fmt(amt)}원</span>`:`<span style="color:#b45309;font-weight:700">⚠ 원장 차변 ${fmt(sumDr)} / 대변 ${fmt(sumCr)} — 자금일보 ${fmt(amt)}원과 달라요</span>`;
+  const xTxt=xN?` <span class="unit">(뺀 줄 ${xN}건 ${fmt(xDr||xCr)}원 제외)</span>`:"";
+  const chk=!det?"":ok?`<span style="color:#2F6B3F;font-weight:700">✓ ${xN?"반영한 줄":"원장"} 합계 ${fmt(mv)}원 = 자금일보 ${fmt(amt)}원</span>${xTxt}`:`<span style="color:#b45309;font-weight:700">⚠ ${xN?"반영한 줄":"원장"} 차변 ${fmt(sumDr)} / 대변 ${fmt(sumCr)} — 자금일보 ${fmt(amt)}원과 달라요</span>${xTxt}<div class="unit" style="flex-basis:100%">통장에서 안 나간 줄(미지급금·카드 등으로 처리한 것)은 왼쪽 체크를 끄면 대조에서 빠져요</div>`;
   ov.innerHTML=`<div style="background:#fff;max-width:1100px;margin:28px auto 40px;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.25)">
     <div style="display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid #e5e7eb"><b style="font-size:16px">📒 ${esc(D.label)}</b>
       <span class="unit">${D.box==="inc"?"증가":"감소"} · ${jgRange(D.full)} · 자금일보 ${fmt(amt)}원</span>
       <button onclick="jgDetClose()" style="margin-left:auto;background:none;border:0;font-size:24px;cursor:pointer;line-height:1">×</button></div>
     <div style="padding:14px 18px 18px">
       ${det?`<div style="display:flex;justify-content:space-between;font-size:14px;margin-bottom:8px"><span>회사명 : 주식회사 꽃밥이야기${det.acct?" / "+esc(det.acct):" / "+esc(D.label)}</span><span>${esc(det.range||"")}</span></div>
-      <div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;font-size:13.5px"><thead><tr>${["전표번호","적요","거래처","차변","대변","잔액","부서명"].map(h=>`<th style="${bd}background:#F1F4FA">${h}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>
+      <div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;font-size:13.5px"><thead><tr>${["반영","전표번호","적요","거래처","차변","대변","잔액","부서명"].map(h=>`<th style="${bd}background:#F1F4FA${h==="반영"?";width:48px;white-space:nowrap":""}">${h}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>
       <div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">${chk}<button class="btn btn-sm" style="margin-left:auto" onclick="jgDetClear()">세부내역 지우기</button></div>`
       :`<div class="unit" style="margin-bottom:8px">아직 세부내역이 없어요. 이카운트 [계정별원장]에서 이 계정·기간을 조회한 표를 복사해 아래에 붙여넣으세요.</div>`}
       <div style="margin-top:12px"><div style="font-size:12.5px;font-weight:700;margin-bottom:4px">📋 ${det?"다시 ":""}붙여넣기 <span class="unit" style="font-weight:400">이카운트 계정별원장 표(전표번호·적요·거래처·차변·대변·잔액·부서명)를 그대로 복사 → 여기 Ctrl+V</span></div>
