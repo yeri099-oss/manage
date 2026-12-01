@@ -483,7 +483,7 @@ window.FIREBASE_CONFIG = {
       <span class="brand-sub">경영관리</span>
     </div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v626</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v627</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -6985,22 +6985,22 @@ function payXfCssLite(styles,sIdx){
 async function pumParse(buf){
   const zip=await JSZip.loadAsync(buf.slice(0));
   const par=new DOMParser();
-  const wbd=par.parseFromString(await zip.file("xl/workbook.xml").async("string"),"application/xml");
-  const rld=par.parseFromString(await zip.file("xl/_rels/workbook.xml.rels").async("string"),"application/xml");
+  const wbd=par.parseFromString((await zip.file("xl/workbook.xml").async("string")).replace(/^\uFEFF/,""),"application/xml");
+  const rld=par.parseFromString((await zip.file("xl/_rels/workbook.xml.rels").async("string")).replace(/^\uFEFF/,""),"application/xml");
   const rid2t={};[...rld.getElementsByTagName("Relationship")].forEach(r=>rid2t[r.getAttribute("Id")]=r.getAttribute("Target"));
   let sst=[];
   const ssf=zip.file("xl/sharedStrings.xml");
-  if(ssf){const ssd=par.parseFromString(await ssf.async("string"),"application/xml");sst=[...ssd.getElementsByTagName("si")].map(x=>x.textContent);}
+  if(ssf){const ssd=par.parseFromString((await ssf.async("string")).replace(/^\uFEFF/,""),"application/xml");sst=[...ssd.getElementsByTagName("si")].map(x=>x.textContent);}
   let styles=null;
   try{
     const stf=zip.file("xl/styles.xml"),thf=zip.file("xl/theme/theme1.xml");
-    styles=payParseStyles(stf?await stf.async("string"):null,thf?await thf.async("string"):null,par);
+    styles=payParseStyles(stf?(await stf.async("string")).replace(/^\uFEFF/,""):null,thf?(await thf.async("string")).replace(/^\uFEFF/,""):null,par);
   }catch(e){console.warn("styles parse",e);}
   const sheets=[];
   for(const sh of wbd.getElementsByTagName("sheet")){
     const rid=sh.getAttribute("r:id")||sh.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships","id");
     let tg=rid2t[rid]||"";if(tg.charAt(0)==="/")tg=tg.slice(1);else if(tg.indexOf("xl/")!==0)tg="xl/"+tg;
-    const doc=par.parseFromString(await zip.file(tg).async("string"),"application/xml");
+    const doc=par.parseFromString((await zip.file(tg).async("string")).replace(/^\uFEFF/,""),"application/xml");
     const cells={};let maxR=0,maxC=0;
     const shared={};
     for(const c of doc.getElementsByTagName("c")){
@@ -12396,9 +12396,9 @@ async function vatReadX(file){
   const zip=await JSZip.loadAsync(await file.arrayBuffer());
   const par=new DOMParser();let sst=[];
   const ssf=zip.file("xl/sharedStrings.xml");
-  if(ssf){const d=par.parseFromString(await ssf.async("string"),"application/xml");sst=[...d.getElementsByTagName("si")].map(x=>x.textContent);}
+  if(ssf){const d=par.parseFromString((await ssf.async("string")).replace(/^\uFEFF/,""),"application/xml");sst=[...d.getElementsByTagName("si")].map(x=>x.textContent);}
   const shp=Object.keys(zip.files).filter(n=>/^xl\/worksheets\/sheet\d+\.xml$/.test(n)).sort((a,b)=>Number(a.match(/\d+/)[0])-Number(b.match(/\d+/)[0]))[0];
-  const doc=par.parseFromString(await zip.file(shp).async("string"),"application/xml");
+  const doc=par.parseFromString((await zip.file(shp).async("string")).replace(/^\uFEFF/,""),"application/xml");
   const rows=[];
   for(const r of doc.getElementsByTagName("row")){
     const arr=[];
@@ -12449,15 +12449,15 @@ async function vatReadXAll(file){
   const zip=await JSZip.loadAsync(await file.arrayBuffer());
   const par=new DOMParser();let sst=[];
   const ssf=zip.file("xl/sharedStrings.xml");
-  if(ssf){const d=par.parseFromString(await ssf.async("string"),"application/xml");sst=[...d.getElementsByTagName("si")].map(x=>x.textContent);}
+  if(ssf){const d=par.parseFromString((await ssf.async("string")).replace(/^\uFEFF/,""),"application/xml");sst=[...d.getElementsByTagName("si")].map(x=>x.textContent);}
   const rid={};const rf=zip.file("xl/_rels/workbook.xml.rels");
-  if(rf){const d=par.parseFromString(await rf.async("string"),"application/xml");for(const r of d.getElementsByTagName("Relationship"))rid[r.getAttribute("Id")]=r.getAttribute("Target");}
-  const wbd=par.parseFromString(await zip.file("xl/workbook.xml").async("string"),"application/xml");
+  if(rf){const d=par.parseFromString((await rf.async("string")).replace(/^\uFEFF/,""),"application/xml");for(const r of d.getElementsByTagName("Relationship"))rid[r.getAttribute("Id")]=r.getAttribute("Target");}
+  const wbd=par.parseFromString((await zip.file("xl/workbook.xml").async("string")).replace(/^\uFEFF/,""),"application/xml");
   const out=[];
   for(const sh of wbd.getElementsByTagName("sheet")){
     let t=rid[sh.getAttribute("r:id")]||"";t=t.replace(/^\/?xl\//,"").replace(/^\//,"");
     const zf=zip.file("xl/"+t);if(!zf)continue;
-    const doc=par.parseFromString(await zf.async("string"),"application/xml");
+    const doc=par.parseFromString((await zf.async("string")).replace(/^\uFEFF/,""),"application/xml");
     const rows=[];
     for(const r of doc.getElementsByTagName("row")){
       const arr=[];
