@@ -483,7 +483,7 @@ window.FIREBASE_CONFIG = {
       <span class="brand-sub">경영관리</span>
     </div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v629</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v630</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -13086,7 +13086,8 @@ function vatCfm(ym){const A=window.__cfmApp;return A&&A.MONTHS?A.MONTHS[ym]||nul
 function vatYmLb(ym){return "20"+ym.slice(0,2)+"년 "+(+ym.slice(2))+"월";}
 const VAT_VK_LB={"boj.card":"보자기 카드","boj.somae":"보자기 소매","onl.card":"스토어 카드","onl.card.m":"스토어 카드(면세)","onl.hyeon":"스토어 현영","onl.hyeon.m":"스토어 현영(면세)","onl.somae":"스토어 소매","onl.somae.m":"스토어 소매(면세)",
   "mkt.card":"마켓 카드","mkt.card.m":"마켓 카드(면세)","mkt.hyeon":"마켓 현영","mkt.hyeon.m":"마켓 현영(면세)","mkt.somae":"마켓 소매","mkt.somae.m":"마켓 소매(면세)","cp":"쿠팡이츠 소매",
-  "pida.card":"피다 카드","pida.hyeon":"피다 현영","pida.somae":"피다 소매","pida.catch":"캐치테이블(와드)"};
+  "pida.card":"피다 카드","pida.hyeon":"피다 현영","pida.somae":"피다 소매","pida.catch":"캐치테이블(와드)",
+  "mkt.somae.x":"마켓 소매 · ⑩ 기타 거래처","mkt.somae.x.m":"마켓 소매(면세) · ⑩ 기타 거래처","boj.somae.x":"보자기 소매 · ⑩ 기타 거래처","boj.somae.x.m":"보자기 소매(면세) · ⑩ 기타 거래처","onl.somae.x":"스토어 소매 · ⑩ 기타 거래처","pida.somae.x":"피다 소매 · ⑩ 기타 거래처","pida.somae.x.m":"피다 소매(면세) · ⑩ 기타 거래처"};
 /* 매출확정에서 이카운트에 넣어야 할 금액 [공급가, 부가세] */
 function vatExpected(ym){
   const A=window.__cfmApp,m=vatCfm(ym);if(!m||!A)return null;
@@ -13104,9 +13105,13 @@ function vatSalesKey(a,C){
   const m=/면세/.test(t)?".m":"";
   const kind=/^카드/.test(t)?"card":/^현금영수증/.test(t)?"hyeon":/^소매|^면세매출/.test(t)?"somae":null;
   if(!kind)return null;
-  if(/피다/.test(dept)){if(/와드|캐치/.test(ven))return "pida.catch";if(!/포스/.test(ven))return null;return "pida."+kind;}
+  /* v630: 소매 중 포스 'YYMM 마켓/보자기/피다 소매매출' 한 줄이 아닌 것(전통장 체험·국중박 등 ⑩ 기타 거래처)은 따로 묶음 */
+  const memo=String(C.memo>=0?a[C.memo]||"":"").replace(/\s/g,"");
+  const xSomae=kind==="somae"&&!/쿠팡|와드|캐치|스마트스토어/.test(ven)&&!/^\d{4}(마켓|보자기|피다|스토어|온라인)소매매출(\(면세\))?$/.test(memo);
+  if(/피다/.test(dept)){if(/와드|캐치/.test(ven))return "pida.catch";if(xSomae)return "pida.somae.x"+m;if(!/포스/.test(ven))return null;return "pida."+kind;}
   if(/쿠팡/.test(ven))return "cp";
   const unit=/보자기/.test(dept)?"boj":/온라인|스토어/.test(dept)?"onl":/마켓/.test(dept)?"mkt":null;
+  if(unit&&xSomae)return unit+".somae.x"+m;
   if(!unit||!/포스|스마트스토어/.test(ven))return null;
   return unit+"."+kind+m;
 }
@@ -13115,7 +13120,8 @@ function vatEcountByYm(){
   const C=R.sales.C;
   for(const x of R.sales.rows){if(x.ex)continue;const k=vatSalesKey(x.a,C);if(!k)continue;
     const d=String(x.a[0]),ym=d.slice(2,4)+d.slice(5,7);
-    const o=(out[ym]=out[ym]||{})[k]=(out[ym]&&out[ym][k])||[0,0];o[0]+=vatNum(x.a[C.g]);o[1]+=vatNum(x.a[C.v]);out[ym][k]=o;}
+    const o=(out[ym]=out[ym]||{})[k]=(out[ym]&&out[ym][k])||[0,0];o[0]+=vatNum(x.a[C.g]);o[1]+=vatNum(x.a[C.v]);out[ym][k]=o;
+    if(/\.x/.test(k)){(o.rows=o.rows||[]).push({g:vatNum(x.a[C.g]),v:vatNum(x.a[C.v]),memo:String(C.memo>=0?x.a[C.memo]||"":""),no:String(x.a[0]||"")});}}
   return out;
 }
 /* 홈택스 매출 파일(카드·제로페이 / 현금영수증) 읽기 → 월별 합계 */
@@ -13176,13 +13182,19 @@ function vatVerifyHtml(){
     const ec=vatEcountByYm();let r2="";
     for(const ym of yms){
       const ex=vatExpected(ym),ac=ec[ym]||{};
+      if(ex){const mm=vatCfm(ym);const UN={mkt:"market",boj:"bojagi",onl:"market",pida:"insadong"};
+        for(const k in ac){if(!/\.somae\.x/.test(k))continue;const un=UN[k.split(".")[0]],myeon=/\.m$/.test(k);
+          const pool=((mm&&mm.extra)||[]).filter(x=>x.unit===un&&x.amt&&((x.tax==="면세")===myeon)).map(x=>{const amt=x.amt||0;if(x.tax==="면세")return {g:amt,v:0};if(x.gong!=null&&x.buga!=null&&x.gong+x.buga===amt)return {g:x.gong,v:x.buga};const g=Math.round(amt/1.1);return {g,v:amt-g};});
+          const used=new Set();let g=0,v=0,miss=[];
+          (ac[k].rows||[]).forEach(r=>{const i=pool.findIndex((p,j)=>!used.has(j)&&Math.abs(p.g-r.g)<=1);if(i>=0){used.add(i);g+=pool[i].g;v+=pool[i].v;}else miss.push(r);});
+          ex[k]=[g,v];ac[k].miss=miss;}}
       if(!ex){r2+=`<tr><td style="font-weight:600">${vatYmLb(ym)}</td><td colspan="7" style="color:#94a3b8">매출확정에 이 달이 없어요${cfmOk?"":" (매출확정 탭을 한 번 열어주세요)"}</td></tr>`;continue;}
       const keys=Object.keys(ex).concat(Object.keys(ac).filter(k=>!(k in ex)));
       const rows=keys.filter(k=>{const e=ex[k]||[0,0],a=ac[k]||[0,0];return e[0]||e[1]||a[0]||a[1];});
       rows.forEach((k,ix)=>{const e=ex[k]||[0,0],a=ac[k];
         const ok=a?Math.abs(a[0]-e[0])<=1&&Math.abs(a[1]-e[1])<=1:false;if(!ok)warn++;
         r2+=`<tr>${ix===0?`<td rowspan="${rows.length}" style="font-weight:600">${vatYmLb(ym)}</td>`:""}<td>${VAT_VK_LB[k]||k}</td><td class="n">${fmt(e[0])}</td><td class="n">${fmt(e[1])}</td>
-          <td class="n">${a?fmt(a[0]):'<span style="color:#b91c1c">없음</span>'}</td><td class="n">${a?fmt(a[1]):""}</td><td class="n">${a?fmt(a[0]-e[0]):""}</td>${vatOkCell(ok,ok?"":a?"금액 다름":"이카운트에 없음")}</tr>`;});
+          <td class="n">${a?fmt(a[0]):'<span style="color:#b91c1c">없음</span>'}</td><td class="n">${a?fmt(a[1]):""}</td><td class="n">${a?fmt(a[0]-e[0]):""}</td>${vatOkCell(ok,ok?"":a&&a.miss&&a.miss.length?"⑩에 없는 줄: "+a.miss.map(r=>(r.memo||r.no)+" "+fmt(r.g)).join(", "):a?"금액 다름":"이카운트에 없음")}</tr>`;});
     }
     c2=`<div class="card"><div class="card-head"><div class="card-title">② 매출확정 ↔ 이카운트 매출장 <span class="unit">이카운트 입력용 표의 카드·현영·소매·쿠팡이츠${ep?"·캐치테이블":""} 전표가 이카운트에 같은 금액으로 들어갔는지 (1원 차이까지 허용)</span></div></div>
       <div style="overflow-x:auto"><table class="vt"><tr><th>월</th><th>항목</th><th>매출확정 공급가</th><th>부가세</th><th>이카운트 공급가</th><th>부가세</th><th>공급가 차이</th><th>결과</th></tr>${r2}</table></div>
