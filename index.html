@@ -483,7 +483,7 @@ window.FIREBASE_CONFIG = {
       <span class="brand-sub">경영관리</span>
     </div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v625</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v626</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -5656,7 +5656,7 @@ window.jgOpenForm=function(){
   const y=document.getElementById("jgY").value,m=document.getElementById("jgM").value,h=document.getElementById("jgH").value;
   const dd=h==="15"?"15":String(jgLastDay(y,m)).padStart(2,"0");
   S.ui.jagumEdit=`${y}-${String(m).padStart(2,"0")}-${dd}`;
-  S.ui.jgCmpA=`${y}-${String(m).padStart(2,"0")}`;S.ui.jgCmpB=null;/* 보는 달=입력 달, 비교=자동(전달) */
+  /* v626: 입력해도 두 달 비교는 그대로 (기본은 늘 최근 두 달) */
   renderJagum();
 };
 window.jgCloseForm=function(){S.ui.jagumEdit=null;renderJagum();};
@@ -5704,7 +5704,6 @@ window.jgSave=function(){
     queueSave("jagum",y);
     flushSaves().then(()=>{const t=document.getElementById("toast");if(t)t.textContent=jgLabel(full)+" 자금 현황을 서버에 저장했어요 ✓";});/* 즉시 서버 기록 */
     S.ui.jagumEdit=null;
-    S.ui.jgCmpA=full.slice(0,7);S.ui.jgCmpB=null;/* 저장한 달을 바로 보여줌 */
     toast(`${jgLabel(full)} 자금 현황을 저장했어요`);
     renderJagum();
   }catch(e){console.error(e);toast(e.message||"저장 실패",true);}
@@ -5959,7 +5958,9 @@ function jgPrevSame(full){
   return i>0?all[i-1]:null;
 }
 window.jgSetView=function(v){S.ui.jagumView=v;renderJagum();};
-window.jgSetCmp=function(which,val){if(which==="a")S.ui.jgCmpA=val;else S.ui.jgCmpB=val;renderJagum();};
+/* v626: 직접 고르면 그 달로 고정 (기준을 바꾸면 비교는 그 전달로 자동), '최근 두 달'로 되돌리기 */
+window.jgSetCmp=function(which,val){S.ui.jgCmpPin=true;if(which==="a"){S.ui.jgCmpA=val;S.ui.jgCmpB=null;}else S.ui.jgCmpB=val;renderJagum();};
+window.jgCmpLatest=function(){S.ui.jgCmpPin=false;S.ui.jgCmpA=null;S.ui.jgCmpB=null;renderJagum();};
 function jgKpiCards(A,B){
   const avOf=f=>{const p=jgGet(f);if(!p)return null;if(p.toechung==null&&p.yudong==null)return null;return jgTotalA(p)-(p.toechung||0)-(p.yudong||0);};
   const pick=ym=>{
@@ -6115,16 +6116,18 @@ function jgMonthHalves(ym){return jgPeriods().filter(k=>k.slice(0,7)===ym).sort(
 window.jgSetMonth=function(v){S.ui.jgMonth=v;renderJagum();};
 function jgCmpHtml(){
   const mos=jgMonths();
-  const A=mos.includes(S.ui.jgCmpA)?S.ui.jgCmpA:mos[mos.length-1];
+  const pin=!!S.ui.jgCmpPin;
+  const A=pin&&mos.includes(S.ui.jgCmpA)?S.ui.jgCmpA:mos[mos.length-1];
   const ai=mos.indexOf(A);
   const defB=ai>0?mos[ai-1]:null;
-  const B=mos.includes(S.ui.jgCmpB)&&S.ui.jgCmpB!==A?S.ui.jgCmpB:defB;
+  const B=pin&&mos.includes(S.ui.jgCmpB)&&S.ui.jgCmpB!==A?S.ui.jgCmpB:defB;
   S.ui.jgCmpA=A;S.ui.jgCmpB=B;
   const sel=(id,cur)=>`<select class="ctl" onchange="jgSetCmp('${id}',this.value)">${[...mos].reverse().map(k=>`<option value="${k}" ${k===cur?"selected":""}>${k.replace("-",".")}월</option>`).join("")}</select>`;
   const ha=jgMonthHalves(A),hb=B?jgMonthHalves(B):[];
   const halves=[...ha,...hb];
   const ctl2=`<div class="card"><div class="card-title">두 달 비교 <span class="unit">각 달의 반월(전반·후반)이 그대로 나란히 보여요</span></div>
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:4px 2px">기준 ${sel("a",A)} <span style="color:var(--sub)">vs</span> 비교 ${sel("b",B||"")}</div></div>`;
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:4px 2px">기준 ${sel("a",A)} <span style="color:var(--sub)">vs</span> 비교 ${sel("b",B||"")}
+      ${pin?`<button class="btn btn-sm" onclick="jgCmpLatest()" title="가장 최근 달 vs 그 전달로">↺ 최근 두 달로</button>`:`<span class="unit">최근 두 달 자동 (새 달을 입력하면 저절로 넘어가요)</span>`}</div></div>`;
   let bsHtml="";
   const bA=null,bB=null;
   if(bA||bB){
