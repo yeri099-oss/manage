@@ -483,7 +483,7 @@ window.FIREBASE_CONFIG = {
       <span class="brand-sub">경영관리</span>
     </div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v638</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v639</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -21237,14 +21237,19 @@ async function renderFiles(){
   const today=new Date();const cpOpen=new Date(y,mo,5);const cpReady=today>=cpOpen;
   const rng=L=>L.length?`${+L[0]}일~${+L[L.length-1]}일`:"";
   /* 파일 줄: [상태 ok/part/no/wait/opt, 이름, 경로, 채우는 곳, 상태 글] */
-  const R=(st,nm,path,fills,txt)=>({st,nm,path,fills,txt});
+  const R=(st,nm,path,fills,txt,html)=>({st,nm,path,fills,txt,html});
   const won=v=>fmt(Math.round(v))+"원";
   const dInfo=T.dDays.length?(T.full?`${rng(T.dDays)} 다 들어옴`:`${rng(T.dDays)} (${T.dDays.length}/${T.cDays.length||T.nd}일)${T.missDays&&T.missDays.length?` · 빠진 날 ${T.missDays.slice(0,8).join(", ")}${T.missDays.length>8?"…":""}일`:""}`):"";
+  /* v639: 영수증별상세 7일씩 — 1~7 · 8~14 · 15~21 · 22~28 · 29~말일 칸마다 들어왔는지 (카드승인현황에 없는 날 = 쉰 날로 봄) */
+  const wk=(()=>{if(!T.dDays.length&&!T.cDays.length)return "";const dS=new Set(T.dDays.map(Number)),cS=T.cDays.length?new Set(T.cDays.map(Number)):null;const L=[];
+    for(let a=1;a<=T.nd;a+=7){const b=Math.min(a+6,T.nd);let has=0,need=0;for(let d=a;d<=b;d++){const on=cS?cS.has(d):true;if(dS.has(d))has++;else if(on)need++;}
+      const st=need===0&&has?"ok":has?"part":"no";L.push(`<span class="fi-wk ${st}" title="${st==="ok"?"다 들어옴":st==="part"?"빠진 날 "+need+"일":"아직"}">${a}~${b}${st==="ok"?" ✓":""}</span>`);}
+    return `<div class="fi-wks">${L.join("")}</div>`;})();
   const groups=[
     ["🛒 오케이포스 — 꽃밥마켓 · 보자기(식당)",[
       R(UP.msales||g("market.total")>0?"ok":"no","월별 매출현황",src("msales")||"오케이포스 › 매출관리 › 월별 매출현황 [월별 종합]","매출확정 ① 포스 전체 계 · 카드·현금 전체 · 외상·포인트",g("market.total")?`결제합계 ${won(g("market.total"))}`:""),
       R(UP.corner||g("corner.cardTotal")>0?"ok":"no","카드승인현황 (코너 전체, 한 달)",src("corner")||"오케이포스 › 매출관리 › 승인현황 › 카드승인현황","매출확정 카드 전체 · 꽃밥마켓·보자기 탭 카드",g("corner.cardTotal")?`카드 ${won(g("corner.cardTotal"))}`:""),
-      R(T.full?"ok":T.dDays.length?"part":"no","영수증별상세현황 (7일씩 여러 개)","오케이포스 › 매출관리 › 영수증별상세현황","카드 보자기 몫 · 마켓포스 보자기 결제분 · 마켓 면세 자동 · 꽃밥마켓·보자기 탭",dInfo),
+      R(T.full?"ok":T.dDays.length?"part":"no","영수증별상세현황 (7일씩 여러 개)","오케이포스 › 매출관리 › 영수증별상세현황","카드 보자기 몫 · 마켓포스 보자기 결제분 · 마켓 면세 자동 · 꽃밥마켓·보자기 탭",dInfo,wk),
       R(UP.members||g("members.insadongGye")>0?"ok":"no","회원구매현황 (전체 회원, 한 달)",src("members")||"오케이포스 › 회원관리 › 회원분석 › 일자별회원구매내역","매출확정 ② 피다·보자기 세금계산서 · 판공·사내 · 탭의 외상·포인트",g("members.insadongGye")||g("members.bojagiGye")?`피다 ${won(g("members.insadongGye"))} · 보자기 ${won(g("members.bojagiGye"))}`:"")]],
     ["🍱 보자기 — 키오스크 · 배달",[
       R(T.kDays.length?"ok":(UP.kiosk?"ok":"no"),"키오스크 주문관리 (한 달)","셀버스 › 주문정산관리 › 주문관리","매출확정 ③ 키오스크 계·공급가·부가세 · 메뉴별 수량 · 보자기 탭",T.kDays.length?`${rng(T.kDays)} · ${fmt(T.kioN)}건 · ${won(T.kioGye)}`:UP.kiosk?`키오스크 매출분석으로 넣음 · ${won(g("bpos.kioskGye"))}`:""),
@@ -21256,7 +21261,7 @@ async function renderFiles(){
       R(m&&(m.nice||m.niceNone)?"ok":"opt","카드단말기 거래상세내역 (쓴 달만)","나이스 › 통합거래조회 (비밀번호 파일 가능)","임의결제 대조 → 매출확정 ⑩ 카드단말기",m&&m.nice?`${(m.nice.rows||[]).length}건`:m&&m.niceNone?"이번 달 안 씀":"")]]];
   const all=groups.flatMap(x=>x[1]).filter(r=>r.st!=="opt"&&r.st!=="wait");const done=all.filter(r=>r.st==="ok").length;
   const ico={ok:'<span class="fi-st ok">✓</span>',part:'<span class="fi-st part">…</span>',no:'<span class="fi-st no"></span>',wait:'<span class="fi-st wait">⏳</span>',opt:'<span class="fi-st opt">–</span>'};
-  const grpHtml=groups.map(([t,L])=>`<div class="fi-grp"><div class="fi-gt">${t}</div>${L.map(r=>`<div class="fi-row ${r.st}">${ico[r.st]}<div class="fi-main"><div class="fi-nm">${esc(r.nm)}</div><div class="fi-path">${esc(r.path.replace(/\s*→\s*엑셀.*$/,""))}</div></div><div class="fi-fill">${esc(r.fills)}</div><div class="fi-txt">${r.txt?esc(r.txt):(r.st==="no"?'<span style="color:#b45309">아직</span>':"")}</div></div>`).join("")}</div>`).join("");
+  const grpHtml=groups.map(([t,L])=>`<div class="fi-grp"><div class="fi-gt">${t}</div>${L.map(r=>`<div class="fi-row ${r.st}">${ico[r.st]}<div class="fi-main"><div class="fi-nm">${esc(r.nm)}</div><div class="fi-path">${esc(r.path.replace(/\s*→\s*엑셀.*$/,""))}</div></div><div class="fi-fill">${esc(r.fills)}</div><div class="fi-txt">${r.html||""}${r.txt?`<div>${esc(r.txt)}</div>`:(r.st==="no"&&!r.html?'<span style="color:#b45309">아직</span>':"")}</div></div>`).join("")}</div>`).join("");
   /* 자동 계산 */
   const au=(m&&m.auto)||{};
   const AR=(nm,p,v,ok,why)=>{const cur=g(p);const st=!ok?`<span class="fi-mu">${why}</span>`:cur===v?(au[p]===v?'<span class="fi-ok">✓ 자동으로 넣음</span>':'<span class="fi-ok">✓ 같음</span>'):cur?`<span style="color:#b45309">직접 넣은 ${fmt(cur)}원 그대로 (자동 ${fmt(v)}원 · 차이 ${fmt(cur-v)})</span> <a href="#" onclick="event.preventDefault();filesAutoForce('${p}')">자동값으로 바꾸기</a>`:"";
@@ -21296,7 +21301,10 @@ async function renderFiles(){
     #tab-files .fi-st{display:inline-flex;width:22px;height:22px;border-radius:50%;align-items:center;justify-content:center;font-size:13px;font-weight:800;flex:0 0 22px}
     #tab-files .fi-st.ok{background:#DCF2E1;color:#15803d}#tab-files .fi-st.part{background:#FEF3C7;color:#b45309}#tab-files .fi-st.no{border:2px solid #d1d5db}
     #tab-files .fi-st.wait{background:#F1F5F9}#tab-files .fi-st.opt{color:#9ca3af}
-    #tab-files .fi-mu{color:#9ca3af;font-size:12px}#tab-files .fi-ok{color:#15803d;font-weight:700}
+    #tab-files .fi-mu{color:#9ca3af;font-size:12px}
+    #tab-files .fi-wks{display:flex;gap:4px;justify-content:flex-end;flex-wrap:wrap;margin-bottom:3px}
+    #tab-files .fi-wk{font-size:11.5px;font-weight:700;padding:2px 7px;border-radius:6px;border:1px solid #e5e7eb;color:#9ca3af;background:#fff;white-space:nowrap}
+    #tab-files .fi-wk.ok{background:#DCF2E1;border-color:#bbe5c4;color:#15803d}#tab-files .fi-wk.part{background:#FEF3C7;border-color:#fcd34d;color:#b45309}#tab-files .fi-ok{color:#15803d;font-weight:700}
     #tab-files .fi-t{border-collapse:collapse;width:100%;font-size:13.5px}#tab-files .fi-t th{font-size:12px;color:#6b7280;font-weight:600;text-align:right;padding:6px 8px;border-bottom:1px solid #e5e7eb}
     #tab-files .fi-t td{padding:8px;border-bottom:1px dashed #eef0ee;text-align:right;font-variant-numeric:tabular-nums}#tab-files .fi-t .l{text-align:left}
     #tab-files .fi-note{font-size:12.5px;color:#4b5563;margin-top:8px}
