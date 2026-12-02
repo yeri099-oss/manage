@@ -483,7 +483,7 @@ window.FIREBASE_CONFIG = {
       <span class="brand-sub">경영관리</span>
     </div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v633</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v634</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -24763,7 +24763,7 @@ function renderInput(){
   // ⑦ 꽃밥
   h+=`<div class="card"><h2>⑦ 꽃밥에피다 — 인사동 식당 <small>기록용 (확정표와 별도)</small></h2>
   <table class="g"><tr><th style="width:160px">항목</th><th>계</th><th>공급가</th><th>부가세</th><th colspan="2"></th></tr>
-    <tr><td class="lb">캐치테이블</td>${inp('kkotbap.catchGye')}${inp('kkotbap.catchGong')}${inp('kkotbap.catchBuga')}${blank(2)}</tr>
+    <tr><td class="lb">캐치테이블${(()=>{const ok=getPath(m,'kkotbap.catchGye')>0;return `<span class="needtag${ok?' done':''}">${ok?'✔ 입력됨':'✍ 직접 입력'}</span>`;})()}</td>${inp('kkotbap.catchGye')}${inp('kkotbap.catchGong')}${inp('kkotbap.catchBuga')}${blank(2)}</tr>
     <tr><td class="lb">피다 카드 (계)</td>${inp('kkotbap.card')}${blank(4)}</tr>
     <tr><td class="lb">피다 현금 (계)</td>${inp('kkotbap.cash')}${blank(4)}</tr>
     <tr><td class="lb">피다 계 (자동)</td>`+autoCell('kb_gye',mm=>kkotbapCalc(mm).gye,true)+autoCell('kb_gong',mm=>kkotbapCalc(mm).gong)+autoCell('kb_buga',mm=>kkotbapCalc(mm).buga)+blank(2)+`</tr>
@@ -24829,7 +24829,7 @@ function renderInput(){
   pg.innerHTML=h;
   try{cfmApplyGrp(pg);}catch(e){console.warn(e);}
   // 값 채우기 + 이벤트
-  const NEEDIN=['corner.cardBojagi','bpos.coupangGye','market.myeon','market.jeongyukMyeon','market.jeongyukGwase','market.pointAccum','market.guest']; /* v426 */
+  const NEEDIN=['corner.cardBojagi','bpos.coupangGye','kkotbap.catchGye','market.myeon','market.jeongyukMyeon','market.jeongyukGwase','market.pointAccum','market.guest']; /* v426 */
   pg.querySelectorAll("input[data-p]").forEach(el=>{
     const v=getPath(m,el.dataset.p);
     el.value=(v===null||v===undefined||v===0)?'':fmt(v);
