@@ -483,7 +483,7 @@ window.FIREBASE_CONFIG = {
       <span class="brand-sub">경영관리</span>
     </div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v635</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v636</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -23703,7 +23703,16 @@ window.ntsZpPick=ntsZpPick;
 window.txSlipCopy=async function(btn){
   const m=MONTHS[CUR],d=derived(m);
   const y="20"+CUR.slice(0,2),mo=Number(CUR.slice(2));
-  const txt="꽃밥에피다(피다+보자기) "+y+"년 "+mo+"월 세금계산서 발행\n과세 "+fmt(d.taxinvGong+d.taxinvBuga)+"원, 면세 "+fmt(d.taxinvMyeon)+"원, 합계 "+fmt(d.taxinvGye)+"원";
+  /* v636: 업무일지 형식 — 꽃밥에피다 한 줄 + ⑩ 기타 거래처(단말기 줄 빼고) '거래처 / 품목'이면 거래처별로 묶음 */
+  const L=["꽃밥에피다(피다+보자기)","- 과세 "+fmt(d.taxinvGong+d.taxinvBuga)+" 면세 "+fmt(d.taxinvMyeon)+" 총 "+fmt(d.taxinvGye)+" 발행완료"];
+  const G=[],gi={};
+  (m.extra||[]).filter(x=>(x.amt||0)>0&&!(typeof exIsTerm==="function"?exIsTerm(x):(x.term||x.nice))).forEach(x=>{
+    const nm=String(x.name||"기타 거래처").trim();const sp=nm.split(/\s*[\/|]\s*/);
+    const v=sp.length>1?sp[0]:nm,item=sp.length>1?sp.slice(1).join(" "):"";
+    if(!(v in gi)){gi[v]=G.length;G.push({v,l:[]});}
+    G[gi[v]].l.push("- "+(item?item+" ":"")+(x.tax==="면세"?"면세 ":"")+fmt(Math.round(x.amt))+" 발행완료");});
+  G.forEach(g=>{L.push("");L.push(g.v);g.l.forEach(t=>L.push(t));});
+  const txt=L.join("\n");
   try{
     if(navigator.clipboard&&navigator.clipboard.writeText)await navigator.clipboard.writeText(txt);
     else{const ta=document.createElement("textarea");ta.value=txt;document.body.appendChild(ta);ta.select();document.execCommand("copy");ta.remove();}
