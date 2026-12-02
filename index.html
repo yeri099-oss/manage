@@ -483,7 +483,7 @@ window.FIREBASE_CONFIG = {
       <span class="brand-sub">경영관리</span>
     </div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v643</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v644</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -21275,7 +21275,7 @@ async function renderFiles(){
     ${AR("마켓포스 보자기 결제분 (계)","bpos.marketpos",T.bjPos||0,T.full,"영수증별상세현황을 한 달 다 넣으면 계산돼요")}
     ${AR("마켓 면세","market.myeon",T.mkMyeon||0,T.full&&T.hasVat,T.full?"영수증별상세현황을 다시 넣어주세요 (부가세 칸 읽기)":"영수증별상세현황을 한 달 다 넣으면 계산돼요")}
     ${AR("키오스크 계","bpos.kioskGye",T.kioGye||0,T.kioFull,"키오스크 주문관리를 넣으면 들어가요")}</tbody></table>
-    ${T.full&&g("market.total")?(()=>{const sil=g("market.total")+g("market.eunuri");const d=T.posTotal-sil;return `<div class="fi-note">검산: 영수증별상세 합계 ${fmt(T.posTotal)}원 · 실매출 ${fmt(sil)}원 <span class="fi-mu">(월별 매출현황 결제합계 ${fmt(g("market.total"))}${g("market.eunuri")?" + 에누리 "+fmt(g("market.eunuri")):""})</span> ${!d?'<span class="fi-ok">✓ 같음</span>':`<span style="color:#b45309">차이 ${fmt(d)}원</span>${!g("market.eunuri")?' <span class="fi-mu">— 결제합계와 실매출의 차이(에누리)일 수 있어요</span>':""}`}</div>`;})():""}
+    ${T.full&&g("market.total")?(()=>{const sil=g("market.total")+g("market.eunuri");const d=T.posTotal-sil;return `<div class="fi-note">검산: 영수증별상세 합계 ${fmt(T.posTotal)}원 · 실매출 ${fmt(sil)}원 <span class="fi-mu">(월별 매출현황 결제합계 ${fmt(g("market.total"))}${g("market.eunuri")?" + 에누리 "+fmt(g("market.eunuri")):""})</span> ${!d?'<span class="fi-ok">✓ 같음</span>':`<span style="color:#b45309">차이 ${fmt(d)}원</span>${!g("market.eunuri")?' <span class="fi-mu">— 결제합계와 실매출의 차이(에누리)일 수 있어요</span>':""}`}</div>`;})():""}`;
   /* v640: 직접 넣을 값 — 여기서 바로 입력 (매출확정 칸과 같은 곳에 저장) */
   const MAN=[["🛒 꽃밥마켓",[["정육 면세","market.jeongyukMyeon","in_jy"],["정육 과세","market.jeongyukGwase","in_jy"],["포인트 적립","market.pointAccum","in_pt"],["고객수","market.guest","in_guest"],["국세청 카드 (계)","nts.card","",0,"홈택스 › 신용카드 매출자료 조회"],["국세청 현금영수증 공급가","nts.hyeonGong","",0,"홈택스 › 현금영수증 매출내역"],["국세청 현금영수증 부가세","nts.hyeonBuga"],["국세청 현금영수증 면세","nts.hyeonMyeon"]]],
     ["🍱 보자기꽃밥",[["쿠팡이츠 (파일 없을 때)","bpos.coupangGye","",1],["쿠팡이츠 정산 확정 전 (임시값)","bpos.coupangTemp","",1,"","ck"]]],
