@@ -483,7 +483,7 @@ window.FIREBASE_CONFIG = {
       <span class="brand-sub">경영관리</span>
     </div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v644</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v645</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -21280,7 +21280,16 @@ async function renderFiles(){
   const MAN=[["🛒 꽃밥마켓",[["정육 면세","market.jeongyukMyeon","in_jy"],["정육 과세","market.jeongyukGwase","in_jy"],["포인트 적립","market.pointAccum","in_pt"],["고객수","market.guest","in_guest"],["국세청 카드 (계)","nts.card","",0,"홈택스 › 신용카드 매출자료 조회"],["국세청 현금영수증 공급가","nts.hyeonGong","",0,"홈택스 › 현금영수증 매출내역"],["국세청 현금영수증 부가세","nts.hyeonBuga"],["국세청 현금영수증 면세","nts.hyeonMyeon"]]],
     ["🍱 보자기꽃밥",[["쿠팡이츠 (파일 없을 때)","bpos.coupangGye","",1],["쿠팡이츠 정산 확정 전 (임시값)","bpos.coupangTemp","",1,"","ck"]]],
     ["🍽 꽃밥에피다",[["캐치테이블 (계)","kkotbap.catchGye","",1],["국세청 카드","kkotbap.ntsCard","",0,"홈택스"],["국세청 현금영수증","kkotbap.ntsHyeon","",0,"홈택스"],["국세청 제로페이","kkotbap.ntsZero","",1,"홈택스 · 있을 때"],["세금계산서 발행분 (포스엔 현금)","kkotbap.taxInv","",1,"있을 때"],["고객수","kkotbap.guest"]]],
-    ["🛍 온라인",[["스마트스토어 과세","ss.gwase","",0,"부가세 신고내역"],["스마트스토어 면세","ss.myeon","",1]]]];
+    ["📄 기타 세금계산서",[["공급가","taxEtc.gong","",1,"포스에 안 찍힌 매출로 세금계산서 발행했을 때만"],["부가세","taxEtc.buga","",1],["면세","taxEtc.myeon","",1]]]];
+  /* v645: 스마트스토어 — 부가세 신고내역 표 붙여넣기 → 과세·면세 + 카드·현금영수증·기타 배분 */
+  let ssHtml="";if(m){const I=A.deriveInputs?A.deriveInputs(m):null;const ss=m.ss||{};const n0=v=>Number(v)||0;
+    const cell=(p,v)=>`<input class="fi-num" value="${n0(v)?fmt(n0(v)):""}" onchange="filesSet('${p}',this.value,0,this)">`;
+    ssHtml=`<table class="fi-t" style="width:100%;margin:0"><thead><tr><th class="l">구분</th><th>계</th><th>과세</th><th>면세</th></tr></thead><tbody>
+      <tr style="font-weight:700"><td class="l">합계</td><td>${fmt(n0(ss.gwase)+n0(ss.myeon))}</td><td>${cell("ss.gwase",ss.gwase)}</td><td>${cell("ss.myeon",ss.myeon)}</td></tr>
+      ${[["card","카드"],["hyeon","현금영수증"],["gita","기타"]].map(([k,nm])=>{const sp=I&&I.sp&&I.sp[k]||[0,0];return `<tr><td class="l">${nm}</td><td>${cell("ss."+k,ss[k])}</td><td>${fmt(sp[0]||0)}</td><td>${fmt(sp[1]||0)}</td></tr>`;}).join("")}
+    </tbody></table>
+    <div style="margin-top:10px"><textarea id="fiSsTa" class="fi-memo" style="min-height:70px;font-size:12px" placeholder="스마트스토어 › 부가세 신고내역 표를 마우스로 드래그해서 복사(Ctrl+C) → 여기에 붙여넣기(Ctrl+V) → [적용]"></textarea>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:6px"><button class="btn btn-primary" onclick="filesSsPaste()">적용</button><span class="fi-mu" id="fiSsMsg">${esc(F.ssMsg||"")}</span></div></div>`;}
   const gv=p=>{if(!m)return null;let o=m;for(const k of p.split("."))o=o==null?null:o[k];return o;};
   const manual=MAN.map(([t,L])=>`<div class="fi-mg"><div class="fi-gt">${t}</div>${L.map(([nm,p,sk,opt,hint,ck])=>{const v=gv(p);
       if(ck)return `<label class="fi-in"><span class="fi-st ${v?"ok":"opt"}">${v?"✓":"–"}</span><span class="fi-mn">${esc(nm)}</span><input type="checkbox" ${v?"checked":""} onchange="filesSet('${p}',this.checked,1,this)"></label>`;
@@ -21356,6 +21365,7 @@ async function renderFiles(){
     <div class="fi-card"><div class="fi-ct">자동으로 계산해서 넣는 값<small>직접 적지 않아도 돼요 · 직접 적은 값이 있으면 그대로 두고 차이만 보여줘요</small></div>${autoTbl}</div>
     ${warns.length?`<div class="fi-card" style="border-color:#fcd34d;background:#FFFBEB"><div class="fi-ct">⚠ 확인할 것<small>매출확정 검산에서 나온 것</small></div>${warns.map(w=>`<div class="fi-lm">${esc(w)}</div>`).join("")}</div>`:""}
     <div class="fi-card"><div class="fi-ct">직접 넣을 값<small>여기서 바로 입력 · 칸을 벗어나면 저장 · 공급가·부가세 나눔 같은 자동 계산은 매출확정과 똑같이</small></div><div class="fi-cols">${manual}</div></div>
+    ${ssHtml?`<div class="fi-card"><div class="fi-ct">🛍 스마트스토어<small>부가세 신고내역 표를 붙여넣으면 과세·면세와 카드·현금영수증·기타 배분까지 자동 · 칸에 직접 적어도 돼요</small></div>${ssHtml}</div>`:""}
     <div class="fi-card"><div class="fi-ct">⑩ 기타 거래처 매출<small>포스 밖 매출 (네니아·차담회 대관료 등) · 💳 단말기 = 우리 카드단말기로 받은 것만</small></div>${exHtml}</div>
     ${txHtml?`<div class="fi-card"><div class="fi-ct">📋 세금계산서 — 인사동+보자기<small>회원구매현황에서 자동 · 10일 전 이카운트 전표</small></div>${txHtml}</div>`:""}
     <div class="fi-card"><div class="fi-ct">메모</div><textarea class="fi-memo" onchange="filesMemo(this.value)" placeholder="이 달 메모">${esc((m&&m.memo)||"")}</textarea></div>
@@ -21372,6 +21382,9 @@ window.filesEx=function(i,f,v,el){const A=window.__cfmApp;A.setField(window.__fi
 window.filesExTerm=function(i,on){const A=window.__cfmApp;A.setField(window.__files.ym,`[data-exterm="${i}"]`,on,1);renderFiles();};
 window.filesExDel=function(i){if(!confirm("이 거래처 줄을 지울까요?"))return;window.__cfmApp.click(window.__files.ym,`[data-exdel="${i}"]`);renderFiles();};
 window.filesExAdd=function(){window.__cfmApp.click(window.__files.ym,"#exAdd");renderFiles().then(()=>{const L=document.querySelectorAll("#tab-files .fi-ex .fi-tx");if(L.length)L[L.length-1].focus();});};
+window.filesSsPaste=function(){const ta=document.getElementById("fiSsTa");const v=ta?ta.value:"";if(!v.trim())return;const A=window.__cfmApp,ym=window.__files.ym;
+  A.ensureCur(ym);const t=document.querySelector("#pg-input #ssPasteTa");if(!t){alert("스마트스토어 칸을 찾지 못했어요");return;}t.value=v;A.click(ym,"#ssPasteApply");
+  const mm=document.querySelector("#pg-input #ssPasteMsg");window.__files.ssMsg=mm?mm.textContent:"";renderFiles();};
 window.filesMemo=function(v){window.__cfmApp.setField(window.__files.ym,"textarea[data-memo]",v);};
 window.filesRun=function(fn,a){window.__cfmApp.run(window.__files.ym,fn,a);};
 window.filesNext=async function(pg){const ym=window.__files.ym;const A=window.__cfmApp;A.ensureCur(ym);switchTab("confirmapp");setTimeout(()=>{try{window.__cfmShowTab(pg);}catch(e){}},200);};
