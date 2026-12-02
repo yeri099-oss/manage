@@ -483,7 +483,7 @@ window.FIREBASE_CONFIG = {
       <span class="brand-sub">경영관리</span>
     </div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v640</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v641</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -21228,7 +21228,9 @@ async function renderFiles(){
   const el=document.getElementById("tab-files");if(!el)return;
   if(!S.user||S.user.role!=="admin"){el.innerHTML='<div class="card">관리자만 볼 수 있어요.</div>';return;}
   const F=window.__files;
-  if(!window.__cfmApp||!window.__cfmApp.MONTHS||!Object.keys(window.__cfmApp.MONTHS).length){el.innerHTML='<div class="loading"><span class="spin"></span><br>매출확정 자료를 불러오는 중…</div>';try{await window.__cfmInit();}catch(e){console.error(e);}}
+  if(!window.__cfmApp||!window.__cfmApp.ready){el.innerHTML='<div class="loading"><span class="spin"></span><br>매출확정 자료를 불러오는 중…</div>';let er="";try{await window.__cfmInit();}catch(e){console.error(e);er=e.message||String(e);}
+    if(!window.__cfmApp||!window.__cfmApp.ready){el.innerHTML=`<div class="card" style="max-width:640px;margin:20px auto;text-align:center;padding:24px"><b>매출확정 자료를 아직 못 불러왔어요</b><div class="fi-mu" style="margin:6px 0 12px;color:#888;font-size:12.5px">${esc(er)}</div><button class="btn btn-primary" onclick="renderFiles()">다시 불러오기</button></div>`;return;}
+    if(S.ui.tab!=="files")return;}
   if(!window.__mkpos.loaded){try{await mkposLoad();}catch(e){}}
   if(!F.ym)F.ym=filesDefYm();
   const A=window.__cfmApp,ym=F.ym,m=A.MONTHS[ym]||null,UP=(m&&m.uploads)||{},g=p=>{if(!m)return 0;let o=m;for(const k of p.split("."))o=o==null?null:o[k];return Number(o)||0;};
@@ -26456,16 +26458,22 @@ async function startApp(){
   console.log('INIT_OK',CUR);
 }
 let __cfmInited=false,__cfmReady=false;
+let __cfmInitP=null;
 window.__cfmInit=async function(){
-  if(__cfmInited){if(!__cfmReady)return;refreshYmSel();if(CUR)$("#ymSel").value=CUR;renderAll();return;}
+  if(typeof window.__cfmAttach==='function')window.__cfmAttach(); /* v641: 매출확정 화면을 먼저 페이지에 붙이고 시작 (안 붙은 채로 시작하면 중간에 멈춤) */
+  if(__cfmInited){if(!__cfmReady){if(__cfmInitP)await __cfmInitP;return;}refreshYmSel();if(CUR)$("#ymSel").value=CUR;renderAll();return;}
   __cfmInited=true;
-  if(FB){const chip=$("#fbChip");chip.classList.add('on');}
-  updateAuthUI();
-  await startApp();
-  __cfmReady=true;
+  __cfmInitP=(async()=>{
+    if(FB){const chip=$("#fbChip");chip.classList.add('on');}
+    updateAuthUI();
+    await startApp();
+    __cfmReady=true;
+  })();
+  try{await __cfmInitP;}catch(e){console.error('매출확정 시작 실패',e);__cfmInited=false;__cfmInitP=null;throw e;} /* 실패하면 다음에 다시 시도 */
 };
 /* v638: 파일 입력 탭에서 부름 — 그 달로 바꾸고 파일을 넣은 뒤 자동 계산값까지 */
 async function cfmFilesUpload(ym,files){
+  if(!__cfmReady)throw new Error('매출확정 자료를 아직 못 불러왔어요 — 잠시 후 다시 넣어주세요');
   if(!MONTHS[ym])MONTHS[ym]=emptyMonth();
   CUR=ym;try{localStorage.setItem('ssv2_last',ym);}catch(e){}try{refreshYmSel();$("#ymSel").value=ym;}catch(e){}
   try{showTab('input');}catch(e){}
@@ -26504,14 +26512,14 @@ async function cfmFocusSel(ym,sel){
   setTimeout(()=>{const i=CFM_GO.push(sel)-1;window.cfmGo(i);},250);
 }
 /* v640: 파일 입력 탭에서 매출확정 칸을 그대로 씀 — 같은 칸에 값을 넣고 change를 일으켜서 자동 계산(공급가·부가세 나눔 등)까지 똑같이 */
-function cfmEnsureCur(ym){if(!MONTHS[ym])MONTHS[ym]=emptyMonth();const has=document.querySelector('#pg-input input[data-p]');
+function cfmEnsureCur(ym){if(!__cfmReady)throw new Error('매출확정 자료를 아직 못 불러왔어요');if(!MONTHS[ym])MONTHS[ym]=emptyMonth();const has=document.querySelector('#pg-input input[data-p]');
   if(CUR!==ym||!has){CUR=ym;try{localStorage.setItem('ssv2_last',ym);}catch(e){}try{refreshYmSel();$("#ymSel").value=ym;}catch(e){}try{showTab('input');}catch(e){}renderInput();}return MONTHS[ym];}
 function cfmSetField(ym,sel,val,ck){cfmEnsureCur(ym);const el=document.querySelector('#pg-input '+sel);if(!el)return false;if(ck)el.checked=!!val;else el.value=val;el.dispatchEvent(new Event('change'));return true;}
 function cfmClick(ym,sel){cfmEnsureCur(ym);const el=document.querySelector('#pg-input '+sel);if(el)el.click();return !!el;}
 function cfmRun(ym,fn,a){cfmEnsureCur(ym);return typeof window[fn]==='function'?window[fn].apply(null,a||[]):null;}
 function cfmWarns(ym){cfmEnsureCur(ym);try{refreshValidWarns();}catch(e){}return [...document.querySelectorAll('#pg-input .vwarn')].filter(x=>x.closest('.card')).map(x=>x.textContent.replace(/^\s*⚠\s*/,'').trim()).filter(Boolean);}
 /* 게이트 리스너 없음 (통합 모드) */
-window.__cfmApp={filesUpload:cfmFilesUpload,setField:cfmSetField,click:cfmClick,run:cfmRun,warns:cfmWarns,ensureCur:cfmEnsureCur,autoApply:cfmAutoApply,autoForce:cfmAutoForce,focusSel:cfmFocusSel,guideItems:cfmGuideItems,upSrc,get MONTHS(){return MONTHS},get CUR(){return CUR},compute,deriveInputs,derived,migrate,kkotbapCalc,selectMonth,showTab,touch,
+window.__cfmApp={get ready(){return __cfmReady;},filesUpload:cfmFilesUpload,setField:cfmSetField,click:cfmClick,run:cfmRun,warns:cfmWarns,ensureCur:cfmEnsureCur,autoApply:cfmAutoApply,autoForce:cfmAutoForce,focusSel:cfmFocusSel,guideItems:cfmGuideItems,upSrc,get MONTHS(){return MONTHS},get CUR(){return CUR},compute,deriveInputs,derived,migrate,kkotbapCalc,selectMonth,showTab,touch,
   setVal(p,v){setPath(MONTHS[CUR],p,v);touch();renderAll();},
   monthData(){return MONTHS[CUR];}};
 })();
@@ -26524,7 +26532,7 @@ window.__cfmApp={filesUpload:cfmFilesUpload,setField:cfmSetField,click:cfmClick,
     var mn=document.getElementById('main');
     if(mn&&sec&&sec.parentNode!==mn)mn.appendChild(sec);
   }
-  ensureAttached();
+  ensureAttached();window.__cfmAttach=ensureAttached;
   /* 로그인 시 showApp()이 #main을 다시 그리므로, 그 뒤에 확정 탭 패널을 다시 붙인다 */
   if(typeof window.showApp==='function'){
     var _cfmShowApp=window.showApp;
