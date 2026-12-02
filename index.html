@@ -483,7 +483,7 @@ window.FIREBASE_CONFIG = {
       <span class="brand-sub">경영관리</span>
     </div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v637</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v638</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -503,6 +503,7 @@ window.FIREBASE_CONFIG = {
     <button class="tab admin-only" data-tab="expense">비용정리</button>
     <button class="tab admin-only" data-tab="free">임의결제</button>
     <button class="tab admin-only" data-tab="vat">부가세</button>
+    <button class="tab admin-only" data-tab="files">파일 입력</button>
     <button class="tab admin-only" data-tab="settings">설정</button>
     <div id="sideSubs"></div>
   </nav>
@@ -529,6 +530,7 @@ window.FIREBASE_CONFIG = {
     <section id="tab-pay" class="tab-panel hidden"></section>
     <section id="tab-expense" class="tab-panel hidden"></section>
     <section id="tab-free" class="tab-panel hidden"></section>
+    <section id="tab-files" class="tab-panel hidden"></section>
     <section id="tab-vat" class="tab-panel hidden"></section>
     <section id="tab-jagum" class="tab-panel hidden"></section>
     <section id="tab-settings" class="tab-panel hidden"></section>
@@ -14237,7 +14239,7 @@ async function wdExcel() {
 
 function switchTab(tab) {
   if(["monthly","daily","market","bojagi","agency"].includes(tab)){S.ui.salesSub=tab;tab="sales";}
-  if(["buy","pay","expense","free","vat","settings","confirmapp"].includes(tab)&&(!S.user||S.user.role!=="admin"))tab="home";
+  if(["buy","pay","expense","free","vat","settings","confirmapp","files"].includes(tab)&&(!S.user||S.user.role!=="admin"))tab="home";
   S.ui.tab = tab;
   try{history.replaceState(null,"","#"+tab);}catch(e){}
   pageIdentity(tab);
@@ -21081,13 +21083,13 @@ function mkposKind(aoa){
   return null;}
 window.mkposKindAoa=function(aoa){const k=mkposKind(aoa);return k?k.kind:null;};
 function mkposParse(aoa){const K=mkposKind(aoa);if(!K)return null;const H=K.H,C=n=>H.indexOf(n);const out={kind:K.kind,days:{}};
-  if(K.kind==="detail"){const cD=C("매출일자"),cP=C("포스번호"),cR=C("영수증번호"),cT=C("결제시각"),cC=C("상품코드"),cN=C("상품명"),cQ=C("수량"),cA=C("실매출액"),cDc=C("할인액");
+  if(K.kind==="detail"){const cD=C("매출일자"),cP=C("포스번호"),cR=C("영수증번호"),cT=C("결제시각"),cC=C("상품코드"),cN=C("상품명"),cQ=C("수량"),cA=C("실매출액"),cDc=C("할인액"),cV=C("부가세");
     let d="",p="",r="",cur=null;
     for(let i=K.hi+1;i<aoa.length;i++){const row=aoa[i]||[];if(String(row[0]||"").trim()==="합계")break;
       const d0=mkposYmd(row[cD]);if(d0)d=d0;const p0=String(row[cP]||"").trim();if(p0)p=p0;const r0=String(row[cR]||"").trim();
       const nm=String(row[cN]||"").trim();if(!d||!nm)continue;
       if(r0&&(r0!==r||!cur||d0)){r=r0;const t=String(row[cT]||"").trim().replace(/:/g,"").slice(0,6);cur=[p,r,t,[]];(out.days[d]=out.days[d]||[]).push(cur);}
-      if(!cur)continue;cur[3].push([String(row[cC]||"").trim(),nm,mkNum(row[cQ]),mkNum(row[cA]),cDc>=0?mkNum(row[cDc]):0]);}
+      if(!cur)continue;cur[3].push([String(row[cC]||"").trim(),nm,mkNum(row[cQ]),mkNum(row[cA]),cDc>=0?mkNum(row[cDc]):0,cV>=0?mkNum(row[cV]):null]);}
   }else if(K.kind==="kiosk"){ /* 셀버스 › 주문정산관리 › 주문관리 — 주문 줄 아래에 메뉴 줄 */
     const cD=C("주문일"),cS=C("주문상태"),cP=C("결제타입"),cA=C("결제금액(원)"),cO=C("주문번호");let cur=null,sub=null;
     for(let i=K.hi+1;i<aoa.length;i++){const row=aoa[i]||[];const a0=String(row[0]==null?"":row[0]).trim();
@@ -21159,6 +21161,9 @@ async function mkposIngest(parsed,quiet){const X=window.__mkpos;await mkposLoad(
   if(!msg.length)return null;
   for(const k of ["raw","kio","cpe","card","mem"])for(const ym of tch[k]){if(IS_DEMO)continue;try{const o=X[k][ym];o.ym=ym;o.at=new Date().toISOString();await fsCol("mkposDetail").doc(k+"_"+ym).set(o);}catch(e){console.error(e);msg.push("⚠ "+k+"_"+ym+" 저장 실패: "+(e.message||e));}}
   mkposBuild();
+  /* v638: 매출확정 자동 계산 칸(카드 보자기 몫 · 마켓포스 보자기분 · 마켓 면세 · 키오스크)도 바로 — 파일 입력 탭이 아닌 곳에서 넣었을 때 */
+  if(!window.__filesAuto)try{const A=window.__cfmApp;if(A&&A.MONTHS){const yms=new Set();for(const k in tch)tch[k].forEach(y=>yms.add(y));
+    for(const y of yms){if(!A.MONTHS[y])continue;const r=A.autoApply(y);if(r.length){msg.push("매출확정 자동: "+r.join(" · "));if(y===A.CUR){A.touch();try{A.selectMonth(y);}catch(e){}}else if(typeof buyJsSaveNow==="function")await buyJsSaveNow(y);}}}}catch(e){console.warn(e);}
   if(!quiet)toast("꽃밥마켓·보자기꽃밥 탭에 넣었어요 — "+msg.join(" · "));
   return msg;}
 window.mkposIngestAoa=async function(aoa,quiet){const P=mkposParse(aoa);if(!P)return null;return mkposIngest([P],quiet);};
@@ -21192,6 +21197,129 @@ function mkposUpHtml(){const X=window.__mkpos;const isAd=S.user&&S.user.role==="
     ${found.length?`<div class="table-wrap" style="margin-top:6px"><table class="rpt" data-nosort style="font-size:12.5px;width:auto"><tbody>${found.map(o=>row(o,1)).join("")}</tbody></table></div>`:q?'<div class="hint">찾는 품목이 없어요.</div>':""}`:""}</div>`;
   return up+cls;}
 
+/* ===== v638: 파일 입력 탭 — 매달 넣을 파일 목록 · 받는 경로 · 넣은 상태 · 자동 계산 · 직접 넣을 값
+   여기 한 번 넣으면 매출확정 · 매출현황 · 꽃밥마켓/보자기꽃밥/꽃밥에피다 탭에 다 들어감 ===== */
+window.__files=window.__files||{ym:"",log:[],busy:false};
+/* 한 달 요약 — 영수증별상세 + 카드승인현황 + 키오스크 + 쿠팡이츠 */
+window.mkposMonthSums=function(ym){const X=window.__mkpos;if(!X||!X.loaded)return null;
+  const y=2000+(+ym.slice(0,2)),mo=+ym.slice(2),nd=new Date(y,mo,0).getDate();
+  const R=(X.raw[ym]||{}).days||{},cd=(X.card[ym]||{}).d||null,K=(X.kio[ym]||{}).days||{},CP=(X.cpe[ym]||{}).days||{};
+  const dDays=Object.keys(R).sort(),cDays=cd?Object.keys(cd).sort():[],kDays=Object.keys(K).sort(),pDays=Object.keys(CP).sort();
+  const o={nd,dDays,cDays,kDays,pDays,posTotal:0,bjPos:0,bjPosCard:0,mkMyeon:0,mkTotal:0,hasVat:true,hasCard:!!cd,kioGye:0,kioCard:0,kioOther:0,kioN:0,kioItems:{},cpeGye:0,cpeN:0};
+  const miss=[];for(const d of cDays)if(!R[d])miss.push(+d);o.missDays=miss;
+  o.full=dDays.length>0&&(cd?miss.length===0:dDays.length>=nd);
+  for(const dd of dDays){const cdd=cd&&cd[dd]||{};for(const [p,r,t,L] of mkposDayRows(ym,dd)){let s=0,b=0;
+      for(const l of L){const isB=mkposIsBj(l[0],l[1]);s+=l[3];if(isB)b+=l[3];else{o.mkTotal+=l[3];if(l.length<6||l[5]==null)o.hasVat=false;else if(!l[5])o.mkMyeon+=l[3];}}
+      o.posTotal+=s;o.bjPos+=b;const c=cdd[p+"|"+r]||0;if(s&&b)o.bjPosCard+=c*b/s;}}
+  for(const dd of kDays)for(const [no,t,py,amt,L] of mkposDayRows(ym,dd,"kio")){o.kioGye+=amt;o.kioN++;if(py==="c")o.kioCard+=amt;else o.kioOther+=amt;for(const [n,q] of L)o.kioItems[n]=(o.kioItems[n]||0)+q;}
+  for(const dd of pDays)for(const r of mkposDayRows(ym,dd,"cpe")){o.cpeGye+=r[3];o.cpeN++;}
+  o.kioFull=kDays.length>0;["posTotal","bjPos","bjPosCard","mkMyeon","mkTotal","kioGye","kioCard","kioOther","cpeGye"].forEach(k=>o[k]=Math.round(o[k]));
+  return o;};
+function filesDefYm(){const A=window.__cfmApp;if(A&&A.CUR)return A.CUR;const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);return String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,"0");}
+window.filesYm=function(n){const F=window.__files;const y=2000+(+F.ym.slice(0,2)),m=+F.ym.slice(2)+n;const d=new Date(y,m-1,1);F.ym=String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,"0");F.log=[];renderFiles();};
+async function filesIngest(fs){const F=window.__files;if(!fs.length||F.busy)return;F.busy=true;renderFiles();
+  try{await mkposLoad();const msgs=await window.__cfmApp.filesUpload(F.ym,fs);F.log=[{at:new Date().toLocaleTimeString().slice(0,-3),names:fs.map(f=>f.name),msgs}];}
+  catch(e){console.error(e);F.log=[{names:fs.map(f=>f.name),msgs:["⚠ "+(e.message||e)]}];}
+  F.busy=false;renderFiles();}
+window.filesPick=function(inp){const fs=[...(inp.files||[])];inp.value="";filesIngest(fs);};
+window.filesDrop=function(e){e.preventDefault();const z=document.getElementById("filesDrop");if(z)z.classList.remove("on");filesIngest([...((e.dataTransfer&&e.dataTransfer.files)||[])]);};
+window.filesGo=function(sel){const ym=window.__files.ym;window.__cfmApp.focusSel(ym,sel);};
+async function renderFiles(){
+  const el=document.getElementById("tab-files");if(!el)return;
+  if(!S.user||S.user.role!=="admin"){el.innerHTML='<div class="card">관리자만 볼 수 있어요.</div>';return;}
+  const F=window.__files;
+  if(!window.__cfmApp||!window.__cfmApp.MONTHS||!Object.keys(window.__cfmApp.MONTHS).length){el.innerHTML='<div class="loading"><span class="spin"></span><br>매출확정 자료를 불러오는 중…</div>';try{await window.__cfmInit();}catch(e){console.error(e);}}
+  if(!window.__mkpos.loaded){try{await mkposLoad();}catch(e){}}
+  if(!F.ym)F.ym=filesDefYm();
+  const A=window.__cfmApp,ym=F.ym,m=A.MONTHS[ym]||null,UP=(m&&m.uploads)||{},g=p=>{if(!m)return 0;let o=m;for(const k of p.split("."))o=o==null?null:o[k];return Number(o)||0;};
+  const y=2000+(+ym.slice(0,2)),mo=+ym.slice(2);const T=window.mkposMonthSums(ym)||{dDays:[],cDays:[],kDays:[],pDays:[],nd:new Date(y,mo,0).getDate()};
+  const X=window.__mkpos;const src=k=>(A.upSrc?A.upSrc(k):"")||"";
+  const today=new Date();const cpOpen=new Date(y,mo,5);const cpReady=today>=cpOpen;
+  const rng=L=>L.length?`${+L[0]}일~${+L[L.length-1]}일`:"";
+  /* 파일 줄: [상태 ok/part/no/wait/opt, 이름, 경로, 채우는 곳, 상태 글] */
+  const R=(st,nm,path,fills,txt)=>({st,nm,path,fills,txt});
+  const won=v=>fmt(Math.round(v))+"원";
+  const dInfo=T.dDays.length?(T.full?`${rng(T.dDays)} 다 들어옴`:`${rng(T.dDays)} (${T.dDays.length}/${T.cDays.length||T.nd}일)${T.missDays&&T.missDays.length?` · 빠진 날 ${T.missDays.slice(0,8).join(", ")}${T.missDays.length>8?"…":""}일`:""}`):"";
+  const groups=[
+    ["🛒 오케이포스 — 꽃밥마켓 · 보자기(식당)",[
+      R(UP.msales||g("market.total")>0?"ok":"no","월별 매출현황",src("msales")||"오케이포스 › 매출관리 › 월별 매출현황 [월별 종합]","매출확정 ① 포스 전체 계 · 카드·현금 전체 · 외상·포인트",g("market.total")?`결제합계 ${won(g("market.total"))}`:""),
+      R(UP.corner||g("corner.cardTotal")>0?"ok":"no","카드승인현황 (코너 전체, 한 달)",src("corner")||"오케이포스 › 매출관리 › 승인현황 › 카드승인현황","매출확정 카드 전체 · 꽃밥마켓·보자기 탭 카드",g("corner.cardTotal")?`카드 ${won(g("corner.cardTotal"))}`:""),
+      R(T.full?"ok":T.dDays.length?"part":"no","영수증별상세현황 (7일씩 여러 개)","오케이포스 › 매출관리 › 영수증별상세현황","카드 보자기 몫 · 마켓포스 보자기 결제분 · 마켓 면세 자동 · 꽃밥마켓·보자기 탭",dInfo),
+      R(UP.members||g("members.insadongGye")>0?"ok":"no","회원구매현황 (전체 회원, 한 달)",src("members")||"오케이포스 › 회원관리 › 회원분석 › 일자별회원구매내역","매출확정 ② 피다·보자기 세금계산서 · 판공·사내 · 탭의 외상·포인트",g("members.insadongGye")||g("members.bojagiGye")?`피다 ${won(g("members.insadongGye"))} · 보자기 ${won(g("members.bojagiGye"))}`:"")]],
+    ["🍱 보자기 — 키오스크 · 배달",[
+      R(T.kDays.length?"ok":(UP.kiosk?"ok":"no"),"키오스크 주문관리 (한 달)","셀버스 › 주문정산관리 › 주문관리","매출확정 ③ 키오스크 계·공급가·부가세 · 메뉴별 수량 · 보자기 탭",T.kDays.length?`${rng(T.kDays)} · ${fmt(T.kioN)}건 · ${won(T.kioGye)}`:UP.kiosk?`키오스크 매출분석으로 넣음 · ${won(g("bpos.kioskGye"))}`:""),
+      R(UP.coupang||g("bpos.coupangGye")>0?(m&&m.bpos&&m.bpos.coupangTemp?"part":"ok"):(cpReady?"no":"wait"),"쿠팡이츠 주문내역 (한 달)",src("coupang")||"쿠팡이츠 사장님 › 주문내역","매출확정 ③ 쿠팡이츠 · 메뉴별 수량 · 보자기 탭",g("bpos.coupangGye")?`${won(g("bpos.coupangGye"))}${m.bpos.coupangTemp?" · 임시값":""}`:cpReady?"":`${mo===12?1:mo+1}월 5일부터 받을 수 있어요`)]],
+    ["🍽 꽃밥에피다",[
+      R(UP.pops||g("kkotbap.card")>0||g("kkotbap.cash")>0?"ok":"no","피다 일일매출상세내역",src("pops")||"POPS CLOUD › 영업속보 › 일일매출상세내역","매출확정 ⑦ 카드·현금·고객수 · 꽃밥에피다 탭 · 매출현황 피다",g("kkotbap.card")||g("kkotbap.cash")?`카드 ${won(g("kkotbap.card"))} · 현금 ${won(g("kkotbap.cash"))}`:"")]],
+    ["🧾 홈택스 · 단말기",[
+      R(UP.ntszp||g("nts.zeropay")>0?"ok":"no","제로페이 부가세내역",src("ntszp")||"홈택스 › 제로페이 부가세내역","매출확정 ④ 제로페이",g("nts.zeropay")?won(g("nts.zeropay")):""),
+      R(m&&(m.nice||m.niceNone)?"ok":"opt","카드단말기 거래상세내역 (쓴 달만)","나이스 › 통합거래조회 (비밀번호 파일 가능)","임의결제 대조 → 매출확정 ⑩ 카드단말기",m&&m.nice?`${(m.nice.rows||[]).length}건`:m&&m.niceNone?"이번 달 안 씀":"")]]];
+  const all=groups.flatMap(x=>x[1]).filter(r=>r.st!=="opt"&&r.st!=="wait");const done=all.filter(r=>r.st==="ok").length;
+  const ico={ok:'<span class="fi-st ok">✓</span>',part:'<span class="fi-st part">…</span>',no:'<span class="fi-st no"></span>',wait:'<span class="fi-st wait">⏳</span>',opt:'<span class="fi-st opt">–</span>'};
+  const grpHtml=groups.map(([t,L])=>`<div class="fi-grp"><div class="fi-gt">${t}</div>${L.map(r=>`<div class="fi-row ${r.st}">${ico[r.st]}<div class="fi-main"><div class="fi-nm">${esc(r.nm)}</div><div class="fi-path">${esc(r.path.replace(/\s*→\s*엑셀.*$/,""))}</div></div><div class="fi-fill">${esc(r.fills)}</div><div class="fi-txt">${r.txt?esc(r.txt):(r.st==="no"?'<span style="color:#b45309">아직</span>':"")}</div></div>`).join("")}</div>`).join("");
+  /* 자동 계산 */
+  const au=(m&&m.auto)||{};
+  const AR=(nm,p,v,ok,why)=>{const cur=g(p);const st=!ok?`<span class="fi-mu">${why}</span>`:cur===v?(au[p]===v?'<span class="fi-ok">✓ 자동으로 넣음</span>':'<span class="fi-ok">✓ 같음</span>'):cur?`<span style="color:#b45309">직접 넣은 ${fmt(cur)}원 그대로 (자동 ${fmt(v)}원 · 차이 ${fmt(cur-v)})</span> <a href="#" onclick="event.preventDefault();filesAutoForce('${p}')">자동값으로 바꾸기</a>`:"";
+    return `<tr><td class="l">${nm}</td><td class="n">${ok?fmt(v):"-"}</td><td>${st}</td></tr>`;};
+  const autoTbl=`<table class="fi-t" style="width:100%;margin:0"><thead><tr><th class="l">항목</th><th>값</th><th class="l">상태</th></tr></thead><tbody>
+    ${AR("카드 — 보자기 몫","corner.cardBojagi",T.bjPosCard||0,T.full&&T.hasCard,!T.dDays||!T.dDays.length?"영수증별상세현황을 넣으면 계산돼요":!T.hasCard?"카드승인현황이 필요해요":"영수증별상세현황을 한 달 다 넣으면 계산돼요")}
+    ${AR("마켓포스 보자기 결제분 (계)","bpos.marketpos",T.bjPos||0,T.full,"영수증별상세현황을 한 달 다 넣으면 계산돼요")}
+    ${AR("마켓 면세","market.myeon",T.mkMyeon||0,T.full&&T.hasVat,T.full?"영수증별상세현황을 다시 넣어주세요 (부가세 칸 읽기)":"영수증별상세현황을 한 달 다 넣으면 계산돼요")}
+    ${AR("키오스크 계","bpos.kioskGye",T.kioGye||0,T.kioFull,"키오스크 주문관리를 넣으면 들어가요")}</tbody></table>
+    ${T.full&&g("market.total")?`<div class="fi-note">검산: 영수증별상세 합계 ${fmt(T.posTotal)}원 · 월별 매출현황 결제합계 ${fmt(g("market.total"))}원 ${T.posTotal===g("market.total")?'<span class="fi-ok">✓ 같음</span>':`<span style="color:#b45309">차이 ${fmt(T.posTotal-g("market.total"))}원</span>`}</div>`:""}`;
+  /* 직접 넣을 값 */
+  let manual="";
+  if(m&&A.guideItems){const G=A.guideItems(m);const nmG={mk:"🛒 꽃밥마켓",bj:"🍱 보자기꽃밥",ep:"🍽 꽃밥에피다",on:"🛍 온라인",end:"📝 기타"};
+    const autoP=["corner.cardBojagi","bpos.marketpos","market.myeon"];
+    manual=Object.keys(nmG).map(k=>{const L=(G[k]||[]).filter(x=>x.k==="i"&&!autoP.some(p=>(x.go||"").indexOf(p)>=0));if(!L.length)return "";
+      return `<div class="fi-mg"><div class="fi-gt">${nmG[k]}</div>${L.map(x=>`<div class="fi-mi" onclick="filesGo('${esc(x.go).replace(/'/g,"\\'")}')" title="눌러서 매출확정에서 입력">${x.done?'<span class="fi-st ok">✓</span>':x.opt?'<span class="fi-st opt">–</span>':'<span class="fi-st no"></span>'}<span class="fi-mn">${esc(x.nm)} <span class="fi-mu">${esc(x.where||"")}</span></span><span class="fi-mv">${x.v?fmt(x.v):x.opt?'<span class="fi-mu">있을 때만</span>':'<span style="color:#b45309">비어 있음</span>'}</span><span class="fi-go">입력 ›</span></div>`).join("")}</div>`;}).join("");}
+  const log=F.log.length?`<div class="fi-log">${F.log.map(l=>`<div style="font-weight:700;margin-bottom:4px">방금 넣은 파일 ${l.names.length}개${l.at?` · ${l.at}`:""}</div><div class="fi-mu" style="margin-bottom:6px">${l.names.map(esc).join(", ")}</div>${l.msgs.map(t=>`<div class="fi-lm">${esc(t).replace(/\n/g,"<br>")}</div>`).join("")}`).join("")}</div>`:"";
+  el.innerHTML=`<style>
+    #tab-files .fi-wrap{max-width:1100px;margin:0 auto}
+    #tab-files .fi-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+    #tab-files .fi-head h2{margin:0;font-size:20px}
+    #tab-files .fi-mon{display:flex;align-items:center;gap:4px;background:#fff;border:1px solid var(--line,#e3e3e3);border-radius:10px;padding:2px}
+    #tab-files .fi-mon button{border:0;background:none;font-size:18px;padding:4px 10px;cursor:pointer;border-radius:8px}#tab-files .fi-mon button:hover{background:#f1f5f9}
+    #tab-files .fi-mon b{font-size:15px;min-width:110px;text-align:center}
+    #tab-files .fi-prog{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700}
+    #tab-files .fi-bar{width:160px;height:8px;border-radius:99px;background:#e5e7eb;overflow:hidden}#tab-files .fi-bar i{display:block;height:100%;background:#2F6B3F}
+    #tab-files .fi-drop{display:block;cursor:pointer;border:2px dashed #9cb8a4;border-radius:14px;background:#F6FAF6;padding:22px 16px;text-align:center;margin-bottom:14px;transition:.15s}
+    #tab-files .fi-drop.on{background:#E3F1E6;border-color:#2F6B3F}
+    #tab-files .fi-drop b{font-size:16px}#tab-files .fi-drop .fi-mu{display:block;margin-top:4px}
+    #tab-files .fi-card{background:#fff;border:1px solid var(--line,#e3e3e3);border-radius:14px;padding:14px 16px;margin-bottom:14px}
+    #tab-files .fi-ct{font-size:16px;font-weight:800;margin-bottom:8px}#tab-files .fi-ct small{font-weight:400;font-size:12.5px;color:#6b7280;margin-left:6px}
+    #tab-files .fi-grp+.fi-grp{margin-top:12px}
+    #tab-files .fi-gt{font-size:13px;font-weight:700;color:#374151;padding:4px 0;border-bottom:1px solid #eef0ee;margin-bottom:2px}
+    #tab-files .fi-row{display:grid;grid-template-columns:28px minmax(220px,1.3fr) minmax(200px,1.4fr) minmax(150px,1fr);gap:10px;align-items:center;padding:9px 2px;border-bottom:1px dashed #eef0ee}
+    #tab-files .fi-nm{font-weight:700;font-size:14px}#tab-files .fi-path{font-size:12px;color:#2563eb;margin-top:2px}
+    #tab-files .fi-fill{font-size:12.5px;color:#4b5563}#tab-files .fi-txt{font-size:12.5px;text-align:right;font-variant-numeric:tabular-nums}
+    #tab-files .fi-st{display:inline-flex;width:22px;height:22px;border-radius:50%;align-items:center;justify-content:center;font-size:13px;font-weight:800;flex:0 0 22px}
+    #tab-files .fi-st.ok{background:#DCF2E1;color:#15803d}#tab-files .fi-st.part{background:#FEF3C7;color:#b45309}#tab-files .fi-st.no{border:2px solid #d1d5db}
+    #tab-files .fi-st.wait{background:#F1F5F9}#tab-files .fi-st.opt{color:#9ca3af}
+    #tab-files .fi-mu{color:#9ca3af;font-size:12px}#tab-files .fi-ok{color:#15803d;font-weight:700}
+    #tab-files .fi-t{border-collapse:collapse;width:100%;font-size:13.5px}#tab-files .fi-t th{font-size:12px;color:#6b7280;font-weight:600;text-align:right;padding:6px 8px;border-bottom:1px solid #e5e7eb}
+    #tab-files .fi-t td{padding:8px;border-bottom:1px dashed #eef0ee;text-align:right;font-variant-numeric:tabular-nums}#tab-files .fi-t .l{text-align:left}
+    #tab-files .fi-note{font-size:12.5px;color:#4b5563;margin-top:8px}
+    #tab-files .fi-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+    #tab-files .fi-mi{display:flex;align-items:center;gap:8px;padding:7px 4px;border-bottom:1px dashed #eef0ee;cursor:pointer;border-radius:6px}#tab-files .fi-mi:hover{background:#F6FAF6}
+    #tab-files .fi-mn{flex:1;font-size:13.5px}#tab-files .fi-mv{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}#tab-files .fi-go{font-size:12px;color:#2563eb}
+    #tab-files .fi-log{background:#F8FAFC;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:13px}
+    #tab-files .fi-lm{padding:6px 0;border-top:1px dashed #e2e8f0}
+    @media (max-width:760px){#tab-files .fi-row{grid-template-columns:28px 1fr}#tab-files .fi-fill,#tab-files .fi-txt{grid-column:2;text-align:left}#tab-files .fi-prog{margin-left:0}}
+  </style><div class="fi-wrap">
+    <div class="fi-head"><h2>📂 파일 입력</h2><div class="fi-mon"><button onclick="filesYm(-1)" title="이전 달">‹</button><b>${y}년 ${mo}월</b><button onclick="filesYm(1)" title="다음 달">›</button></div>
+      <div class="fi-prog">${done}/${all.length} 넣음<div class="fi-bar"><i style="width:${all.length?Math.round(done/all.length*100):0}%"></i></div></div></div>
+    <label class="fi-drop" id="filesDrop" ondragover="event.preventDefault();this.classList.add('on')" ondragleave="this.classList.remove('on')" ondrop="filesDrop(event)">
+      ${F.busy?'<b>⏳ 넣는 중…</b>':`<b>${y}년 ${mo}월 파일을 여기에 끌어다 놓거나 눌러서 고르세요</b><span class="fi-mu">여러 개 한꺼번에 · 종류는 알아서 구분 · 매출확정 · 매출현황 · 꽃밥마켓/보자기꽃밥/꽃밥에피다 탭에 다 들어가요</span>`}
+      <input type="file" multiple accept=".xlsx,.xls,.html,.htm" onchange="filesPick(this)" style="display:none" ${F.busy?"disabled":""}></label>
+    ${log}
+    <div class="fi-card"><div class="fi-ct">넣을 파일<small>경로대로 내려받아서 위에 넣으면 돼요</small></div>${grpHtml}</div>
+    <div class="fi-card"><div class="fi-ct">자동으로 계산해서 넣는 값<small>직접 적지 않아도 돼요 · 직접 적은 값이 있으면 그대로 두고 차이만 보여줘요</small></div>${autoTbl}</div>
+    <div class="fi-card"><div class="fi-ct">직접 넣을 값<small>누르면 매출확정의 그 칸으로 가요</small></div>${m?`<div class="fi-cols">${manual}</div>`:'<div class="fi-mu">이 달 매출확정 자료가 아직 없어요. 파일을 넣으면 만들어져요.</div>'}</div>
+  </div>`;
+}
+window.filesAutoForce=function(p){const A=window.__cfmApp;A.autoForce(window.__files.ym,p);renderFiles();};
+RENDERERS.files=renderFiles;
 /* ===== v561: 결산 탭 — 가결산(올해 이익 미리 보기) · 최근 12개월 · 올해 예상(1~12월) · 이익잉여금
    월별손익(이카운트 월별손익분석, 공급가) 숫자를 모아서 계산. 지난 결산서(재무제표 확인 2025) 숫자는 아래 SETTLE_HIST.
    설정(예상 방법·세율·결산 조정)은 salesApp_config/settle ===== */
@@ -22656,6 +22784,7 @@ async function showApp() {
     <section id="tab-pay" class="tab-panel hidden"></section>
     <section id="tab-expense" class="tab-panel hidden"></section>
     <section id="tab-free" class="tab-panel hidden"></section>
+    <section id="tab-files" class="tab-panel hidden"></section>
     <section id="tab-vat" class="tab-panel hidden"></section>
     <section id="tab-jagum" class="tab-panel hidden"></section>
     <section id="tab-settings" class="tab-panel hidden"></section>
@@ -22677,9 +22806,9 @@ function deepLinkTab(){
     if(!h)return null;
     const KO={"출금기록부":"withdraw","출금":"withdraw","요약":"home","자금일보":"jagum","자금":"jagum","매출비교":"compare","매출현황":"sales","매출":"sales","월별손익":"pnl","손익":"pnl","매입":"buy","급여":"pay","비용정리":"expense","부가세":"vat","비용":"expense","임의결제":"free","설정":"settings","매출확정":"confirmapp"};
     if(KO[h])h=KO[h];
-    const OK=["home","withdraw","jagum","compare","sales","pnl","pida","settle","buy","pay","expense","free","vat","settings","confirmapp","monthly","daily","market","bojagi","agency"];
+    const OK=["home","withdraw","jagum","compare","sales","pnl","pida","mkpos","bjpos","files","settle","buy","pay","expense","free","vat","settings","confirmapp","monthly","daily","market","bojagi","agency"];
     if(OK.indexOf(h)<0)return null;
-    const ADMIN=["buy","pay","expense","free","vat","settings","confirmapp"];
+    const ADMIN=["buy","pay","expense","free","vat","settings","confirmapp","files"];
     if(ADMIN.indexOf(h)>=0&&(!S.user||S.user.role!=="admin"))return null;
     return h;
   }catch(e){return null;}
@@ -23604,7 +23733,7 @@ async function apCornerPick(inp){
     m.uploads=m.uploads||{};m.uploads.corner=1;
     if(aprNos.length){m.cornerApr=aprNos;if(m.nice){niceAutoPos(m,CUR);niceSyncExtra(m);}} /* v485: 단말기 건 자동 체크용 */
     touch();renderInput();
-    alert("마켓포스 카드승인현황 반영 완료\n\n· 카드 전체: "+fmt(m.corner.cardTotal)+"원 ("+n+"건, 취소 차감)\n· 이 중 카드번호 없는 단말기 간편결제: "+fmt(noCard)+"원 ("+noN+"건) — 제로페이 건은 홈택스에선 '제로페이 자료'로 따로 잡혀요\n\n카드 '보자기 몫'은 코너를 '식당'으로 조회한 파일을 넣으면 채워져요.");
+    alert("마켓포스 카드승인현황 반영 완료\n\n· 카드 전체: "+fmt(m.corner.cardTotal)+"원 ("+n+"건, 취소 차감)\n· 이 중 카드번호 없는 단말기 간편결제: "+fmt(noCard)+"원 ("+noN+"건) — 제로페이 건은 홈택스에선 '제로페이 자료'로 따로 잡혀요\n\n카드 '보자기 몫'은 영수증별상세현황을 한 달 다 넣으면 자동으로 채워져요.");
   }catch(e){alert("읽기 실패: "+(e.message||e));}
 }
 /* v424: 제로페이 사이트 내역(대조용) vs 홈택스 제로페이 */
@@ -23845,13 +23974,13 @@ async function uplRouterPick(inp){
     const wrap=document.getElementById('pp-wrap');
     if(!wrap)alert('꽃밥에피다(POPS) 파일은 매출확정 › 입력 화면에서 넣어주세요 (⑦ 피다 칸).');
     else{wrap.style.display='block';const got=[];
-      for(const q of popsQ){try{await ppFilePickW(wrap,{files:[q.f],value:''});const ee=wrap.querySelector('.ppErr');
+      for(const q of popsQ){try{await ppFilePickW(wrap,{files:[q.f],value:''});if(window.__filesAuto&&wrap.__ppM){await ppApplyClickW(wrap);}const ee=wrap.querySelector('.ppErr');
         if(ee&&ee.style.display!=='none'&&ee.textContent)alert(q.f.name+' 읽기 실패: '+ee.textContent);
         else got.push(q.pk==='sum'?'전체판매별(현금·카드·객수)':'일일매출상세내역(피다탭 매출·메뉴별에도 반영)');}
         catch(e){alert(q.f.name+' 읽기 실패: '+(e.message||e));}}
-      if(got.length){go.add('pops');alert('꽃밥에피다 '+got.join(' + ')+'를 읽었어요.\n⑦ 피다 칸 아래 미리보기에서 [적용하기]를 눌러주세요.');}}
+      if(got.length){go.add('pops');alert('꽃밥에피다 '+got.join(' + ')+'를 읽었어요.'+(window.__filesAuto?'\n⑦ 피다 칸에 바로 적용했어요.':'\n⑦ 피다 칸 아래 미리보기에서 [적용하기]를 눌러주세요.'));}}
   }
-  if(go.size)setTimeout(()=>cfmGoFilled(go),250);
+  if(go.size&&!window.__filesAuto)setTimeout(()=>cfmGoFilled(go),250);
 }
 /* v422: 자동 분류로 채운 카드로 스크롤하고 잠깐 파란 테두리로 표시 (여러 곳이면 위쪽 카드로 이동, 모두 표시) */
 function cfmGoFilled(go){
@@ -24545,7 +24674,7 @@ function cfmGuideItems(m){
         I('고객수','market.guest',{where:'①'}),
         I('국세청 카드','nts.card',{where:'④ 홈택스'}),
         I('국세청 현금영수증',['nts.hyeonGong','nts.hyeonBuga','nts.hyeonMyeon'],{where:'④ 홈택스'})],
-    bj:[F('키오스크 매출분석','키오스크',UP.kiosk||g('bpos.kioskGye')>0),
+    bj:[F('키오스크 주문관리','셀버스',UP.kiosk||UP.kioOrd||g('bpos.kioskGye')>0),
         F('쿠팡이츠 주문내역','쿠팡이츠 · 5일 이후',UP.coupang||g('bpos.coupangGye')>0,m.bpos&&m.bpos.coupangTemp?'임시값':''),
         I('마켓포스 보자기 결제분','bpos.marketpos',{where:'③'})],
     ep:[F('피다 일일매출상세내역','POPS CLOUD',UP.pops||g('kkotbap.card')>0||g('kkotbap.cash')>0),
@@ -24811,19 +24940,9 @@ function renderInput(){
   // 📂 엑셀 업로드 체크리스트
   const UP=m.uploads||{};
   const okC=(up,man)=>up?'<span style="color:#15803d;font-weight:700">✓ 엑셀 업로드됨</span>':(man?'<span style="color:#2563eb">✎ 직접 입력됨</span>':'<span style="color:#9ca3af">— 아직</span>');
-  h+=`<div class="card" id="cfmUpCard"><h2>📂 엑셀 업로드 체크리스트 <small>매달 아래 파일들을 내려받아 여기에 한꺼번에 넣으면, 종류를 자동으로 알아보고 알맞은 칸을 채워요</small></h2>
-  <div class="hint" style="background:#f0f7ff;border:1px dashed #93c5fd;border-radius:8px;padding:8px 10px"><b>파일 선택 (여러 개 한꺼번에 가능)</b> — <input type="file" multiple accept=".xls,.xlsx,.html" onchange="uplRouterPick(this)" style="font-size:12px"></div>
-  <table class="g" style="margin-top:8px"><tr><th style="width:230px">파일</th><th style="width:110px">어디서</th><th>받는 곳 (메뉴 경로) <span style="font-weight:400;font-size:11px;color:var(--sub)">✏ 눌러서 고칠 수 있어요 · 칸에 마우스를 올리면 채우는 곳</span></th><th style="width:90px">상태</th></tr>
-    <tr><td class="lb">마켓포스 월별 매출현황 (.xls·.xlsx)<br><span style="font-weight:400;font-size:11px;color:var(--sub)">또는 결제수단별(일별종합) — 고객수까지</span></td><td class="au">오케이포스</td><td class="au" style="text-align:left;cursor:pointer" title="채우는 곳: ① 포스 전체 계 + 승인현황 카드·현금 전체 + 외상·포인트·기타수단" onclick="cfmUpSrcEdit('msales')">${esc(upSrc('msales'))} <span style="color:#94a3b8;font-size:11px">✏</span></td><td class="au">${okC(UP.msales,m.market.total>0)}</td></tr>
-    <tr><td class="lb">마켓포스 카드승인현황 (.xls·.xlsx)</td><td class="au">오케이포스</td><td class="au" style="text-align:left;cursor:pointer" title="채우는 곳: 코너 전체 → 승인현황 카드 '마켓포스 전체' · 코너 식당 → 카드 '보자기 몫'" onclick="cfmUpSrcEdit('corner')">${esc(upSrc('corner'))} <span style="color:#94a3b8;font-size:11px">✏</span></td><td class="au">${okC(UP.corner,m.corner.cardTotal>0)}</td></tr>
-    <tr><td class="lb">키오스크 매출분석 (.xls)</td><td class="au">키오스크</td><td class="au" style="text-align:left;cursor:pointer" title="채우는 곳: ③ 키오스크 계·공급가·부가세 + 매출현황 메뉴별 수량" onclick="cfmUpSrcEdit('kiosk')">${esc(upSrc('kiosk'))} <span style="color:#94a3b8;font-size:11px">✏</span></td><td class="au">${okC(UP.kiosk,m.bpos.kioskGye>0)}</td></tr>
-    <tr><td class="lb">쿠팡이츠 주문내역 (.xlsx)</td><td class="au">쿠팡이츠</td><td class="au" style="text-align:left;cursor:pointer" title="채우는 곳: ③ 쿠팡이츠 계·공급가·부가세 + 메뉴별 수량 (매월 5일 이후 다운 가능)" onclick="cfmUpSrcEdit('coupang')">${esc(upSrc('coupang'))} <span style="color:#94a3b8;font-size:11px">✏</span></td><td class="au">${okC(UP.coupang,m.bpos.coupangGye>0)}${m.bpos.coupangGye>0&&m.bpos.coupangTemp?' <span style="color:#b45309;font-size:11px">임시값</span>':''}</td></tr>
-    <tr><td class="lb">회원구매현황 (.xls·.xlsx)</td><td class="au">오케이포스</td><td class="au" style="text-align:left;cursor:pointer" title="채우는 곳: ② 인사동·보자기·판공 계/부가세 + 사내(→마켓매출 '사내')" onclick="cfmUpSrcEdit('members')">${esc(upSrc('members'))} <span style="color:#94a3b8;font-size:11px">✏</span></td><td class="au">${okC(UP.members,m.members.insadongGye>0)}</td></tr>
-    <tr><td class="lb">피다 일일매출상세내역 (.xls)</td><td class="au">POPS CLOUD</td><td class="au" style="text-align:left;cursor:pointer" title="채우는 곳: ⑦ 피다 카드·현금·고객수 + 매출현황 피다탭(피다매출·메뉴별·주류별) 자동 반영" onclick="cfmUpSrcEdit('pops')">${esc(upSrc('pops'))} <span style="color:#94a3b8;font-size:11px">✏</span></td><td class="au">${okC(UP.pops,m.kkotbap.card>0||m.kkotbap.cash>0)}</td></tr>
-    <tr><td class="lb">카드단말기 거래상세내역 (.xlsx · 비밀번호 가능)<br><span style="font-weight:400;font-size:11px;color:var(--sub)">임의결제 탭에서 승인현황과 같이 넣으면 대조까지</span></td><td class="au">나이스</td><td class="au" style="text-align:left;cursor:pointer" title="채우는 곳: 💳 카드단말기 — 포스에 안 넣은 건은 ⑩ 기타 거래처 '카드단말기 (마켓)'" onclick="cfmUpSrcEdit('nice')">${esc(upSrc('nice'))} <span style="color:#94a3b8;font-size:11px">✏</span></td><td class="au">${okC(UP.nice,!!m.nice)}</td></tr>
-    <tr><td class="lb">제로페이 부가세내역 (.xls)</td><td class="au">홈택스</td><td class="au" style="text-align:left;cursor:pointer" title="채우는 곳: ④ 제로페이·기타수단 총액 + 부가세 합" onclick="cfmUpSrcEdit('ntszp')">${esc(upSrc('ntszp'))} <span style="color:#94a3b8;font-size:11px">✏</span></td><td class="au">${okC(UP.ntszp,m.nts.zeropay>0&&m.nts.zeropayVat!=null)}</td></tr>
-  </table>
-  <div class="hint">사진(스크린샷)은 읽지 못해요 — 각 화면의 '엑셀 내려받기'로 받은 파일을 넣어주세요. 각 카드에 있는 개별 업로드 칸을 써도 결과는 같아요. 나머지 항목(카드 보자기 몫, 매출분석 숫자, 홈택스 카드·현금영수증 등)은 지금처럼 직접 입력해요.</div></div>`;
+  /* v638: 파일 넣기는 '파일 입력' 탭으로 — 여기엔 짧게 상태만 */
+  {const nF=[UP.msales||m.market.total>0,UP.corner||m.corner.cardTotal>0,UP.members||m.members.insadongGye>0,UP.kiosk||UP.kioOrd||m.bpos.kioskGye>0,UP.coupang||m.bpos.coupangGye>0,UP.pops||m.kkotbap.card>0,UP.ntszp||m.nts.zeropay>0];const dn=nF.filter(Boolean).length;
+  h+=`<div class="card" id="cfmUpCard" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#F6FAF6;border-color:#cfe3d3"><b style="font-size:15px">📂 파일은 '파일 입력' 탭에서 넣어요</b><span class="hint" style="margin:0">넣을 파일 목록 · 받는 경로 · 넣은 상태 · 자동 계산값을 한 화면에서 · 이번 달 <b style="color:${dn===nF.length?'#15803d':'#b45309'}">${dn}/${nF.length}</b> 넣음</span><button class="btn" style="margin-left:auto" onclick="window.__files&&(window.__files.ym=CUR);switchTab('files')">파일 입력 탭으로 ›</button></div>`;}
   // ⓪ 승인현황 (가장 먼저 입력)
   h+=`<div class="card"><h2>승인현황 — 코너(식당) <small>매출관리-승인현황-코너(식당) · "보자기현금 빼주기" · 가장 먼저 입력하면 아래 ① 마켓포스의 현금·카드 계가 자동으로 채워져요</small></h2>
   <table class="g"><tr><th style="width:160px">구분</th><th>마켓포스 전체</th><th>보자기 몫</th><th>마켓 몫 (자동)</th><th colspan="2"></th></tr>
@@ -26292,8 +26411,47 @@ window.__cfmInit=async function(){
   await startApp();
   __cfmReady=true;
 };
+/* v638: 파일 입력 탭에서 부름 — 그 달로 바꾸고 파일을 넣은 뒤 자동 계산값까지 */
+async function cfmFilesUpload(ym,files){
+  if(!MONTHS[ym])MONTHS[ym]=emptyMonth();
+  CUR=ym;try{localStorage.setItem('ssv2_last',ym);}catch(e){}try{refreshYmSel();$("#ymSel").value=ym;}catch(e){}
+  try{showTab('input');}catch(e){}
+  renderInput();
+  const msgs=[];const oa=window.alert;window.alert=t=>{t=String(t||'').trim();if(t)msgs.push(t);};window.__filesAuto=true;
+  try{await uplRouterPick({files,value:''});}finally{window.alert=oa;window.__filesAuto=false;}
+  const am=cfmAutoApply(ym);if(am.length)msgs.push('자동 계산: '+am.join(' · '));
+  touch();renderInput();
+  return msgs;
+}
+/* 영수증별상세·카드승인현황·키오스크 주문관리로 계산되는 칸 — 비어 있거나 전에 자동으로 넣은 값 그대로면 새 값으로 */
+function cfmAutoApply(ym,force){
+  const m=MONTHS[ym];const T=window.mkposMonthSums?window.mkposMonthSums(ym):null;const out=[];if(!m||!T)return out;
+  m.auto=m.auto||{};
+  const put=(p,v,lab)=>{v=Math.round(v);const cur=Number(getPath(m,p))||0;const prev=m.auto[p];
+    if(force===p||!cur||(prev!=null&&cur===prev)){if(cur!==v){setPath(m,p,v);out.push(lab+' '+fmt(v));}m.auto[p]=v;return true;}return false;};
+  if(T.full&&T.hasCard)put('corner.cardBojagi',T.bjPosCard,'카드 보자기 몫');
+  if(T.full)put('bpos.marketpos',T.bjPos,'마켓포스 보자기분');
+  if(T.full&&T.hasVat)put('market.myeon',T.mkMyeon,'마켓 면세');
+  if(T.kioFull){const before=Number(getPath(m,'bpos.kioskGye'))||0;
+    if(put('bpos.kioskGye',T.kioGye,'키오스크 계')){const gy=m.bpos.kioskGye;if(m.auto['bpos.kioskGong']==null||m.bpos.kioskGong===m.auto['bpos.kioskGong']||!m.bpos.kioskGong){m.bpos.kioskGong=exVat(gy);m.bpos.kioskBuga=gy-m.bpos.kioskGong;m.auto['bpos.kioskGong']=m.bpos.kioskGong;}
+      m.uploads=m.uploads||{};m.uploads.kioOrd=1;
+      if(before!==gy||force){const rows=Object.keys(T.kioItems).map(n=>({code:'NM:'+n,name:n,qty:T.kioItems[n]})).filter(r=>r.qty>0);const qm=[];pushQty(rows,'k',ym,qm);qm.forEach(t=>out.push(t.replace(/^→\s*/,'')));}}}
+  return out;
+}
+function cfmAutoForce(ym,p){if(!MONTHS[ym])return;cfmAutoApply(ym,p);if(ym===CUR){touch();renderInput();}else{CUR=ym;touch();}}
+/* 파일 입력 탭 › 직접 넣을 값 → 매출확정 그 칸으로 */
+async function cfmFocusSel(ym,sel){
+  switchTab('confirmapp');
+  for(let i=0;i<40&&!__cfmReady;i++)await new Promise(r=>setTimeout(r,100));
+  if(!MONTHS[ym])MONTHS[ym]=emptyMonth();
+  if(CUR!==ym)selectMonth(ym);
+  try{showTab('input');}catch(e){}
+  if(CFM_GRP!=='all'){CFM_GRP='all';try{localStorage.setItem('ssv2_cfmGrp','all');}catch(e){}}
+  renderInput();
+  setTimeout(()=>{const i=CFM_GO.push(sel)-1;window.cfmGo(i);},250);
+}
 /* 게이트 리스너 없음 (통합 모드) */
-window.__cfmApp={get MONTHS(){return MONTHS},get CUR(){return CUR},compute,deriveInputs,derived,migrate,kkotbapCalc,selectMonth,showTab,touch,
+window.__cfmApp={filesUpload:cfmFilesUpload,autoApply:cfmAutoApply,autoForce:cfmAutoForce,focusSel:cfmFocusSel,guideItems:cfmGuideItems,upSrc,get MONTHS(){return MONTHS},get CUR(){return CUR},compute,deriveInputs,derived,migrate,kkotbapCalc,selectMonth,showTab,touch,
   setVal(p,v){setPath(MONTHS[CUR],p,v);touch();renderAll();},
   monthData(){return MONTHS[CUR];}};
 })();
