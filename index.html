@@ -483,7 +483,7 @@ window.FIREBASE_CONFIG = {
       <span class="brand-sub">경영관리</span>
     </div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v631</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v632</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -23376,10 +23376,11 @@ async function apCornerPick(inp){
   inp.value='';
   try{
     const aoa=await apReadXlsx(f);
-    let ym=null,hi=-1,cCard=-1,cAmt=-1,cGubun=-1,cNo=-1;const aprNos=[];
+    let ym=null,hi=-1,cCard=-1,cAmt=-1,cGubun=-1,cNo=-1,cnr=null;const aprNos=[];
     for(let i=0;i<Math.min(aoa.length,12);i++){
       const r=aoa[i]||[];
       const joined=r.join(' ');
+      {const cm=joined.match(/코너\s*:?\s*([^,:\n]*?)(?=\s{2,}|\s*(?:포스|할부|승인|영업|매입|$))/);if(cm&&cnr==null)cnr=cm[1].trim();} /* v632: 조회 조건의 코너 */
       const dm=joined.match(/일자\s*:\s*(\d{4})-(\d{2})/);
       if(dm)ym=dm[1].slice(2)+dm[2];
       if(String(r[0]||'').trim()==='No.'){
@@ -23407,11 +23408,20 @@ async function apCornerPick(inp){
     if(!n)throw new Error("승인 거래 줄을 찾지 못했어요.");
     if(ym&&ym!==CUR&&!confirm("파일은 "+ymLabel(ym)+" 자료인데 지금 화면은 "+ymLabel(CUR)+"이에요. 그래도 현재 달에 넣을까요?"))return;
     const m=MONTHS[CUR];
+    /* v632: 코너를 '식당'으로 조회한 파일(또는 파일 이름에 식당·보자기) → 카드 '보자기 몫' */
+    const isBj=cnr?/식당|보자기/.test(cnr):/식당|보자기/.test(f.name||'');
+    if(isBj){
+      m.corner.cardBojagi=Math.round(tot);
+      m.uploads=m.uploads||{};m.uploads.cornerBj=1;
+      touch();renderInput();
+      alert("마켓포스 카드승인현황 (식당 코너) 반영 완료\n\n· 카드 보자기 몫: "+fmt(m.corner.cardBojagi)+"원 ("+n+"건, 취소 차감)"+(noN?"\n· 이 중 카드번호 없는 단말기 승인: "+fmt(noCard)+"원 ("+noN+"건)":"")+(m.corner.cardTotal>0?"\n· 마켓 몫 (자동): "+fmt(m.corner.cardTotal-m.corner.cardBojagi)+"원":"\n\n코너 전체로 조회한 파일도 넣어야 '마켓포스 전체'가 채워져요."));
+      return;
+    }
     m.corner.cardTotal=Math.round(tot);
     m.uploads=m.uploads||{};m.uploads.corner=1;
     if(aprNos.length){m.cornerApr=aprNos;if(m.nice){niceAutoPos(m,CUR);niceSyncExtra(m);}} /* v485: 단말기 건 자동 체크용 */
     touch();renderInput();
-    alert("마켓포스 카드승인현황 반영 완료\n\n· 카드 전체: "+fmt(m.corner.cardTotal)+"원 ("+n+"건, 취소 차감)\n· 이 중 카드번호 없는 단말기 간편결제: "+fmt(noCard)+"원 ("+noN+"건) — 제로페이 건은 홈택스에선 '제로페이 자료'로 따로 잡혀요\n\n카드 '보자기 몫'은 직접 입력해 주세요.");
+    alert("마켓포스 카드승인현황 반영 완료\n\n· 카드 전체: "+fmt(m.corner.cardTotal)+"원 ("+n+"건, 취소 차감)\n· 이 중 카드번호 없는 단말기 간편결제: "+fmt(noCard)+"원 ("+noN+"건) — 제로페이 건은 홈택스에선 '제로페이 자료'로 따로 잡혀요\n\n카드 '보자기 몫'은 코너를 '식당'으로 조회한 파일을 넣으면 채워져요.");
   }catch(e){alert("읽기 실패: "+(e.message||e));}
 }
 /* v424: 제로페이 사이트 내역(대조용) vs 홈택스 제로페이 */
@@ -24331,7 +24341,7 @@ function cfmGuideItems(m){
         F('회원구매현황','오케이포스',UP.members||g('members.insadongGye')>0),
         F('제로페이 부가세내역','홈택스',UP.ntszp||g('nts.zeropay')>0),
         Object.assign(F('단말기','나이스',!!m.nice||!!m.niceNone,m.nice?'⑩ '+fmt(((m.nice.rows)||[]).filter(r=>!r.pos).reduce((a,r)=>a+(r.cancel?-1:1)*r.amt,0)):m.niceNone?'없음':''),{go:'nav:free'}), /* v503: 짧게 */
-        I('카드 — 보자기 몫','corner.cardBojagi',{where:'승인현황'}),
+        F('마켓포스 카드승인현황 (식당 코너)','오케이포스',UP.cornerBj||g('corner.cardBojagi')>0),
         I('마켓 면세','market.myeon',{where:'①'}),
         I('정육 (면세·과세)',['market.jeongyukMyeon','market.jeongyukGwase'],{where:'①'}),
         I('포인트 적립','market.pointAccum',{where:'①'}),
@@ -24595,7 +24605,7 @@ function renderInput(){
   <div class="hint" style="background:#f0f7ff;border:1px dashed #93c5fd;border-radius:8px;padding:8px 10px"><b>파일 선택 (여러 개 한꺼번에 가능)</b> — <input type="file" multiple accept=".xls,.xlsx,.html" onchange="uplRouterPick(this)" style="font-size:12px"></div>
   <table class="g" style="margin-top:8px"><tr><th style="width:230px">파일</th><th style="width:110px">어디서</th><th>받는 곳 (메뉴 경로) <span style="font-weight:400;font-size:11px;color:var(--sub)">✏ 눌러서 고칠 수 있어요 · 칸에 마우스를 올리면 채우는 곳</span></th><th style="width:90px">상태</th></tr>
     <tr><td class="lb">마켓포스 월별 매출현황 (.xls·.xlsx)<br><span style="font-weight:400;font-size:11px;color:var(--sub)">또는 결제수단별(일별종합) — 고객수까지</span></td><td class="au">오케이포스</td><td class="au" style="text-align:left;cursor:pointer" title="채우는 곳: ① 포스 전체 계 + 승인현황 카드·현금 전체 + 외상·포인트·기타수단" onclick="cfmUpSrcEdit('msales')">${esc(upSrc('msales'))} <span style="color:#94a3b8;font-size:11px">✏</span></td><td class="au">${okC(UP.msales,m.market.total>0)}</td></tr>
-    <tr><td class="lb">마켓포스 카드승인현황 (.xls·.xlsx)</td><td class="au">오케이포스</td><td class="au" style="text-align:left;cursor:pointer" title="채우는 곳: 승인현황 카드 '마켓포스 전체'" onclick="cfmUpSrcEdit('corner')">${esc(upSrc('corner'))} <span style="color:#94a3b8;font-size:11px">✏</span></td><td class="au">${okC(UP.corner,m.corner.cardTotal>0)}</td></tr>
+    <tr><td class="lb">마켓포스 카드승인현황 (.xls·.xlsx)<br><span style="font-weight:400;font-size:11px;color:var(--sub)">코너 전체 1개 + 코너 식당 1개</span></td><td class="au">오케이포스</td><td class="au" style="text-align:left;cursor:pointer" title="채우는 곳: 코너 전체 → 승인현황 카드 '마켓포스 전체' · 코너 식당 → 카드 '보자기 몫'" onclick="cfmUpSrcEdit('corner')">${esc(upSrc('corner'))} <span style="color:#94a3b8;font-size:11px">✏</span></td><td class="au">${okC(UP.corner,m.corner.cardTotal>0)}</td></tr>
     <tr><td class="lb">키오스크 매출분석 (.xls)</td><td class="au">키오스크</td><td class="au" style="text-align:left;cursor:pointer" title="채우는 곳: ③ 키오스크 계·공급가·부가세 + 매출현황 메뉴별 수량" onclick="cfmUpSrcEdit('kiosk')">${esc(upSrc('kiosk'))} <span style="color:#94a3b8;font-size:11px">✏</span></td><td class="au">${okC(UP.kiosk,m.bpos.kioskGye>0)}</td></tr>
     <tr><td class="lb">쿠팡이츠 주문내역 (.xlsx)</td><td class="au">쿠팡이츠</td><td class="au" style="text-align:left;cursor:pointer" title="채우는 곳: ③ 쿠팡이츠 계·공급가·부가세 + 메뉴별 수량 (매월 5일 이후 다운 가능)" onclick="cfmUpSrcEdit('coupang')">${esc(upSrc('coupang'))} <span style="color:#94a3b8;font-size:11px">✏</span></td><td class="au">${okC(UP.coupang,m.bpos.coupangGye>0)}${m.bpos.coupangGye>0&&m.bpos.coupangTemp?' <span style="color:#b45309;font-size:11px">임시값</span>':''}</td></tr>
     <tr><td class="lb">회원구매현황 (.xls·.xlsx)</td><td class="au">오케이포스</td><td class="au" style="text-align:left;cursor:pointer" title="채우는 곳: ② 인사동·보자기·판공 계/부가세 + 사내(→마켓매출 '사내')" onclick="cfmUpSrcEdit('members')">${esc(upSrc('members'))} <span style="color:#94a3b8;font-size:11px">✏</span></td><td class="au">${okC(UP.members,m.members.insadongGye>0)}</td></tr>
@@ -24610,7 +24620,7 @@ function renderInput(){
     <tr><td class="lb">카드</td>${inp('corner.cardTotal')}${inp('corner.cardBojagi')}`+autoCell('cn_cardK',mm=>derived(mm).marketCardK)+`${blank(2)}</tr>
     <tr><td class="lb">현금</td>${inp('corner.cashTotal')}`+autoCell('cn_cashB',mm=>derived(mm).cashBojagi)+autoCell('cn_cashK',mm=>derived(mm).marketCashK)+`<td class="au" colspan="2" style="text-align:left;color:var(--sub);font-size:12px">포스 승인현황 화면의 현금 전체를 그대로 입력 · 비워두면 참고 계산값(① 전체 계 − 카드 − 제로페이 − 포인트 − 외상)을 대신 사용 · 보자기 현금 = ③ 마켓포스분 계 − 카드 보자기</td></tr>
   </table>
-  <div class="hint" style="background:#f0f7ff;border:1px dashed #93c5fd;border-radius:8px;padding:8px 10px">📂 <b>마켓포스 엑셀로 자동 입력</b> — <input type="file" multiple accept=".xls,.xlsx" onchange="uplRouterPick(this)" style="font-size:12px"> <b>월별 매출현황[월별 종합]</b> 엑셀을 넣으면 포스 전체 계·카드 전체·현금 전체(단순현금+현금영수)·외상·포인트·기타수단이 한 번에 채워지고, 채워진 칸은 회색으로 잠겨요. <b>카드승인현황</b> 엑셀을 넣으면 카드 전체만 채워요 (종류는 자동 구분). 카드 보자기 몫은 직접 입력해요.</div>
+  <div class="hint" style="background:#f0f7ff;border:1px dashed #93c5fd;border-radius:8px;padding:8px 10px">📂 <b>마켓포스 엑셀로 자동 입력</b> — <input type="file" multiple accept=".xls,.xlsx" onchange="uplRouterPick(this)" style="font-size:12px"> <b>월별 매출현황[월별 종합]</b> 엑셀을 넣으면 포스 전체 계·카드 전체·현금 전체(단순현금+현금영수)·외상·포인트·기타수단이 한 번에 채워지고, 채워진 칸은 회색으로 잠겨요. <b>카드승인현황</b> 엑셀은 코너 전체로 조회하면 카드 전체, 코너 '식당'으로 조회하면 카드 보자기 몫이 채워져요 (종류는 자동 구분).</div>
   <div id="vCorner0"></div></div>`;
   // ① 마켓
   h+=`<div class="card"><h2>① 꽃밥마켓 — 마켓포스 <small>OKPOS 매출분석 기준 · 회색 칸은 자동 계산</small></h2>
