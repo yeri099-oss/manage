@@ -483,7 +483,7 @@ window.FIREBASE_CONFIG = {
       <span class="brand-sub">경영관리</span>
     </div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v636</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v637</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -496,6 +496,8 @@ window.FIREBASE_CONFIG = {
     <button class="tab" data-tab="pnl">월별손익</button>
     <button class="tab" data-tab="settle">결산</button>
     <button class="tab" data-tab="pida">꽃밥에피다</button>
+    <button class="tab" data-tab="mkpos">꽃밥마켓</button>
+    <button class="tab" data-tab="bjpos">보자기꽃밥</button>
     <button class="tab admin-only" data-tab="buy">매입</button>
     <button class="tab admin-only" data-tab="pay">급여</button>
     <button class="tab admin-only" data-tab="expense">비용정리</button>
@@ -519,7 +521,9 @@ window.FIREBASE_CONFIG = {
       <div id="tab-manage" class="hidden"></div>
     </section>
     <section id="tab-pnl" class="tab-panel hidden"></section>
-    <section id="tab-pida" class="tab-panel hidden"></section>
+    <section id="tab-pida" class="tab-panel hidden pida-host"></section>
+    <section id="tab-mkpos" class="tab-panel hidden pida-host"></section>
+    <section id="tab-bjpos" class="tab-panel hidden pida-host"></section>
     <section id="tab-settle" class="tab-panel hidden"></section>
     <section id="tab-buy" class="tab-panel hidden"></section>
     <section id="tab-pay" class="tab-panel hidden"></section>
@@ -5587,6 +5591,9 @@ function renderSales(){
   if(bar)bar.innerHTML=SALES_SUBS.filter(([k])=>k!=="manage"||S.user?.role==="admin").map(([k,n])=>`<button class="subtab ${k===sub?"active":""}" onclick="setSalesSub('${k}')">${n}</button>`).join("")+`<button class="btn btn-sm" style="margin-left:auto" onclick="exportSalesAll()">📥 엑셀 전체 받기</button>`;
   for(const[k]of SALES_SUBS){const p=document.getElementById("tab-"+k);if(p)p.classList.toggle("hidden",k!==sub);}
   ({monthly:renderMonthly,daily:renderDaily,market:renderMarket,bojagi:renderBojagi,epida:renderEpida,agency:renderAgency,manage:renderClsManage})[sub]?.();
+  /* v637: 마켓·보자기 — 오케이포스·키오스크 파일을 여기 넣으면 꽃밥마켓·보자기꽃밥 탭에 같이 */
+  if((sub==="market"||sub==="bojagi")&&S.user?.role==="admin"){const el=document.getElementById("tab-"+sub);if(el&&!el.querySelector(".mkpos-box"))el.insertAdjacentHTML("afterbegin",`<div class="card mkpos-box" style="padding:10px 14px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b>📂 포스 파일 넣기</b><input type="file" multiple accept=".xlsx,.xls" onchange="mkposPick(this)"><a href="#" onclick="event.preventDefault();switchTab('${sub==="market"?"mkpos":"bjpos"}')" style="font-size:12.5px">${sub==="market"?"꽃밥마켓":"보자기꽃밥"} 탭에서 보기 ▶</a></div>
+    <div class="footnote" style="margin-top:4px">오케이포스 영수증별상세현황(7일씩 여러 개) · 카드승인현황 · 회원구매현황(전체 회원) · 키오스크 주문관리(셀버스) · 쿠팡이츠 주문내역 — 한꺼번에 골라도 종류를 알아서 구분해서 꽃밥마켓·보자기꽃밥 탭에 넣어요. 위 월별 표는 지금처럼 매출확정에서 채워져요.</div></div>`);}
 }
 window.setSalesSub=function(k){S.ui.salesSub=k;renderSales();};
 /* ===== 자금일보 ===== */
@@ -20852,7 +20859,15 @@ function renderFree(){
    저장: salesApp_epidaDetail / pos_YYMM = {ym, days:{dd:[건수,인원,현금,카드,기타,총,할인]}, hours:{h:[건수,총]}, items:[이름...], di:{dd:[i,수량,금액,...]}}
          salesApp_epidaDetail / pos_cats = {map:{이름:분류}} — 시작할 때는 안 불러오고 이 탭을 열 때만 불러옴 === */
 "use strict";
-window.__pida=window.__pida||{loaded:false,loading:false,M:{},cats:{},ui:{view:"dash",per:"",q:"",item:""}};
+/* v637: 같은 화면을 꽃밥에피다(pida) · 꽃밥마켓(mk) · 보자기꽃밥(bj) 탭에서 같이 씀 — window.__pida = 지금 보고 있는 탭의 자료 */
+window.__pidaS=window.__pidaS||{pida:{loaded:false,loading:false,M:{},cats:{},ui:{view:"dash",per:"",q:"",item:""}}};
+window.__pidaCtx=window.__pidaCtx||"pida";
+Object.defineProperty(window,"__pida",{configurable:true,get(){return window.__pidaS[window.__pidaCtx]||window.__pidaS.pida;}});
+const PCTX={pida:{el:"tab-pida",name:"꽃밥에피다",title:"🍽 꽃밥에피다 (인사동)",sub:"포스 일일매출상세내역 기준 · 부가세 포함"},
+  mk:{el:"tab-mkpos",name:"꽃밥마켓",title:"🛒 꽃밥마켓",sub:"오케이포스 영수증별상세현황 기준 · 부가세 포함 · 손님 = 영수증 수"},
+  bj:{el:"tab-bjpos",name:"보자기꽃밥",title:"🍱 보자기꽃밥",sub:"키오스크 + 마켓포스 식당분 + 쿠팡이츠 · 부가세 포함 · 손님 = 주문·영수증 수"}};
+function pidaEl(){return document.getElementById(PCTX[window.__pidaCtx].el);}
+for(const c of ["mk","bj"])window.__pidaS[c]=window.__pidaS[c]||{loaded:false,loading:false,M:{},cats:{},ui:{view:"dash",per:"",q:"",item:""}};
 const PIDA_CATS=["코스 메뉴","식사 메뉴","일품 메뉴","추가메뉴","수제맥주·와인","음료","기타"];
 /* v546: 포스 기초관리 › 품목현황(2026-11 받은 파일) — 품목명: [대분류, 취급1/단종0, 매장판매가]. 분류 설정에서 새 파일을 넣으면 그걸로 바뀜 */
 const PIDA_POS={"(독)전통주3종세트":["과하주,테이스팅,소주",0,28000],"(일)전통주3종세트":["과하주,테이스팅,소주",0,22000],"-예약금":["추가메뉴",1,-10000],"10년 숙성 진간장":["포장 메뉴",1,27500],"Depo":["추가메뉴",0,0],"G12골디락스(12도)":["탁주",0,18000],"가들 비엔나라거":["수제맥주,와인",1,8000],"가들오미자에일 500ml":["수제맥주,와인",0,8000],"가벼운 고추잡채(꽃빵 2개)":["일품 메뉴",1,23000],"가벼운 친환경샐러드1~2인(배달)":["포장 메뉴",0,9500],"가오리찜":["일품 메뉴",0,23000],"가지 냉국수":["일품 메뉴",0,28000],"가지 냉국수 추가":["코스 메뉴",0,2000],"가지냉국수":["일품 메뉴",0,28000],"간단한식사-제육복음":["탁주",0,20000],"감귤당근 쥬스 병":["포장 메뉴",1,4800],"감자스프":["일품 메뉴",0,0],"갯배 필스너 500ml":["수제맥주,와인",0,11000],"겉절이":["일품 메뉴",0,10000],"계절 샐러드":["",1,0],"계절 생선구이":["일품 메뉴",0,15000],"계절스프 또는 죽":["",1,0],"고추잡제 1인":["일품 메뉴",1,12000],"고추잡채":["",1,0],"고추장 제육 비빔밥 추가":["코스 메뉴",0,2000],"고추장 제육볶음":["일품 메뉴",1,48000],"골뱅이과일무침":["탁주",0,28000],"공기밥":["일품 메뉴",1,2000],"공기밥 ＆ 된장국":["탁주",0,5000],"공기밥과 국":["코스 메뉴",0,5000],"구봉일":["포장 메뉴",1,9800],"굴국밥":["탁주",0,11000],"굴전":["탁주",0,15000],"귀한 김부각":["포장 메뉴",0,7500],"귀한 김부각(소)":["포장 메뉴",0,3000],"귀한기름 3개세트":["포장 메뉴",0,38000],"귀한들기름":["포장 메뉴",1,14800],"귀한생들기름":["포장 메뉴",0,13000],"귀한참기름":["포장 메뉴",1,22000],"귤당근쥬스":["음료/쿠키/아이스크림",1,9500],"귤을 껍질까지":["음료/쿠키/아이스크림",0,0],"기타":["포장 메뉴",1,0],"김부각 (대)":["포장 메뉴",1,9500],"김부각 (소)":["포장 메뉴",1,4500],"꽃밥 계절 샐러드":["일품 메뉴",1,25000],"꽃밥 유채유":["포장 메뉴",0,7500],"꽃밥상":["식사 메뉴",0,55000],"꽃밥에오월코스":["일품 메뉴",0,60000],"꽃밥점심식사":["코스 메뉴",0,30000],"꽃삼합":["수제맥주,와인",0,0],"꽃삼합상":["식사 메뉴",0,49000],"꽃차 또는 단호박식혜":["",1,0],"나물 비빔밥 (2인)":["코스 메뉴",0,15000],"나물밥":["코스 메뉴",1,0],"냉채":["",1,0],"네디마 2014":["약주, 청주1",0,75000],"네츄럴 와인 잔술":["식사 메뉴",0,14000],"네츄럴와인 잔술":["코스 메뉴",0,14000],"눈개승마 나물밥(배달)":["포장 메뉴",0,18000],"단호박 등갈비찜":["탁주",0,35000],"단호박식혜":["",1,0],"달래 주꾸미장":["탁주",0,12000],"대게살탕":["",1,0],"대봉감홍시":["음료/쿠키/아이스크림",0,4000],"대파 쌀국수":["일품 메뉴",1,30000],"대파 온국수 추가":["코스 메뉴",1,2000],"대포항 500ml":["수제맥주,와인",0,11000],"도토리 온면":["일품 메뉴",0,28000],"동명항 페이에일 500ml":["수제맥주,와인",0,11000],"동몽 200ml":["약주, 청주2",0,25000],"동몽 병":["약주, 청주2",0,58000],"동몽 잔":["약주, 청주2",0,8000],"돼지목살 코스":["코스 메뉴",1,88000],"돼지목살구이 250g":["일품 메뉴",1,58000],"된장 제육 볶음":["일품 메뉴",1,48000],"된장 제육 비빔밥 추가":["코스 메뉴",0,2000],"두가지 얌전과 장김치":["",1,0],"두두물물 시다셔 200ml":["약주, 청주2",1,28000],"두두물물 시다셔 병":["약주, 청주2",1,45000],"두두물물 시다셔 잔":["약주, 청주2",1,8000],"두부토핑":["수제맥주,와인",0,0],"들깨찜":["",1,0],"디저트":["",1,0],"디저트- 유과＆ 식혜":["",1,0],"디저트-떡유과약과,식혜or차":["",1,0],"디저트-유과＆약과,식혜 또는 차":["",1,0],"레돔 로제":["수제맥주,와인",0,65000],"레돔 로제 잔":["수제맥주,와인",0,18000],"레돔 스파클링사과시드르":["수제맥주,와인",0,65000],"레돔 스파클링포도로제":["수제맥주,와인",0,65000],"레돔 시드르":["수제맥주,와인",0,65000],"레돔 시드르 잔":["수제맥주,와인",0,18000],"로할레 블랑(와이트)":["약주, 청주1",0,45000],"마늘토스트":["음료/쿠키/아이스크림",0,2000],"마른안주":["탁주",0,18000],"마주 200ml":["약주, 청주2",0,18000],"마주 병":["약주, 청주2",0,38000],"마주 잔":["약주, 청주2",0,5000],"매콤제육 비빔밥":["식사 메뉴",0,18000],"맥주":["수제맥주,와인",0,5000],"맥파이 IPA":["수제맥주,와인",1,9000],"맥파이 페이에일":["수제맥주,와인",1,9000],"맥파이 포터 500ml":["수제맥주,와인",0,9000],"맥파일 쾰쉬 500ml":["수제맥주,와인",0,9000],"멍게 비빔밥":["탁주",0,12000],"멍게 비빔밥 8000":["코스 메뉴",0,8000],"멍게 비빔밥 추가":["코스 메뉴",0,0],"멍게비빔밥":["탁주",0,18000],"멍게비빔밥 추가":["코스 메뉴",0,2000],"멍게비빔밥세트-샐러드":["코스 메뉴",0,15000],"메인-떡불고기 식사 무조림":["",1,0],"메인-무조림＆식사":["",1,0],"메인-우럭찜 식사 무조림":["",1,0],"메인식사":["",1,0],"명인안동소주":["약주, 청주1",0,9000],"모듬전":["일품 메뉴",1,42000],"모듬전 ＆ 겉절이":["수제맥주,와인",0,0],"모월 연 200ml":["약주, 청주2",0,18000],"모월 연 병":["약주, 청주2",0,40000],"모월 연 잔":["약주, 청주2",0,6000],"모월 인 200ml":["과하주,테이스팅,소주",0,38000],"모월 인 병":["과하주,테이스팅,소주",0,90000],"모월 인 잔":["과하주,테이스팅,소주",0,10000],"모월연 200ml":["약주, 청주2",0,20000],"모월연 병":["약주, 청주2",0,42000],"모월연 잔":["약주, 청주2",0,7000],"몽크 IPA 500ml":["수제맥주,와인",0,8000],"무항생제 제육덮밥":["탁주",0,15000],"무항생제 제육덮밥(배달)":["포장 메뉴",0,18000],"묵두부전":["탁주",0,15000],"묵무침":["일품 메뉴",1,25000],"문경새재페이에일 500ml":["수제맥주,와인",0,8000],"문배술 25도":["과하주,테이스팅,소주",0,19000],"문배술 40도":["과하주,테이스팅,소주",0,22000],"문배주 25도":["약주, 청주1",0,18000],"문어숙회":["일품 메뉴",0,25000],"미노리세션":["약주, 청주1",0,9000],"미노리세션 355ml":["수제맥주,와인",1,9000],"박속초무침비빔국수":["일품 메뉴",0,28000],"발사믹소스로 토핑한 뚱딴지 샐러드":["탁주",0,11000],"방목한우 사르르불고기":["수제맥주,와인",0,0],"배냉면":["탁주",0,15000],"배냉면 세트":["탁주",0,15000],"배냉면디저트세트":["코스 메뉴",0,21000],"배냉면세트":["코스 메뉴",0,18000],"배달 마늘토스트":["포장 메뉴",0,2000],"배달 초코쿠키":["포장 메뉴",0,2000],"배달팁":["포장 메뉴",0,3500],"백일홍 355ml":["수제맥주,와인",0,9000],"백일홍레드에일355ml":["약주, 청주1",0,9000],"뱅 빠시용 블랑":["약주, 청주1",0,50000],"버섯샐러드":["탁주",0,18000],"베스트하임 리슬링(와이트)":["약주, 청주1",0,55000],"별숲":["수제맥주,와인",1,9000],"병영설성사또(200ml)":["약주, 청주1",0,25000],"병영설성사또(병)":["약주, 청주1",0,70000],"병영소주 200ml":["과하주,테이스팅,소주",0,32000],"병영소주 병":["과하주,테이스팅,소주",0,80000],"병영소주 잔":["과하주,테이스팅,소주",0,8000],"병영소주(200ml)":["약주, 청주1",0,25000],"병영소주(병)":["약주, 청주1",0,70000],"보름달전":["수제맥주,와인",0,0],"보자기 2인 식사권":["코스 메뉴",0,36000],"보자기 비빔밥 추가":["코스 메뉴",1,2000],"보자기 카스텔라":["포장 메뉴",1,19800],"보자기디저트세트":["코스 메뉴",0,21000],"보자기비빔밥":["코스 메뉴",0,9000],"보자기비빔밥 & 보름달세트":["코스 메뉴",0,20000],"보자기비빔밥(배달)":["포장 메뉴",0,18000],"보자기비빔밥세트":["식사 메뉴",0,18000],"복분자음":["약주, 청주1",0,15000],"부각3종 대":["포장 메뉴",0,23000],"부각3종 소":["포장 메뉴",0,10000],"부자진 1잔":["과하주,테이스팅,소주",0,25000],"부자진 2잔":["과하주,테이스팅,소주",0,34000],"부자진 병":["과하주,테이스팅,소주",0,80000],"북촌네니아 직원식사":["코스 메뉴",0,8000],"비건 건강한 밥상":["코스 메뉴",0,35000],"비건 완전 소중한 꽃밥":["코스 메뉴",0,45000],"비건 하프 코스":["코스 메뉴",1,45000],"비건 허니 플코스":["코스 메뉴",0,50000],"비건 허니 하프 코스":["코스 메뉴",0,35000],"비건풀코스":["코스 메뉴",1,62000],"비건플코스 할인":["코스 메뉴",0,49400],"비빔밥＆계절과일샐러드":["수제맥주,와인",0,0],"비온뒤":["수제맥주,와인",1,9000],"비온뒤 골든에일":["수제맥주,와인",0,9000],"뿔소라비빔밥":["일품 메뉴",0,20000],"사과말림 (대)":["포장 메뉴",0,8500],"사과말림 (소)":["포장 메뉴",0,3800],"사과말림 ＆ 약과":["",1,0],"사과말림 한개":["",1,0],"사과한잔 500ml":["수제맥주,와인",0,8000],"사찰식배냉면":["코스 메뉴",0,12000],"사찰식배냉면 세트":["코스 메뉴",0,15000],"살사김부각":["",1,0],"삼겹항정수육간장새우":["수제맥주,와인",0,0],"삼치구이 추가":["코스 메뉴",0,10000],"새송이버섯":["포장 메뉴",0,0],"새송이버섯 부가":["포장 메뉴",0,5500],"새송이버섯 부각 (대)":["포장 메뉴",1,9500],"새송이버섯 부각 (소)":["포장 메뉴",1,4500],"새우찜":["수제맥주,와인",0,0],"샐러드":["",1,0],"생선구이":["수제맥주,와인",0,0],"생선조림":["수제맥주,와인",0,0],"생선추가":["코스 메뉴",0,10000],"생소곡주 250ml":["약주, 청주1",0,18000],"생소곡주 병":["약주, 청주1",0,45000],"서비스-마늘토스트":["추가메뉴",0,0],"서비스-식혜":["추가메뉴",0,0],"서비스-쿠키":["추가메뉴",0,0],"석로주":["약주, 청주1",0,25000],"석탄주 200ml":["약주, 청주2",0,40000],"석탄주 병":["약주, 청주2",0,95000],"석탄주 잔":["약주, 청주2",0,12000],"석탄주(미담양조)150ml":["약주, 청주1",0,30000],"석탄주(미담양조)500ml":["약주, 청주1",0,80000],"석탄주(미담양조)잔":["약주, 청주1",0,6000],"설IPA":["수제맥주,와인",0,12000],"세가지 얌전과 장김치":["",1,0],"세이브 메뉴(save menu)-단품":["탁주",0,0],"세이브 메뉴(save menu)-저녁코스":["식사 메뉴",0,0],"세이브 메뉴(save menu)-점심":["코스 메뉴",0,0],"세이브 메뉴(save menu)-코스단품":["수제맥주,와인",0,0],"세트- 대파 쌀국수":["식사 메뉴",1,28000],"세트- 도토리 온면":["식사 메뉴",0,25000],"세트-가지 냉국수":["식사 메뉴",0,26000],"세트-고추장 제육 비빔밥":["식사 메뉴",0,20000],"세트-눈개승마 나물 비빔밥":["식사 메뉴",1,26000],"세트-도토리 낸국수":["식사 메뉴",0,24000],"세트-도토리 온면":["식사 메뉴",0,24000],"세트-된장 제육 비빔밥":["식사 메뉴",1,28000],"세트-멍게 비빔밥":["식사 메뉴",1,28000],"세트-박속초무침비빔국수":["식사 메뉴",0,24000],"세트-보자기 비빔밥(점심한정)":["식사 메뉴",1,28000],"세트-채개장과 현미밥":["식사 메뉴",1,26000],"세트-황태만둣국과 현미밥":["식사 메뉴",0,23000],"소곡주 200ml":["과하주,테이스팅,소주",0,15000],"소곡주 병":["과하주,테이스팅,소주",0,45000],"소곡주 잔":["과하주,테이스팅,소주",0,5000],"소나기헬레스 500ml":["수제맥주,와인",0,8000],"소주":["수제맥주,와인",0,4000],"솔송주":["약주, 청주2",1,19000],"솔송주골드":["약주, 청주1",0,12000],"송명섭 막걸리":["탁주",0,12000],"송화디저트세트":["코스 메뉴",0,23000],"송화비빔밥":["탁주",0,18000],"수승대":["포장 메뉴",1,7000],"수잔느 로제":["약주, 청주1",0,50000],"수잔느 루즈":["약주, 청주1",0,45000],"수잔느 블랑":["약주, 청주1",0,70000],"수퍼푸드샐러드":["수제맥주,와인",0,0],"순두부":["수제맥주,와인",0,0],"순두부 or 황태탕":["수제맥주,와인",0,0],"순두부탕":["탁주",0,13000],"순두부탕(소)":["탁주",0,8000],"스텔라마리스":["일품 메뉴",0,15000],"스페셜 비건 풀코스":["코스 메뉴",0,56000],"스페셜 유기농한우 떡불코스":["코스 메뉴",0,89000],"스페셜 흑산도우럭찜 코스":["코스 메뉴",0,82000],"시드르페어링":["일품 메뉴",0,20000],"실콩과 파프리카":["탁주",0,4000],"실콩과 파프리카 2개":["탁주",0,8000],"실콩과 피망":["수제맥주,와인",0,0],"쑥 오쟁이떡":["음료/쿠키/아이스크림",0,3000],"아구수육":["일품 메뉴",0,20000],"아리아리 200ml":["약주, 청주2",1,28000],"아리아리 병":["약주, 청주2",1,45000],"아리아리 잔":["약주, 청주2",1,8000],"아미산":["포장 메뉴",1,9800],"아바이 바이젠 500ml":["수제맥주,와인",0,11000],"안동 진맥소주 병":["과하주,테이스팅,소주",1,38000],"안동 진맥소주 잔":["과하주,테이스팅,소주",1,7000],"안동소주":["과하주,테이스팅,소주",0,12000],"안주세트-모듬전":["식사 메뉴",0,35000],"안주세트-제육볶음":["식사 메뉴",0,35000],"야생버섯묵":["일품 메뉴",1,32000],"약주 2종":["코스 메뉴",1,15000],"약초맛물":["포장 메뉴",0,19800],"얌전":["",1,0],"양촌 생막걸리":["약주, 청주1",0,5000],"어스름":["수제맥주,와인",0,9000],"얼굴면(얼큰한 굴면)":["탁주",0,13000],"얼굴면(얼큰한굴면)":["코스 메뉴",0,12000],"엠에 뚜아 루즈":["약주, 청주1",0,55000],"엠에뚜아 루즈":["약주, 청주1",0,55000],"엠지오":["약주, 청주1",0,70000],"여름의 죽순":["",1,0],"여유 1잔":["과하주,테이스팅,소주",1,5000],"여유 200ml":["과하주,테이스팅,소주",1,18000],"여유 병":["과하주,테이스팅,소주",1,25000],"연엽주 200ml":["약주, 청주2",0,40000],"연엽주 병":["약주, 청주2",0,95000],"연엽주 잔":["약주, 청주2",0,12000],"영랑호 벨지안 화이트에일":["수제맥주,와인",0,11000],"예약금":["추가메뉴",1,10000],"오곡밥과 나물":["수제맥주,와인",0,0],"오메기 맑은술 200ml":["약주, 청주2",1,26000],"오메기 맑은술 병":["약주, 청주2",1,60000],"오메기 맑은술 잔":["약주, 청주2",1,8000],"오징어 땅콩":["탁주",0,10000],"와인(유기농)":["약주, 청주1",0,110000],"와인(화이트)":["약주, 청주1",0,55000],"왕교자만두":["식사 메뉴",0,4000],"왕교자찐만두":["탁주",0,5000],"우럭 1마리":["일품 메뉴",1,28000],"우럭 2마리":["일품 메뉴",1,52000],"우럭 반마리 추가":["코스 메뉴",0,23000],"우럭찜":["",1,0],"우럭찜 코스":["코스 메뉴",1,85000],"우럭찜 행복한 밥상":["코스 메뉴",0,59000],"우럭코스 할인":["코스 메뉴",0,65550],"우렁이쌀청주":["약주, 청주1",0,38000],"우렁이쌀청주 200ml":["약주, 청주2",0,20000],"우렁이쌀청주 병":["약주, 청주2",0,40000],"우렁이쌀청주 잔":["약주, 청주2",0,6000],"우리밀만두국":["코스 메뉴",0,8000],"우리밀만두국＆현미밥":["수제맥주,와인",0,0],"원 트랑슈 쉬디스트":["약주, 청주1",0,75000],"유기농 3년 간장":["포장 메뉴",1,15000],"유기농 꽃차":["음료/쿠키/아이스크림",1,5000],"유기농 단호박 식혜":["음료/쿠키/아이스크림",0,5000],"유기농 막걸리":["탁주",0,12000],"유기농 사과":["음료/쿠키/아이스크림",0,0],"유기농 식혜":["음료/쿠키/아이스크림",0,2000],"유기농 아이스크림-딸기":["음료/쿠키/아이스크림",0,4000],"유기농 아이스크림-바닐라":["음료/쿠키/아이스크림",0,4000],"유기농 아이스크림-초코":["음료/쿠키/아이스크림",0,4000],"유기농 잣 겨자 냉채":["일품 메뉴",0,25000],"유기농 채소 카레덮밥":["탁주",0,6000],"유기농 커피":["음료/쿠키/아이스크림",0,5000],"유기농 포도":["음료/쿠키/아이스크림",0,0],"유기농 한우 떡불고기":["일품 메뉴",0,58000],"유기농 한우 떡불고기 추가":["코스 메뉴",0,39500],"유기농막걸리":["약주, 청주1",0,12000],"유기농맥주":["약주, 청주1",0,9000],"유기농와인 1병특가":["수제맥주,와인",0,45000],"유기농와인 1잔":["수제맥주,와인",0,15000],"유기농한우 떡불고기 귀한밥상":["코스 메뉴",0,69000],"은하수타우트":["수제맥주,와인",0,8000],"이도 200ml":["과하주,테이스팅,소주",0,15000],"이도 25 병":["과하주,테이스팅,소주",0,30000],"이도 25 잔":["과하주,테이스팅,소주",0,4000],"이화주 140ml":["탁주",0,25000],"이화주 25ml":["약주, 청주1",0,7500],"이화주 잔":["탁주",0,7000],"일엽편주 200ml":["약주, 청주2",0,42000],"일엽편주 병":["약주, 청주2",0,75000],"일엽편주 잔":["약주, 청주2",0,12000],"입맛다심 김부각":["",1,0],"자희향 생탁수(8도)":["약주, 청주1",0,10000],"자희향국화주":["약주, 청주1",0,30000],"자희향탁주":["약주, 청주1",0,15000],"잔_레돔 시드르":["약주, 청주1",0,18000],"잔술 페어링 약주":["코스 메뉴",0,15000],"장성만리 200ml":["약주, 청주2",0,26000],"장성만리 병":["약주, 청주2",0,60000],"장성만리 잔":["약주, 청주2",0,8000],"장성만리(15도)180ml":["약주, 청주1",0,15000],"장성만리(15도)500ml":["약주, 청주1",0,35000],"장성만리(15도)잔":["약주, 청주1",0,5000],"전어 구이":["탁주",0,12000],"전어 무침":["탁주",0,18000],"전주이강주":["약주, 청주1",0,8000],"전통주 4종":["코스 메뉴",1,30000],"점심 초록여신상":["코스 메뉴",0,38000],"점심 텃밭상":["코스 메뉴",0,28000],"점심 한우불고기상":["코스 메뉴",0,55000],"점촌IPA":["수제맥주,와인",0,8000],"제육덮밥디저트세트":["코스 메뉴",0,21000],"제육볶음":["수제맥주,와인",0,0],"제주 푸른콩":["포장 메뉴",1,9800],"제주식 냉 된장국":["",1,0],"제철 파김치":["탁주",0,3000],"젠틀맨 라거 500ml":["수제맥주,와인",0,8000],"조선명란":["",1,0],"주흘바이젠 500ml":["수제맥주,와인",1,8000],"죽":["",1,0],"죽려고 350ml":["약주, 청주1",0,25000],"죽력고":["약주, 청주1",0,80000],"죽력고 잔":["약주, 청주1",0,5000],"중원당 청명주 200ml":["약주, 청주2",0,20000],"중원당 청명주 병":["약주, 청주2",0,32000],"중원당 청명주 잔":["약주, 청주2",0,6000],"쥬스 단품-감귤":["포장 메뉴",0,2000],"쥬스 단품-배토라지":["포장 메뉴",0,2000],"쥬스 단품-사과":["포장 메뉴",0,2000],"쥬스 단품-오미자":["포장 메뉴",0,2000],"쥬스 단품-유자":["포장 메뉴",0,2000],"쥬스 단품-포도":["포장 메뉴",0,2000],"쥬스 단품-한라봉":["포장 메뉴",0,2000],"쥬스- 작은컵":["음료/쿠키/아이스크림",0,3000],"쥬스-감귤":["음료/쿠키/아이스크림",0,0],"쥬스-배":["음료/쿠키/아이스크림",0,0],"쥬스-배토라지":["음료/쿠키/아이스크림",0,0],"쥬스-오미자":["음료/쿠키/아이스크림",0,0],"쥬스-컵":["음료/쿠키/아이스크림",0,8000],"쥬스-포도":["음료/쿠키/아이스크림",0,0],"쥬스-한라봉":["음료/쿠키/아이스크림",0,0],"쥬스단품-배즙":["포장 메뉴",0,2000],"즈므블랑 500ml":["수제맥주,와인",0,9000],"즈므블랑355ml":["약주, 청주1",0,9000],"증류주 2종":["코스 메뉴",1,23000],"지란지교 200ml":["약주, 청주2",1,26000],"지란지교 병":["약주, 청주2",1,60000],"지란지교 잔":["약주, 청주2",1,8000],"진도홍주 250ml":["과하주,테이스팅,소주",0,30000],"진도홍주 잔":["과하주,테이스팅,소주",0,9000],"진도홍주(잔)":["약주, 청주1",0,6000],"진도홍주250ml":["약주, 청주1",0,30000],"진맥 53 1잔":["과하주,테이스팅,소주",0,28000],"진맥 53 2잔":["과하주,테이스팅,소주",0,36000],"진맥 53 병":["과하주,테이스팅,소주",0,100000],"진맥소주 병":["과하주,테이스팅,소주",0,38000],"진맥소주 잔":["과하주,테이스팅,소주",0,12000],"찬란한 고추잡채(꽃빵 4개)":["일품 메뉴",1,38000],"찬란한고추잡채":["",1,0],"채개장":["일품 메뉴",1,28000],"채개장 밀키트":["일품 메뉴",1,15000],"채소개장":["탁주",0,10000],"채소찜":["",1,0],"천연소다-레몬아미":["음료/쿠키/아이스크림",1,8000],"천연소다-오디리셔스":["음료/쿠키/아이스크림",0,6500],"천연소다-오미자마마":["음료/쿠키/아이스크림",1,8000],"청초호 콜든에일 500ml":["수제맥주,와인",0,11000],"청혼레드 병":["과하주,테이스팅,소주",1,38000],"청혼레드 잔":["과하주,테이스팅,소주",1,7000],"초록섬 200ml":["탁주",0,25000],"초록섬 375ml":["탁주",0,38000],"초록섬 잔":["탁주",0,3000],"초록여신":["코스 메뉴",0,35000],"초록여신상":["코스 메뉴",0,37000],"추가-새우장":["탁주",0,12000],"추가-수육":["탁주",0,10000],"추사 40 1잔":["과하주,테이스팅,소주",1,20000],"추사 40 2잔":["과하주,테이스팅,소주",0,28000],"추사 40 병":["과하주,테이스팅,소주",1,60000],"추석특선코스":["코스 메뉴",0,32000],"친환경쥬스 사과":["음료/쿠키/아이스크림",0,8000],"코르키지":["수제맥주,와인",0,15000],"코스-가벼운 초록 꽃밥":["코스 메뉴",0,26500],"코스-완전 소중한 꽃밥":["코스 메뉴",0,36000],"코스용 비빔밥":["수제맥주,와인",0,0],"콜키지":["추가메뉴",1,20000],"콤부차":["음료/쿠키/아이스크림",1,9000],"콤부차-리치＆로즈":["음료/쿠키/아이스크림",0,8000],"콤부차-불랙카란트":["음료/쿠키/아이스크림",0,8000],"콤부차-카다멍,배":["음료/쿠키/아이스크림",0,8000],"콤부차-파인애플":["음료/쿠키/아이스크림",0,8000],"쿠키":["음료/쿠키/아이스크림",0,2000],"텃밭상-나물밥":["과하주,테이스팅,소주",0,0],"텃밭상-멍게비빔밥":["과하주,테이스팅,소주",0,0],"텃밭상-보자기":["코스 메뉴",0,0],"텃밭상-송화비빔밥":["과하주,테이스팅,소주",0,0],"토종콩 청국장 살사 김부각":["일품 메뉴",0,15000],"통가지한우스테이크":["",1,0],"통영멍게비빔밥(배달)":["포장 메뉴",0,13000],"폼생퐁주 200ml":["과하주,테이스팅,소주",1,22000],"폼생퐁주 잔":["과하주,테이스팅,소주",1,6000],"풀려라 나의꿈":["과하주,테이스팅,소주",0,12000],"풀풀 세종":["수제맥주,와인",0,9000],"풍정사계 200ml":["과하주,테이스팅,소주",0,25000],"풍정사계 하 병":["과하주,테이스팅,소주",0,55000],"풍정사계 하 잔":["과하주,테이스팅,소주",0,8000],"필스너 체코":["약주, 청주1",0,6500],"하슬라 IPA 500ml":["수제맥주,와인",1,9000],"하슬라ipa355ml":["약주, 청주1",0,9000],"하프코스":["일품 메뉴",0,30000],"한산소곡주":["약주, 청주1",0,20000],"한영석 200ml":["약주, 청주2",1,28000],"한영석 병":["약주, 청주2",1,45000],"한영석 잔":["약주, 청주2",1,8000],"한우 떡불고기":["일품 메뉴",0,35000],"한우 떡불고기(점심특선)":["탁주",0,33000],"한우구이":["코스 메뉴",1,0],"한우구이 160g":["일품 메뉴",1,120000],"한우구이 코스":["코스 메뉴",1,120000],"한우떡불고기":["",1,0],"한우불고기":["수제맥주,와인",0,0],"한우스테이크":["탁주",0,49000],"한우코스 할인":["코스 메뉴",0,80750],"할인-1000원":["포장 메뉴",0,-1000],"해창 생 막걸리 6도":["탁주",1,12000],"해창 생 막걸리 9도":["탁주",1,18000],"해창 生 막걸리 12도":["수제맥주,와인",0,22000],"해창 生 막걸리 6도":["수제맥주,와인",0,11000],"해창 生 막걸리 9도":["수제맥주,와인",0,14000],"해페바이젠 둔켈":["약주, 청주1",0,10000],"허니 독주 테이스팅":["코스 메뉴",0,15000],"허니 떡불고기 할인":["코스 메뉴",0,37050],"허니 전통주,약주 테이스팅":["코스 메뉴",0,15000],"허니위크 떡세트":["코스 메뉴",0,18000],"헤페바이스":["약주, 청주1",0,9000],"헤페바이젠 로즈복":["약주, 청주1",0,10000],"현미밥 추가 - 우리밀 만두국용":["코스 메뉴",0,1000],"현미밥&국":["",1,0],"현미밥＆국":["수제맥주,와인",0,0],"호박식혜 병":["포장 메뉴",0,10000],"호산춘 (잔)":["약주, 청주1",0,5000],"호산춘 1잔":["과하주,테이스팅,소주",0,5000],"호산춘 200ml":["약주, 청주2",0,25000],"호산춘 250ml(7잔)":["과하주,테이스팅,소주",0,30000],"호산춘 병":["약주, 청주2",0,70000],"호산춘 잔":["약주, 청주2",0,6000],"호산춘250ml":["약주, 청주1",0,25000],"호산춘700ml(병)":["약주, 청주1",0,63000],"홍가리비찜":["수제맥주,와인",0,0],"화사한채소찜":["",1,0],"황태만두국":["탁주",0,15000],"황태만두국디저트세트":["코스 메뉴",0,21000],"황태별미 비빔 국수":["일품 메뉴",0,20000],"황태별미두부면":["일품 메뉴",0,22000],"황태별미두부면(배달)":["포장 메뉴",0,13000],"황태별미면":["일품 메뉴",0,25000],"황태별미비빔밥(배달)":["포장 메뉴",0,12000],"황태탕":["일품 메뉴",1,25000],"황태탕(소)":["탁주",0,10000],"후식":["",1,0],"후식 아이스크림/음료":["",1,0],"후식-식혜":["과하주,테이스팅,소주",0,0],"후식-아이스크림":["과하주,테이스팅,소주",0,0],"후식-홍시 서비스":["과하주,테이스팅,소주",0,0],"흑산도 우럭찜":["일품 메뉴",0,48000],"흑산도 우럭찜 추가":["코스 메뉴",0,35000],"흑산도우럭찜":["일품 메뉴",0,35000],"흑산도우럭찜(小)":["탁주",0,32000],"희양산 막걸리":["탁주",1,12000]};
@@ -20870,9 +20885,10 @@ function pidaGuessCat(nm){nm=String(nm||"");
   if(/쥬스|주스|에이드|차$|꽃차|커피|라떼|아메리카노|식혜|수정과|콜라|사이다|탄산|우롱|오미자|매실|음료|병$/.test(nm))return "음료";
   if(/^세트|비빔밥|국수|정식|덮밥|밥상|솥밥|면$|냉면/.test(nm))return "식사 메뉴";
   return "일품 메뉴";}
-function pidaCat(nm){const p=(window.__pida.posItems||PIDA_POS)[nm];return (window.__pida.cats||{})[nm]||(p&&p[0])||pidaGuessCat(nm);}
-function pidaCatSrc(nm){const p=(window.__pida.posItems||PIDA_POS)[nm];return (window.__pida.cats||{})[nm]?"직접":(p&&p[0])?"포스":"짐작";}
+function pidaCat(nm){if(window.__pidaCtx==="mk"&&!(window.__pida.cats||{})[nm])return mkGuessCat(nm);const p=pidaPos()[nm];return (window.__pida.cats||{})[nm]||(p&&p[0])||pidaGuessCat(nm);}
+function pidaCatSrc(nm){const p=pidaPos()[nm];return (window.__pida.cats||{})[nm]?"직접":(p&&p[0])?"포스":"짐작";}
 async function pidaLoad(){
+  if(window.__pidaCtx!=="pida"){await mkposLoad();return;}
   const P=window.__pida;if(P.loaded||P.loading)return;P.loading=true;
   try{
     if(!IS_DEMO){
@@ -20994,11 +21010,13 @@ const pidaWd=(date)=>"일월화수목금토"[new Date(date+"T00:00:00").getDay()
 /* ---------- 화면 ---------- */
 window.pidaSet=function(k,v){window.__pida.ui[k]=v;if(k==="per")window.__pida.ui.item="";renderPida();};
 async function renderPida(){
-  const el=document.getElementById("tab-pida");if(!el)return;
+  const el=pidaEl();if(!el)return;
+  for(const c in PCTX){if(c!==window.__pidaCtx){const o=document.getElementById(PCTX[c].el);if(o&&o.innerHTML)o.innerHTML="";}} /* v637: 같은 id가 겹치지 않게 다른 탭 화면은 비움 */
   const P=window.__pida;
-  if(!P.loaded){el.innerHTML='<div class="loading"><span class="spin"></span><br>꽃밥에피다 포스 자료를 불러오는 중…</div>';await pidaLoad();if(!P.loaded){el.innerHTML=`<div class="card">불러오기 실패: ${esc(P.err||"")} <button class="btn btn-sm" onclick="window.__pida.err='';renderPida()">다시 시도</button></div>`;return;}}
+  const CX=PCTX[window.__pidaCtx],mkx=window.__pidaCtx!=="pida";
+  if(!P.loaded){el.innerHTML='<div class="loading"><span class="spin"></span><br>'+CX.name+' 포스 자료를 불러오는 중…</div>';await pidaLoad();if(window.__pida!==P&&mkx)return renderPida();if(!P.loaded){el.innerHTML=`<div class="card">불러오기 실패: ${esc(P.err||"")} <button class="btn btn-sm" onclick="window.__pida.err='';renderPida()">다시 시도</button></div>`;return;}}
   const isAd=S.user&&S.user.role==="admin";const U=P.ui;
-  const views=[["dash","대시보드"],["trend","매출 추이"],["month","일별 매출"],["item","상품판매별"],["time","판매시간별"],["report","월간 보고서"]].concat(isAd?[["catset","분류 설정"],["up","파일 넣기 · 빠진 날"]]:[]);
+  const views=[["dash","대시보드"],["trend","매출 추이"],["month","일별 매출"],["item","상품판매별"],["time","판매시간별"],["report","월간 보고서"]].concat(mkx?[["up",isAd?"파일 넣기 · 구분":"자료 · 구분"]]:isAd?[["catset","분류 설정"],["up","파일 넣기 · 빠진 날"]]:[]);
   if(U.view==="cat")U.view="item"; /* v520: 분류 탭은 상품판매별(분류별 소계)과 겹쳐서 뺌 */
   if(U.view==="cmp")U.view="trend";
   if(U.view==="day"||U.view==="gap")U.view=U.view==="gap"&&isAd?"up":"month"; /* v519: 일별은 기간별 매출(일 단위)로, 빠진 날 확인은 파일 넣기로 합침 */
@@ -21011,6 +21029,7 @@ async function renderPida(){
     <input type="file" multiple accept=".xlsx,.xls,.html" onchange="pidaPick(this)">
     <div class="footnote" style="margin-top:6px">한 번 넣으면 이 탭(대시보드·매출 추이·일별 매출·상품판매별…)과 매출현황 › 피다 탭에 같이 들어가요. 2015년 12월부터 전부 다시 넣으려면 파일을 <b>한꺼번에 모두 선택</b>하세요 — 같은 날이 두 파일에 겹쳐도 두 번 더해지지 않아요(나중 파일 기준). 넣고 나면 바로 아래 <b>빠진 날 확인</b>에서 빠진 날짜를 볼 수 있어요.</div>
     ${pidaCoverHtml()}${pidaYms().some(k=>(pidaMonthState(k)||{}).part)?'<div class="footnote" style="margin-top:4px"><span style="color:#c2410c;font-weight:700">~N일</span> = 그 날짜까지만 들어간 달(진행 중이던 달). 달이 끝나면 <b>1일~말일</b>로 다시 받아 넣으면 ✓로 바뀌어요.</div>':""}</div>`;
+  if(mkx&&(U.view==="up"||!pidaYms().length)){el.innerHTML=tabs+mkposUpHtml();return;}
   if(!pidaYms().length){el.innerHTML=tabs+(isAd?upCard:'<div class="card"><div class="hint" style="padding:14px">아직 자료가 없어요.</div></div>');return;}
   const perSel=U.view!=="dash"?"":`<select class="ctl" onchange="pidaSet('per',this.value)">${PER.map(([k,n])=>`<option value="${k}" ${k===U.per?"selected":""}>${n}</option>`).join("")}</select>`;
   let body="";
@@ -21021,11 +21040,158 @@ async function renderPida(){
   else{pidaRangeInit();const L=pidaRangeDays();
     body=pidaRangeBar(U.view==="item",U.view==="month"||U.view==="trend",U.view==="time")+(!L.length?'<div class="card"><div class="hint" style="padding:14px">고른 기간에 포스 자료가 없어요. 날짜를 바꿔보세요.</div></div>':
       U.view==="day"?pidaDayHtml(L):U.view==="month"?pidaPeriodHtml(L):U.view==="trend"?pidaTrendHtml(L):U.view==="time"?pidaTimeHtml(L):U.view==="item"?pidaItemHtml(L):pidaCatHtml(L));}
-  el.innerHTML=tabs+`<div class="card" style="padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b style="font-size:16px">🍽 꽃밥에피다 (인사동)</b><span class="unit">포스 일일매출상세내역 기준 · 부가세 포함</span>${perSel}</div>`+body;
+  el.innerHTML=tabs+`<div class="card" style="padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b style="font-size:16px">${CX.title}</b><span class="unit">${CX.sub}</span>${perSel}</div>`+body;
+  if(mkx){el.innerHTML=el.innerHTML.replace(/꽃밥에피다/g,CX.name);el.querySelectorAll(".pida-mk-hide").forEach(x=>x.remove());}
   pidaApplySorts();
   if(U.view==="dash")pidaDashCharts(pidaSel(U.per));
 }
-RENDERERS.pida=renderPida;
+RENDERERS.pida=()=>{window.__pidaCtx="pida";return renderPida();};
+RENDERERS.mkpos=()=>{window.__pidaCtx="mk";return renderPida();};
+RENDERERS.bjpos=()=>{window.__pidaCtx="bj";return renderPida();};
+/* ===== v637: 꽃밥마켓 · 보자기꽃밥 탭 — 꽃밥에피다 탭과 같은 화면 (마켓 오케이포스 자료)
+   영수증별상세현황(7일씩 여러 개) = 일별·품목·시간대 · 카드승인현황(한 달) = 카드 · 회원구매현황(한 달, 전체 회원) = 기타(외상·포인트)
+   품목으로 마켓 / 보자기(식당) 구분: 상품코드 0021xx · 이름이 '보자기)'로 시작 · 구분 설정에서 직접 바꾼 것 ===== */
+window.__mkpos=window.__mkpos||{loaded:false,loading:false,raw:{},kio:{},cpe:{},card:{},mem:{},cfg:{bj:{}},pc:{}};
+const MK_CATS=["채소","과일","정육·계란","수산·건어물","쌀·잡곡·떡","장류·양념","가공·간식","음료·차","주류","생활·포장","기타"];
+function mkGuessCat(nm){nm=String(nm||"");
+  if(/봉투|신문지백|리본|그릇|쇼핑백|가방|타올|수세미|비누|보냉|아이스팩/.test(nm))return "생활·포장";
+  if(/\(\d+(\.\d+)?\s*(도|%)\)|막걸리|맥주|라거|에일|와인|소주|청주|약주|증류|탁주|브루|하이볼|사케/.test(nm))return "주류";
+  if(/김치|장아찌|반찬|두부|만두|즙|부각|과자|유과|약과|한과|쿠키|빵|베이글|잼|초콜릿|견과|칩|떡볶이|어묵|묵\*|누룽지|미숫가루|강정|조림|볶음/.test(nm))return "가공·간식";
+  if(/간장|된장|고추장|청국장|식초|소금|참기름|들기름|액젓|양념|소스|조청|꿀|올리고당|설탕|고춧가루|쌈장|맛술|육수/.test(nm))return "장류·양념";
+  if(/주스|쥬스|음료|샘물|생수|티백|커피|두유|우유|요거트|요구르트|에이드|아미\*|식혜|수정과|꽃차|녹차|홍차|보리차|콤부차/.test(nm))return "음료·차";
+  if(/한우|한돈|돼지|목살|삼겹|불고기|닭|오리|유정란|계란|달걀|등심|안심|갈비|사태|우둔|양지|정육|베이컨|소시지|햄|앞다리|뒷다리|항정|차돌/.test(nm))return "정육·계란";
+  if(/김\*|도시락김|재래김|파래김|멸치|새우|오징어|고등어|미역|다시마|굴비|명태|황태|전복|조기|갈치|꼬막|굴\*|낙지|문어|매생이|톳/.test(nm))return "수산·건어물";
+  if(/쌀|현미|찹쌀|보리|잡곡|귀리|떡|당면|국수|밀가루|부침가루|수수|기장|율무|오트/.test(nm))return "쌀·잡곡·떡";
+  if(/사과|배\*|키위|귤|딸기|포도|샤인|복숭아|자두|곶감|단감|홍시|토마토|바나나|레몬|오렌지|블루베리|참외|수박|한라봉|레드향|천혜향|대추|밤\*|무화과|체리|자몽|망고|멜론|석류/.test(nm))return "과일";
+  if(/상추|깻잎|고추|애호박|호박|감자|고구마|양파|대파|쪽파|마늘|생강|당근|무\*|배추|양배추|브로콜리|버섯|시금치|오이|가지|파프리카|나물|방풍|부추|미나리|숙주|쑥|달래|냉이|우엉|연근|도라지|더덕|채소|쌈|케일|비트|토란|열무|얼갈이|청경채|샐러드|아욱|근대|콜라비|비름|고사리|취\*|양상추|피망|셀러리|루꼴라/.test(nm))return "채소";
+  return "기타";}
+function mkposIsBj(code,name){const o=(window.__mkpos.cfg.bj||{})[code||("NM:"+name)];if(o!=null)return !!o;return (/^0021\d\d$/.test(String(code||""))&&!/[*_]/.test(String(name||"")))||/^보자기\)/.test(String(name||"").trim());} /* 0021xx 중 '이름*용량_제조사' 꼴은 마켓 상품 (예: 리뷰용_김부각*24g) */
+function mkposYmd(v){if(typeof v==="string"&&/^\d{5}(\.\d+)?$/.test(v.trim()))v=Number(v);if(v instanceof Date)return v.getFullYear()+"-"+String(v.getMonth()+1).padStart(2,"0")+"-"+String(v.getDate()).padStart(2,"0");
+  if(typeof v==="number"&&v>20000){const d=new Date(Math.round((v-25569)*86400000));return d.toISOString().slice(0,10);}
+  const m=String(v||"").match(/(\d{4})[-.\/](\d{1,2})[-.\/](\d{1,2})/);return m?m[1]+"-"+m[2].padStart(2,"0")+"-"+m[3].padStart(2,"0"):"";}
+const mkNum=v=>{if(typeof v==="number")return v;const t=String(v==null?"":v).replace(/[,\s원]/g,"");const n=Number(t);return isNaN(n)?0:n;};
+/* 파일 종류 알아보기 → {kind, days:{YYYY-MM-DD: ...}} */
+function mkposKind(aoa){
+  for(let i=0;i<Math.min(aoa.length,12);i++){const H=(aoa[i]||[]).map(x=>String(x==null?"":x).replace(/\s/g,""));
+    if(H.includes("영수증번호")&&H.includes("상품명")&&H.includes("실매출액"))return {kind:"detail",hi:i,H};
+    if(H[0]==="No."&&H.includes("매입사")&&H.includes("승인금액"))return {kind:"card",hi:i,H};
+    if(H.includes("회원명")&&H.includes("매출일자")&&H.includes("기타"))return {kind:"mem",hi:i,H};
+    if(H.includes("주문일")&&H.includes("주문상태")&&H.includes("결제금액(원)"))return {kind:"kiosk",hi:i,H};
+    if(H.includes("일자")&&H.includes("주문번호")&&H.includes("상세내역")&&H.includes("주문금액"))return {kind:"cpe",hi:i,H};}
+  return null;}
+window.mkposKindAoa=function(aoa){const k=mkposKind(aoa);return k?k.kind:null;};
+function mkposParse(aoa){const K=mkposKind(aoa);if(!K)return null;const H=K.H,C=n=>H.indexOf(n);const out={kind:K.kind,days:{}};
+  if(K.kind==="detail"){const cD=C("매출일자"),cP=C("포스번호"),cR=C("영수증번호"),cT=C("결제시각"),cC=C("상품코드"),cN=C("상품명"),cQ=C("수량"),cA=C("실매출액"),cDc=C("할인액");
+    let d="",p="",r="",cur=null;
+    for(let i=K.hi+1;i<aoa.length;i++){const row=aoa[i]||[];if(String(row[0]||"").trim()==="합계")break;
+      const d0=mkposYmd(row[cD]);if(d0)d=d0;const p0=String(row[cP]||"").trim();if(p0)p=p0;const r0=String(row[cR]||"").trim();
+      const nm=String(row[cN]||"").trim();if(!d||!nm)continue;
+      if(r0&&(r0!==r||!cur||d0)){r=r0;const t=String(row[cT]||"").trim().replace(/:/g,"").slice(0,6);cur=[p,r,t,[]];(out.days[d]=out.days[d]||[]).push(cur);}
+      if(!cur)continue;cur[3].push([String(row[cC]||"").trim(),nm,mkNum(row[cQ]),mkNum(row[cA]),cDc>=0?mkNum(row[cDc]):0]);}
+  }else if(K.kind==="kiosk"){ /* 셀버스 › 주문정산관리 › 주문관리 — 주문 줄 아래에 메뉴 줄 */
+    const cD=C("주문일"),cS=C("주문상태"),cP=C("결제타입"),cA=C("결제금액(원)"),cO=C("주문번호");let cur=null,sub=null;
+    for(let i=K.hi+1;i<aoa.length;i++){const row=aoa[i]||[];const a0=String(row[0]==null?"":row[0]).trim();
+      if(/^\d+$/.test(a0)&&String(row[cD]||"").trim()){cur=null;sub=null;if(String(row[cS]||"").trim()!=="완료")continue;
+        const dt=String(row[cD]).trim();const d=mkposYmd(dt);if(!d)continue;const tm=(dt.match(/(\d{1,2}):(\d{2}):?(\d{2})?/)||[]);
+        cur=[String(row[cO]||"").trim(),tm.length?tm[1].padStart(2,"0")+tm[2]+(tm[3]||"00"):"",/신용카드/.test(String(row[cP]||""))?"c":"o",mkNum(row[cA]),[]];(out.days[d]=out.days[d]||[]).push(cur);continue;}
+      const h=row.map(x=>String(x==null?"":x).replace(/\s/g,""));if(h.includes("메뉴명")){sub={n:h.indexOf("메뉴명"),q:h.indexOf("수량"),dc:h.indexOf("할인금액(원)"),a:h.indexOf("상품금액(원)")};continue;}
+      const nm0=sub?String(row[sub.n]==null?"":row[sub.n]).trim():"";if(cur&&sub&&nm0){cur[4].push([nm0.split(" - ")[0].trim(),mkNum(row[sub.q]),mkNum(row[sub.a]),sub.dc>=0?mkNum(row[sub.dc]):0]);}}
+  }else if(K.kind==="cpe"){ /* 쿠팡이츠 주문내역 — 주문금액 기준 (매출확정과 같음) · 메뉴 금액은 주문금액을 수량대로 나눈 값 */
+    const cD=C("일자"),cT=C("시간"),cO=C("주문번호"),cI=C("상세내역"),cA=C("주문금액"),cY=C("거래유형");
+    for(let i=K.hi+1;i<aoa.length;i++){const row=aoa[i]||[];const d=mkposYmd(row[cD]);if(!d)continue;const amt=mkNum(row[cA]);const sg=String(row[cY]||"").trim()==="취소"?-1:1;
+      let tv=row[cT],t="";if(typeof tv==="number"){const fr=tv%1,sec=Math.round(fr*86400);t=String(Math.floor(sec/3600)).padStart(2,"0")+String(Math.floor(sec%3600/60)).padStart(2,"0")+"00";}else{const m=String(tv||"").match(/(\d{1,2}):(\d{2})/);if(m)t=m[1].padStart(2,"0")+m[2]+"00";}
+      const its=[];for(let pc of String(row[cI]||"").split(",")){pc=pc.trim();if(!pc)continue;let n=1;const xm=pc.match(/\s*[xX×]\s*(\d+)\s*$/);if(xm){n=Number(xm[1]);pc=pc.replace(/\s*[xX×]\s*\d+\s*$/,"").trim();}its.push([pc,sg*n,0,0]);}
+      const qn=its.reduce((a,x)=>a+Math.abs(x[1]),0)||1;let rest=amt;its.forEach((x,j)=>{const a=j===its.length-1?rest:Math.round(amt*Math.abs(x[1])/qn);x[2]=a;rest-=a;});
+      (out.days[d]=out.days[d]||[]).push([String(row[cO]||"").trim(),t,"o",amt,its]);}
+  }else if(K.kind==="card"){const cD=C("영업일자"),cP=C("포스번호"),cR=C("영수증번호"),cA=C("승인금액");
+    for(let i=K.hi+1;i<aoa.length;i++){const row=aoa[i]||[];if(!/^\d+$/.test(String(row[0]||"").trim()))continue;const d=mkposYmd(row[cD]);if(!d)continue;
+      const k=String(row[cP]||"").trim()+"|"+String(row[cR]||"").trim();const o=out.days[d]=out.days[d]||{};o[k]=(o[k]||0)+mkNum(row[cA]);}
+  }else{const cD=C("매출일자"),cE=C("기타");
+    for(let i=K.hi+1;i<aoa.length;i++){const row=aoa[i]||[];if(!/^\d+$/.test(String(row[0]||"").trim()))continue;const d=mkposYmd(row[cD]);if(!d)continue;out.days[d]=(out.days[d]||0)+mkNum(row[cE]);}}
+  return out;}
+async function mkposAoa(f){const buf=await f.arrayBuffer();const t0=new TextDecoder("utf-8").decode(buf.slice(0,200));
+  if(/^\s*<\?xml|<Workbook/.test(t0)||(()=>{const h=new Uint8Array(buf.slice(0,4));return (h[0]===0x50&&h[1]===0x4B)||(h[0]===0xD0&&h[1]===0xCF);})()){
+    await loadScript("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js");const wb=XLSX.read(new Uint8Array(buf),{type:"array"});
+    return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:"",raw:true});}
+  return pidaAoa(f);}
+window.mkposAoa=mkposAoa;
+async function mkposLoad(force){const X=window.__mkpos;if((X.loaded&&!force)||X.loading)return;X.loading=true;
+  try{if(!IS_DEMO){const snap=await fsCol("mkposDetail").get();X.raw={};X.card={};X.mem={};
+      X.kio={};X.cpe={};snap.forEach(d=>{const v=d.data()||{};const id=d.id;if(id==="cfg"){X.cfg=Object.assign({bj:{}},v);}else if(/^raw_/.test(id))X.raw[id.slice(4)]=v;else if(/^card_/.test(id))X.card[id.slice(5)]=v;else if(/^kio_/.test(id))X.kio[id.slice(4)]=v;else if(/^cpe_/.test(id))X.cpe[id.slice(4)]=v;else if(/^mem_/.test(id))X.mem[id.slice(4)]=v;});}
+    X.loaded=true;X.pc={};mkposBuild();}catch(e){console.error(e);X.err=e.message||String(e);}
+  X.loading=false;}
+function mkposDayRows(ym,dd,src){const X=window.__mkpos;src=src||"raw";const k=src+ym+dd;if(X.pc[k])return X.pc[k];const s=((X[src][ym]||{}).days||{})[dd];let v=[];try{v=s?JSON.parse(s):[];}catch(e){}X.pc[k]=v;return v;}
+/* 날짜별 → 꽃밥에피다 탭과 같은 달 문서 {days:{dd:[영수증,영수증,현금,카드,기타,합계,할인]}, hours, dh, items, di} — 마켓·보자기 둘 다 */
+function mkposBuild(){const X=window.__mkpos;const out={mk:{},bj:{}};
+  for(const ym of [...new Set(Object.keys(X.raw).concat(Object.keys(X.kio),Object.keys(X.cpe)))].sort()){const days=Object.assign({},(X.cpe[ym]||{}).days||{},(X.kio[ym]||{}).days||{},(X.raw[ym]||{}).days||{});const cardD=(X.card[ym]||{}).d||null,memD=(X.mem[ym]||{}).d||null;
+    const M={mk:{ym,days:{},hours:{},items:[],di:{},dh:{},_ix:{},noCard:!cardD,noMem:!memD},bj:{ym,days:{},hours:{},items:[],di:{},dh:{},_ix:{},noCard:!cardD,noMem:!memD}};
+    for(const dd of Object.keys(days).sort()){const R=mkposDayRows(ym,dd);const cd=cardD&&cardD[dd]||{};const used=new Set();
+      const V={mk:[0,0,0,0,0,0,0],bj:[0,0,0,0,0,0,0]},Hh={mk:{},bj:{}},It={mk:{},bj:{}};
+      for(const [p,r,t,L] of R){const s={mk:0,bj:0},dc={mk:0,bj:0};
+        for(const [c,n,q,a,d] of L){const b=mkposIsBj(c,n)?"bj":"mk";s[b]+=a;dc[b]+=d;const x=It[b][n]=It[b][n]||[0,0];x[0]+=q;x[1]+=a;}
+        const tot=s.mk+s.bj;const ck=p+"|"+r;const card=cd[ck]||0;if(cd[ck]!=null)used.add(ck);
+        const cb=tot?Math.round(card*s.bj/tot):0,cm=card-cb;const h=String(+(t||"0").slice(0,2));
+        for(const b of ["mk","bj"]){if(!L.some(l=>(mkposIsBj(l[0],l[1])?"bj":"mk")===b))continue;const v=V[b];v[0]++;v[1]++;v[3]+=b==="mk"?cm:cb;v[5]+=s[b];v[6]+=dc[b];
+          const hh=Hh[b][h]=Hh[b][h]||[0,0];hh[0]++;hh[1]+=s[b];}}
+      for(const k in cd)if(!used.has(k))V.mk[3]+=cd[k]; /* 영수증을 못 찾은 카드 → 마켓 */
+      const KB={c:0,o:0,a:0,dc:0};for(const [no,t,py,amt,L] of mkposDayRows(ym,dd,"kio").concat(mkposDayRows(ym,dd,"cpe"))){const v=V.bj;v[0]++;v[1]++;v[5]+=amt;KB[py]+=amt;KB.a+=amt;let dc=0;
+        for(const [n,q,a,d] of L){const x=It.bj[n]=It.bj[n]||[0,0];x[0]+=q;x[1]+=a;dc+=d;}v[6]+=dc;const h=String(+(t||"0").slice(0,2));const hh=Hh.bj[h]=Hh.bj[h]||[0,0];hh[0]++;hh[1]+=amt;}
+      const oth=memD?Math.round(memD[dd]||0):0;
+      const bjPos=V.bj[5]-KB.a; /* 보자기 중 마켓포스분 */
+      if(cardD){V.mk[4]=oth;V.mk[2]=V.mk[5]-V.mk[3]-V.mk[4];V.bj[2]=bjPos-V.bj[3];}
+      else{V.mk[4]=V.mk[5];V.mk[3]=0;V.mk[2]=0;V.bj[4]=bjPos;V.bj[3]=0;V.bj[2]=0;} /* 카드승인현황이 없는 달 = 결제수단 모름 → 기타 */
+      V.bj[3]+=KB.c;V.bj[4]+=KB.o; /* 키오스크: 신용카드 = 카드, 간편결제 = 기타 */
+      for(const b of ["mk","bj"]){if(!V[b][0])continue;const D=M[b];D.days[dd]=V[b].map(v=>Math.round(v));const dh={};
+        for(const h in Hh[b]){dh[h]=Hh[b][h].map(v=>Math.round(v));const H=D.hours[h]=D.hours[h]||[0,0];H[0]+=Hh[b][h][0];H[1]+=Hh[b][h][1];}D.dh[dd]=dh;
+        const a=[];for(const n in It[b]){let i=D._ix[n];if(i==null){i=D.items.length;D.items.push(n);D._ix[n]=i;}a.push(i,Math.round(It[b][n][0]*100)/100,Math.round(It[b][n][1]));}if(a.length)D.di[dd]=a;}}
+    for(const b of ["mk","bj"]){const D=M[b];delete D._ix;for(const h in D.hours)D.hours[h]=D.hours[h].map(v=>Math.round(v));if(Object.keys(D.days).length)out[b][ym]=D;}}
+  const S0=window.__pidaS;
+  for(const b of ["mk","bj"]){const o=S0[b]=S0[b]||{ui:{view:"dash",per:"",q:"",item:""}};o.M=out[b];o.loaded=true;o.loading=false;o.posItems={};o.cats=(X.cfg["cats_"+b])||{};o.stop=(X.cfg["stop_"+b])||{};}
+}
+async function mkposSaveCfg(){if(IS_DEMO)return;try{await fsCol("mkposDetail").doc("cfg").set(JSON.parse(JSON.stringify(window.__mkpos.cfg)));}catch(e){console.error(e);toast("저장 실패: "+(e.message||e),true);}}
+/* 파일 넣기 — 매출현황 › 마켓·보자기, 꽃밥마켓·보자기꽃밥 탭, 매출확정(카드승인현황·회원구매현황) 어디서 넣어도 같은 곳에 */
+async function mkposIngest(parsed,quiet){const X=window.__mkpos;await mkposLoad();const tch={raw:new Set(),kio:new Set(),cpe:new Set(),card:new Set(),mem:new Set()};const msg=[];
+  for(const P of parsed){if(!P)continue;const n=Object.keys(P.days).length;if(!n)continue;
+    for(const d of Object.keys(P.days)){const ym=d.slice(2,4)+d.slice(5,7),dd=d.slice(8,10);
+      if(P.kind==="detail"||P.kind==="kiosk"||P.kind==="cpe"){const src=P.kind==="kiosk"?"kio":P.kind==="cpe"?"cpe":"raw";const o=X[src][ym]=X[src][ym]||{ym,days:{}};o.days[dd]=JSON.stringify(P.days[d]);delete X.pc[src+ym+dd];tch[src].add(ym);}
+      else{const key=P.kind;const o=X[key][ym]=X[key][ym]||{ym,d:{}};o.d[dd]=P.days[d];tch[key].add(ym);}}
+    const ds=Object.keys(P.days).sort();msg.push(({detail:"영수증별상세",kiosk:"키오스크 주문관리",cpe:"쿠팡이츠 주문내역",card:"카드승인현황",mem:"회원구매현황"})[P.kind]+" "+ds[0].slice(5).replace("-","/")+"~"+ds[ds.length-1].slice(5).replace("-","/")+" ("+n+"일)");}
+  if(!msg.length)return null;
+  for(const k of ["raw","kio","cpe","card","mem"])for(const ym of tch[k]){if(IS_DEMO)continue;try{const o=X[k][ym];o.ym=ym;o.at=new Date().toISOString();await fsCol("mkposDetail").doc(k+"_"+ym).set(o);}catch(e){console.error(e);msg.push("⚠ "+k+"_"+ym+" 저장 실패: "+(e.message||e));}}
+  mkposBuild();
+  if(!quiet)toast("꽃밥마켓·보자기꽃밥 탭에 넣었어요 — "+msg.join(" · "));
+  return msg;}
+window.mkposIngestAoa=async function(aoa,quiet){const P=mkposParse(aoa);if(!P)return null;return mkposIngest([P],quiet);};
+window.mkposPick=async function(inp){const fs=[...(inp.files||[])];inp.value="";if(!fs.length)return;const P=[],bad=[];
+  for(let i=0;i<fs.length;i++){const f=fs[i];try{toast(`${f.name} 읽는 중… (${i+1}/${fs.length})`);const p=mkposParse(await mkposAoa(f));if(p)P.push(p);else bad.push(f.name+" — 영수증별상세현황·카드승인현황·회원구매현황·키오스크 주문관리·쿠팡이츠 주문내역이 아니에요");}catch(e){console.error(e);bad.push(f.name+" — "+(e.message||e));}}
+  const msg=await mkposIngest(P,true);
+  alert((msg?"꽃밥마켓·보자기꽃밥 탭에 넣었어요\n\n"+msg.join("\n"):"넣은 파일이 없어요")+(bad.length?"\n\n읽지 못한 것:\n"+bad.join("\n"):""));
+  if(S.ui.tab==="mkpos"||S.ui.tab==="bjpos")renderPida();else if(typeof rerenderCurrent==="function")rerenderCurrent();};
+window.mkposBjSet=async function(code,name,on){const X=window.__mkpos;X.cfg.bj=X.cfg.bj||{};X.cfg.bj[code||("NM:"+name)]=on?1:0;await mkposSaveCfg();mkposBuild();renderPida();};
+/* 파일 넣기 · 구분 화면 */
+function mkposUpHtml(){const X=window.__mkpos;const isAd=S.user&&S.user.role==="admin";
+  const yms=[...new Set(Object.keys(X.raw).concat(Object.keys(X.kio),Object.keys(X.cpe),Object.keys(X.card),Object.keys(X.mem)))].sort().reverse();
+  const cov=yms.length?`<div class="table-wrap" style="margin-top:8px"><table class="rpt" style="font-size:12.5px;width:auto"><thead><tr><th class="l">달</th><th>영수증별상세 (날 수)</th><th>카드승인현황</th><th>회원구매현황</th><th>키오스크 (날 수)</th><th>쿠팡이츠 (날 수)</th></tr></thead><tbody>${yms.map(ym=>{const y=2000+(+ym.slice(0,2)),m=+ym.slice(2),nd=new Date(y,m,0).getDate();const dd=Object.keys((X.raw[ym]||{}).days||{}).sort();
+      const gap=[];for(let i=1;i<=nd;i++){const k=String(i).padStart(2,"0");if(dd.length&&!dd.includes(k)&&k<dd[dd.length-1])gap.push(i);}
+      return `<tr><td class="l">${y}년 ${m}월</td><td style="text-align:center">${dd.length?`${+dd[0]}일~${+dd[dd.length-1]}일 (${dd.length}일)${gap.length?` <span style="color:#c2410c">빠진 날 ${gap.join(", ")}일</span>`:""}`:'<span style="color:#ccc">–</span>'}</td><td style="text-align:center">${X.card[ym]?'<span style="color:#16a34a">✓</span>':'<span style="color:#c2410c">없음</span>'}</td><td style="text-align:center">${X.mem[ym]?'<span style="color:#16a34a">✓</span>':'<span style="color:#c2410c">없음</span>'}</td><td style="text-align:center">${(()=>{const k=Object.keys((X.kio[ym]||{}).days||{}).sort();return k.length?`${+k[0]}일~${+k[k.length-1]}일 (${k.length}일)`:'<span style="color:#ccc">–</span>';})()}</td><td style="text-align:center">${(()=>{const k=Object.keys((X.cpe[ym]||{}).days||{}).sort();return k.length?`${+k[0]}일~${+k[k.length-1]}일 (${k.length}일)`:'<span style="color:#ccc">–</span>';})()}</td></tr>`;}).join("")}</tbody></table></div>`:"";
+  const up=isAd?`<div class="card"><div class="card-title">📂 마켓 오케이포스 파일 넣기 <span class="unit">여러 파일 한꺼번에 · 종류는 알아서 구분 · 같은 날은 새 파일로 바뀌어요 (겹쳐 받아도 두 번 안 더해짐)</span></div>
+    <input type="file" multiple accept=".xlsx,.xls" onchange="mkposPick(this)" style="margin-top:6px">
+    <div class="footnote" style="margin-top:6px;line-height:1.7"><b>오케이포스 영수증별상세현황</b> (매출관리 › 영수증별상세현황, 7일씩 여러 개) = 마켓·보자기 일별 매출·품목·시간대<br>
+      <b>오케이포스 카드승인현황</b> (매출관리 › 승인현황 › 카드승인현황, 한 달) = 카드<br>
+      <b>오케이포스 회원구매현황</b> (회원관리 › 회원분석 › 일자별회원구매내역, 전체 회원 한 달) = 외상·포인트 같은 기타 결제 · 현금 = 매출 − 카드 − 기타<br>
+      <b>키오스크 주문관리</b> (셀버스 › 주문정산관리 › 주문관리, 한 달) = 보자기 키오스크 (신용카드 = 카드, 간편결제 = 기타)<br>
+      <b>쿠팡이츠 주문내역</b> (쿠팡이츠 스토어 › 매출관리, 한 달 · 다음 달 5일부터 받을 수 있음) = 보자기 배달 (주문금액 기준 · 기타로 · 메뉴 금액은 주문금액을 수량대로 나눈 값)<br>매출현황 › 마켓·보자기, 매출확정(카드승인현황·회원구매현황)에 넣어도 여기에 같이 들어가요.</div>${cov}</div>`:`<div class="card">${cov||'<div class="hint">아직 자료가 없어요.</div>'}</div>`;
+  /* 보자기로 구분된 품목 */
+  const seen={};for(const ym of Object.keys(X.raw))for(const dd of Object.keys(X.raw[ym].days||{}))for(const r of mkposDayRows(ym,dd))for(const [c,n,q,a] of r[3]){const k=c||("NM:"+n);const o=seen[k]=seen[k]||{c,n,q:0,a:0};o.q+=q;o.a+=a;}
+  const all=Object.values(seen);const bj=all.filter(o=>mkposIsBj(o.c,o.n)).sort((a,b)=>b.a-a.a);
+  const q=String(window.__pida.ui.bjq||"").trim();const found=q?all.filter(o=>!mkposIsBj(o.c,o.n)&&(o.n.indexOf(q)>=0||o.c===q)).sort((a,b)=>b.a-a.a).slice(0,20):[];
+  const row=(o,to)=>`<tr><td class="l">${esc(o.n)}</td><td style="color:#888">${esc(o.c)}</td><td class="n">${fmt(Math.round(o.q))}</td><td class="n">${fmt(Math.round(o.a))}</td><td>${isAd?`<button class="btn btn-sm" onclick="mkposBjSet('${esc(o.c)}','${esc(o.n).replace(/'/g,"\\'")}',${to})">${to?"보자기로 →":"← 마켓으로"}</button>`:""}</td></tr>`;
+  const cls=`<div class="card"><div class="card-title">🍱 보자기(식당)로 나누는 품목 <span class="unit">${bj.length}개 · 상품코드 0021로 시작하는 메뉴(이름에 * _ 없는 것)나 이름이 '보자기)'로 시작하면 자동 · 나머지는 마켓</span></div>
+    <div class="table-wrap" style="margin-top:8px"><table class="rpt" data-nosort style="font-size:12.5px;width:auto"><thead><tr><th class="l">품목</th><th>상품코드</th><th>수량</th><th>매출액</th><th></th></tr></thead><tbody>${bj.map(o=>row(o,0)).join("")||'<tr><td colspan="5" class="hint">없음</td></tr>'}</tbody></table></div>
+    ${isAd?`<div style="margin-top:10px"><input type="search" class="ctl" placeholder="🔍 보자기로 옮길 품목 찾기 (이름·코드)" value="${esc(q)}" onchange="window.__pida.ui.bjq=this.value;renderPida()" style="min-width:260px"></div>
+    ${found.length?`<div class="table-wrap" style="margin-top:6px"><table class="rpt" data-nosort style="font-size:12.5px;width:auto"><tbody>${found.map(o=>row(o,1)).join("")}</tbody></table></div>`:q?'<div class="hint">찾는 품목이 없어요.</div>':""}`:""}</div>`;
+  return up+cls;}
+
 /* ===== v561: 결산 탭 — 가결산(올해 이익 미리 보기) · 최근 12개월 · 올해 예상(1~12월) · 이익잉여금
    월별손익(이카운트 월별손익분석, 공급가) 숫자를 모아서 계산. 지난 결산서(재무제표 확인 2025) 숫자는 아래 SETTLE_HIST.
    설정(예상 방법·세율·결산 조정)은 salesApp_config/settle ===== */
@@ -21536,7 +21702,7 @@ function pidaSortTable(tb,col,dir){const tbody=tb.tBodies[0];if(!tbody)return;co
       out.push(g.h,...g.L);});}
   else{out=body.slice().sort((a,b)=>pidaCmp(v(a),v(b),dir));if(isRank)out.forEach((r,i)=>r.cells[0].textContent=i+1);}
   [...top,...out,...bottom].forEach(r=>tbody.appendChild(r));}
-function pidaApplySorts(){const U=window.__pida.ui;U.sort=U.sort||{};const el=document.getElementById("tab-pida");if(!el)return;
+function pidaApplySorts(){const U=window.__pida.ui;U.sort=U.sort||{};const el=pidaEl();if(!el)return;
   [...el.querySelectorAll("table.rpt")].forEach((tb,i)=>{if(tb.dataset.nosort!=null)return; /* v548: 분류·메뉴 묶음 표는 정렬 안 함 */const key=U.view+":"+(U.view==="item"?(U.imode||"item"):U.view==="time"?(U.tmode||"hour"):"")+":"+i;tb.dataset.sk=key;
     if(!tb.tHead)return;const st=U.sort[key]||pidaSortDef(tb);tb.dataset.def=U.sort[key]?"":JSON.stringify(st||null);
     /* v540: 누를 수 있는 머리글 — 옅은 ⇅ 표시 + 마우스 올리면 색, 정렬 중인 칸: 높은순 ▼ 빨강 / 낮은순 ▲ 파랑 */
@@ -21544,10 +21710,10 @@ function pidaApplySorts(){const U=window.__pida.ui;U.sort=U.sort||{};const el=do
       const on=st&&st.col===ci;th.innerHTML=th.innerHTML+(on?`<span style="color:${st.dir==="asc"?"#2563eb":"#dc2626"};margin-left:3px;font-size:11px">${st.dir==="asc"?"▲":"▼"}</span>`:`<span style="color:#b6bec9;margin-left:3px;font-size:11px">⇅</span>`);
       if(on)th.style.background=st.dir==="asc"?"#eff6ff":"#fef2f2";});
     if(U.sort[key])pidaSortTable(tb,st.col,st.dir);});
-  if(!document.getElementById("pida-sth-css")){const c=document.createElement("style");c.id="pida-sth-css";c.textContent="#tab-pida th.pida-sth{cursor:pointer;user-select:none;transition:background .12s}#tab-pida th.pida-sth:hover{background:#e0e7ff!important;color:#1e3a8a}@media (max-width:640px){#tab-pida .subtabs{flex-wrap:nowrap!important;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px}#tab-pida .subtab{flex:0 0 auto}#tab-pida .pida-tile{min-width:calc(50% - 6px)!important;flex:1 1 calc(50% - 6px)!important;padding:8px 10px!important}#tab-pida .pida-tv{font-size:18px!important}#tab-pida table.rpt{display:block;max-width:100%;overflow-x:auto}#pida-rp{padding:14px 12px!important}#pida-rp h2{font-size:17px!important}#tab-pida .card{padding-left:10px;padding-right:10px}}";document.head.appendChild(c);}}
+  if(!document.getElementById("pida-sth-css")){const c=document.createElement("style");c.id="pida-sth-css";c.textContent=".pida-host th.pida-sth{cursor:pointer;user-select:none;transition:background .12s}.pida-host th.pida-sth:hover{background:#e0e7ff!important;color:#1e3a8a}@media (max-width:640px){.pida-host .subtabs{flex-wrap:nowrap!important;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px}.pida-host .subtab{flex:0 0 auto}.pida-host .pida-tile{min-width:calc(50% - 6px)!important;flex:1 1 calc(50% - 6px)!important;padding:8px 10px!important}.pida-host .pida-tv{font-size:18px!important}.pida-host table.rpt{display:block;max-width:100%;overflow-x:auto}#pida-rp{padding:14px 12px!important}#pida-rp h2{font-size:17px!important}.pida-host .card{padding-left:10px;padding-right:10px}}";document.head.appendChild(c);}}
 /* 처음 순서: 순위 표는 매출액 높은순이라 그 칸에 ▼ 표시 */
 function pidaSortDef(tb){const H=[...tb.tHead.rows[0].cells];if(!/^(순위|No\.)$/.test((H[0]||{}).textContent||""))return null;const i=H.findIndex(th=>th.textContent.trim()==="매출액");return i>=0?{col:i,dir:"desc"}:null;}
-document.addEventListener("click",e=>{const th=e.target.closest&&e.target.closest("#tab-pida table.rpt thead th");if(!th)return;
+document.addEventListener("click",e=>{const th=e.target.closest&&e.target.closest(".pida-host table.rpt thead th");if(!th)return;
   const tb=th.closest("table");const key=tb.dataset.sk;if(!key||!th.textContent.replace(/[▲▼⇅]/g,"").trim())return;
   const U=window.__pida.ui;U.sort=U.sort||{};const col=th.cellIndex;const cur=U.sort[key]||(tb.dataset.def&&JSON.parse(tb.dataset.def));
   let dir;if(cur&&cur.col===col)dir=cur.dir==="asc"?"desc":"asc";else{const sample=[...tb.tBodies[0].rows].filter(r=>!r.classList.contains("total")).map(r=>pidaCellVal(r.cells[col])).find(x=>x!=null);dir=typeof sample==="number"?"desc":"asc";}
@@ -21944,7 +22110,7 @@ function pidaTrendHtml(L){const U=window.__pida.ui;const un=U.unit||"d";let ct=U
       ${(()=>{const sv=g=>met==="sales"?man(g.val)+"원":fv(g.val);const half=(lb,g,c,ar,bd)=>`<div style="flex:1;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 16px;${bd?"border-top:1px dashed #f5b4a8;":""}"><span style="font-size:13px;font-weight:700;color:${c};white-space:nowrap">${ar} ${lb}</span><span style="text-align:right"><b style="font-size:19px;color:${c}">${g?sv(g):"—"}</b><span style="font-size:12px;color:#475569;margin-left:6px">${g?shortLb(g):""}</span></span></div>`;
         return `<div class="pida-tile" style="flex:1;min-width:200px;background:#fdebe7;border:1px solid #e0492f33;border-radius:10px;display:flex;flex-direction:column;overflow:hidden">${half("최고",best,"#b91c1c","▲",0)}${half("최저",worst,"#1d4ed8","▼",1)}</div>`;})()}</div>`;
   /* 차트 */
-  const avail=Math.max(700,((document.getElementById("tab-pida")||{}).clientWidth||1200)-70);const n=R.length,bw=n<=40?28:16,Lp=74,Rp=20,T=22,B=un==="d"?60:46,H=un==="d"?334:320,W=Math.max(avail,Lp+Rp+n*bw);const ph=H-T-B,pw=W-Lp-Rp;
+  const avail=Math.max(700,((pidaEl()||{}).clientWidth||1200)-70);const n=R.length,bw=n<=40?28:16,Lp=74,Rp=20,T=22,B=un==="d"?60:46,H=un==="d"?334:320,W=Math.max(avail,Lp+Rp+n*bw);const ph=H-T-B,pw=W-Lp-Rp;
   /* 꺾은선이면 눈금을 0이 아닌 가장 작은 값 근처부터 (객단가처럼 변화가 작은 것도 보이게), 막대는 0부터 */
   const allV=R.flatMap(g=>[g.val,showPrev?g.pval:null,showAvg?g.avg:null]).filter(v=>v!=null&&v>0);
   let lo=0,mx;if(ct==="line"&&allV.length){const mn=Math.min(...allV),mxx=Math.max(...allV);const span=pidaNice((mxx-mn)*1.25||mxx*0.1);const st=span/5;lo=Math.max(0,Math.floor((mn-(span-(mxx-mn))/2)/st)*st);mx=lo+span;if(mx<mxx){mx=lo+span*2;}}
@@ -22004,8 +22170,8 @@ function pidaDepHtml(L){const r=pidaDeposit(L);if(!r.inQ&&!r.outQ)return "";cons
   return `<div class="card" style="background:#f8fafc"><div class="card-title">💰 예약금 <span class="unit">메뉴 순위·분류에서는 뺐어요 · 1인 1만원 받고, 최종 결제에서 빼거나 계좌로 환불</span></div>
     <div style="display:flex;gap:10px;flex-wrap:wrap">${pidaTileCalm("받은 예약금",fmt(r.inA)+"원",fmt(r.inQ)+"건","#16a34a")}${pidaTileCalm("결제에서 뺀 예약금",fmt(r.outA)+"원",fmt(r.outQ)+"건","#3b6fd4")}${pidaTileCalm("차이",(bal>0?"+":"")+fmt(bal)+"원","받은 것 − 결제에서 뺀 것 (계좌 환불·다음 기간 사용분 등)","#f59e0b")}</div></div>`;}
 /* ===== v546: 포스 품목현황(분류·취급/단종) ===== */
-function pidaPos(){return window.__pida.posItems||PIDA_POS;}
-function pidaCatList(){const s=new Set();Object.values(pidaPos()).forEach(v=>{if(v[0])s.add(v[0]);});PIDA_CATS.forEach(c=>s.add(c));Object.values(window.__pida.cats||{}).forEach(c=>s.add(c));return [...s];}
+function pidaPos(){return window.__pidaCtx==="pida"?(window.__pida.posItems||PIDA_POS):{};}
+function pidaCatList(){const s=new Set();Object.values(pidaPos()).forEach(v=>{if(v[0])s.add(v[0]);});(window.__pidaCtx==="mk"?MK_CATS:PIDA_CATS).forEach(c=>s.add(c));Object.values(window.__pida.cats||{}).forEach(c=>s.add(c));return [...s];}
 window.pidaPosPick=async function(inp){const f=inp.files&&inp.files[0];inp.value="";if(!f)return;
   try{await loadScript("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js");const wb=XLSX.read(new Uint8Array(await f.arrayBuffer()),{type:"array"});
     const aoa=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:"",raw:true});
@@ -22030,7 +22196,7 @@ function pidaItemIdx(){const P=window.__pida;const ys=pidaYms();const key=ys.len
 function pidaLastDate(){const D=pidaDays();return D.length?D[D.length-1].date:pidaYmd(new Date());}
 /* v547: 판매 상태 — 분류 설정에서 직접 고른 것(P.stop) > 포스 품목현황 */
 function pidaStopped(nm){const st=(window.__pida.stop||{})[nm];if(st!=null)return !!st;const p=pidaPos()[nm];return !!(p&&!p[1]);}
-function pidaCatSave(){const P=window.__pida;clearTimeout(P.ct);P.ct=setTimeout(async()=>{try{if(!IS_DEMO)await fsCol("epidaDetail").doc("pos_cats").set({map:P.cats||{},stop:P.stop||{},known:P.known||[]});toast("저장했어요");}catch(e){toast("저장 실패: "+(e.message||e),true);}},600);}
+function pidaCatSave(){const P=window.__pida;const cx=window.__pidaCtx;if(cx!=="pida"){const X=window.__mkpos;X.cfg["cats_"+cx]=P.cats||{};X.cfg["stop_"+cx]=P.stop||{};clearTimeout(P.ct);P.ct=setTimeout(()=>mkposSaveCfg().then(()=>toast("저장했어요")),600);return;}clearTimeout(P.ct);P.ct=setTimeout(async()=>{try{if(!IS_DEMO)await fsCol("epidaDetail").doc("pos_cats").set({map:P.cats||{},stop:P.stop||{},known:P.known||[]});toast("저장했어요");}catch(e){toast("저장 실패: "+(e.message||e),true);}},600);}
 window.pidaStopPut=function(n,v){const P=window.__pida;P.stop=P.stop||{};P.stop[n]=v?1:0;pidaCatSave();renderPida();};
 function pidaBadge(nm){const ix=pidaItemIdx()[nm];const pos=pidaPos()[nm];const last=pidaLastDate();let b="";
   if(ix&&ix.f>=pidaAdd(last,-90))b+=`<span title="처음 판 날 ${ix.f}" style="margin-left:4px;font-size:10.5px;font-weight:800;color:#fff;background:#16a34a;border-radius:4px;padding:0 4px">NEW</span>`;
@@ -22482,7 +22648,9 @@ async function showApp() {
       <div id="tab-manage" class="hidden"></div>
     </section>
     <section id="tab-pnl" class="tab-panel hidden"></section>
-    <section id="tab-pida" class="tab-panel hidden"></section>
+    <section id="tab-pida" class="tab-panel hidden pida-host"></section>
+    <section id="tab-mkpos" class="tab-panel hidden pida-host"></section>
+    <section id="tab-bjpos" class="tab-panel hidden pida-host"></section>
     <section id="tab-settle" class="tab-panel hidden"></section>
     <section id="tab-buy" class="tab-panel hidden"></section>
     <section id="tab-pay" class="tab-panel hidden"></section>
@@ -23575,7 +23743,7 @@ async function mbFile(f){
   const MAP={'꽃밥에피다':'insadong','보자기꽃밥':'bojagi','꽃밥마켓':'pangong','꽃밥이야기':'sanae'};
   const agg={insadong:{g:0,v:0},bojagi:{g:0,v:0},pangong:{g:0,v:0},sanae:{g:0,v:0}};
   const unknown={},unkDisc={},svcDisc={};
-  let n=0,taekbae=0;
+  let n=0,taekbae=0,others=0;
   for(let i=hi+1;i<aoa.length;i++){
     const r=aoa[i]||[];
     if(!/^\d+$/.test(String(r[0]||'').trim()))continue;
@@ -23586,7 +23754,7 @@ async function mbFile(f){
     const svc=(key==='pangong'||key==='sanae');
     const amt=svc?amt0+disc:amt0;
     if(!key&&/택배/.test(nm)){taekbae+=amt0+disc;continue;}
-    if(!key){if(nm&&(amt0||vat||disc)){unknown[nm]=(unknown[nm]||0)+amt0;unkDisc[nm]=(unkDisc[nm]||0)+disc;}continue;}
+    if(!key){if(nm&&(amt0||vat||disc)&&/꽃밥|보자기|피다|마켓|이야기|본사|사내/.test(nm)){unknown[nm]=(unknown[nm]||0)+amt0;unkDisc[nm]=(unkDisc[nm]||0)+disc;}else if(nm)others++;continue;} /* v637: 전체 회원 파일 — 일반 손님은 경고에서 뺌 */
     if(svc)svcDisc[key]=(svcDisc[key]||0)+disc;
     agg[key].g+=amt;agg[key].v+=vat;n++;
   }
@@ -23625,8 +23793,11 @@ async function uplRouterPick(inp){
         let enc=false;try{await loadScript("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js");enc=!!XLSX.CFB.find(XLSX.CFB.read(new Uint8Array(buf),{type:'array'}),'EncryptedPackage');}catch(e){}
         if(enc){try{await niceFile(f);}catch(e){alert(f.name+' 읽기 실패: '+(e.message||e));}continue;}
       }
+      /* v637: 셀버스 키오스크 주문관리(엑셀 2003 XML) → 보자기꽃밥 탭 */
+      if(head[0]===0x3C&&window.mkposAoa){try{const a2=await window.mkposAoa(f);const k2=window.mkposKindAoa(a2);if(k2){const ms=await window.mkposIngestAoa(a2,true);alert(f.name+'\n\n'+(ms?ms.join('\n'):'')+'\n→ 꽃밥마켓·보자기꽃밥 탭에 넣었어요');continue;}}catch(e){console.warn(e);}}
       if((head[0]===0x50&&head[1]===0x4B)||(head[0]===0xD0&&head[1]===0xCF)){ // xlsx · 옛 xls(이진)
         const aoa=await apReadXlsx(f);
+        if(window.mkposKindAoa){const k2=window.mkposKindAoa(aoa);if(k2==='cpe'||k2==='kiosk'){try{await window.mkposIngestAoa(aoa,true);}catch(e){console.warn(e);}if(k2==='kiosk'){alert(f.name+'\n\n키오스크 주문관리 → 보자기꽃밥 탭에 넣었어요');continue;}}} /* v637: 쿠팡이츠는 매출확정에도, 보자기꽃밥 탭에도 */
         if(niceIsAoa(aoa)){try{await niceFile(f);}catch(e){alert(f.name+' 읽기 실패: '+(e.message||e));}continue;}
         if(hyIsAoa(aoa)){ /* v481: 홈택스 현금영수증 매출내역 */
           const ep=!confirm(f.name+'\n\n홈택스 현금영수증 매출내역이에요.\n꽃밥이야기(마켓·보자기) 것이면 [확인], 꽃밥에피다(인사동) 것이면 [취소]를 눌러주세요.');
@@ -23644,8 +23815,10 @@ async function uplRouterPick(inp){
           if(r.includes('회원명')&&(r.includes('매출액')||r.includes('순매출'))){isMb0=true;break;}
           if(r[0]==='No.'&&r.some(t=>t.includes('매입사'))){isCorner=true;break;}
         }
+        if(isMb0||isCorner){try{if(window.mkposIngestAoa)await window.mkposIngestAoa(aoa,true);}catch(e){console.warn(e);}} /* v637: 꽃밥마켓·보자기꽃밥 탭에도 */
         if(isMb0){try{await mbFile(f);go.add('mb');}catch(e){alert(f.name+' 읽기 실패: '+(e.message||e));}continue;}
         if(isCorner){await apCornerPick({files:[f],value:''});go.add('corner');continue;}
+        if(window.mkposKindAoa&&window.mkposKindAoa(aoa)==='detail'){try{const ms=await window.mkposIngestAoa(aoa,true);alert(f.name+'\n\n오케이포스 영수증별상세현황 — 꽃밥마켓·보자기꽃밥 탭에 넣었어요'+(ms?'\n'+ms.join('\n'):''));}catch(e){alert(f.name+' 읽기 실패: '+(e.message||e));}continue;}
         let isMs=false;
         for(let i=0;i<Math.min(aoa.length,8);i++){
           const r=(aoa[i]||[]).map(x=>String(x).trim());
