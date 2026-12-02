@@ -483,7 +483,7 @@ window.FIREBASE_CONFIG = {
       <span class="brand-sub">경영관리</span>
     </div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v634</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v635</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -20720,6 +20720,21 @@ window.freeView=function(v){window.__free.ui.view=v;renderFree();};
 window.freeShowCanc=function(on){window.__free.ui.canc=!!on;renderFree();};
 window.freeHi=function(g,on){document.querySelectorAll('#tab-free [data-g="'+g+'"]').forEach(e=>e.classList.toggle("fr-hi",on));};
 window.freeClear=function(key,which){const B=freeStore();const doc=B[key];if(!doc)return;if(!confirm(freeLabel(key)+" "+(which==="pos"?"승인현황":which==="nice"?"카드단말기 내역":"제로페이 내역")+"을 지울까요?"))return;delete doc[which];if(which==="pos"){delete doc.posFile;delete doc.posTotal;}else if(which==="nice")delete doc.niceFile;else delete doc.zpFile;freeSave(key);renderFree();};
+/* v635: 포스에 없는 카드단말기 건 — 골라서 매출확정 ⑩ 기타 거래처 '카드단말기 (마켓)'로 */
+function freeNiceCard(key,doc,zRest){
+  const L=zRest.filter(x=>x.r.src==="nice").sort((a,b)=>(a.r.day+a.r.t).localeCompare(b.r.day+b.r.t));if(!L.length)return "";
+  const off=doc.niceOff||{};const on=L.filter(x=>!off[x.r.id]);const tot=on.reduce((s,x)=>s+x.r.amt,0);
+  const all=on.length===L.length;
+  return `<div class="card"><div class="card-head"><div class="card-title">💳 포스에 없는 카드단말기 <span class="unit">체크한 건의 합계가 매출확정 ⑩ 기타 거래처 '카드단말기 (마켓)'로 들어가요</span></div></div>
+    <div class="table-wrap" style="margin-top:8px"><table class="fr" style="max-width:720px"><thead><tr><th style="width:44px"><input type="checkbox" ${all?"checked":""} title="전체 선택·해제" onchange="freeNiceAll('${key}',this.checked)"></th><th>거래일시</th><th>카드사</th><th>금액</th><th style="min-width:180px">확인 메모</th></tr></thead><tbody>
+    ${L.map(x=>{const id=x.r.id,ck=!off[id];return `<tr style="${ck?"background:#FFF7ED":"color:#9ca3af"}"><td style="text-align:center"><input type="checkbox" ${ck?"checked":""} onchange="freeNiceOff('${key}','${esc(id)}',!this.checked)"></td><td style="white-space:nowrap">${x.r.day} ${x.r.t.slice(0,5)}</td><td>${esc(x.r.kind.replace(/^💳 카드단말기 · /,""))}</td><td class="n">${fmt(x.r.amt)}</td><td><input class="fr-m" value="${esc((doc.memo||{})[id]||"")}" placeholder="확인한 내용" onchange="freeMemo('${key}','${esc(id)}',this.value)"></td></tr>`;}).join("")}
+    <tr style="font-weight:700;background:#F6F8F4"><td></td><td colspan="2">매출확정 ⑩에 넣을 합계 (${on.length}건)</td><td class="n">${fmt(tot)}</td><td style="font-weight:400"><a href="#" onclick="event.preventDefault();cfmGoNice('${key}')" style="color:#2563eb">매출확정에서 보기 ▶</a></td></tr></tbody></table></div>
+    <div class="footnote" style="margin-top:6px">체크를 바꾸면 매출확정 ⑩ 금액도 바로 바뀌어요 · 체크 해제 = 이미 다른 곳에 넣은 매출 등으로 ⑩에 안 넣을 건 · ⑩에 따로 적어둔 '단말기' 줄은 지워 주세요 (겹쳐요)</div></div>`;
+}
+async function freeNiceSync(key){const doc=freeStore()[key];if(!doc)return;doc.up=Date.now();freeSave(key);renderFree();
+  if(doc.nice&&window.__cfmNiceApply){try{await window.__cfmNiceApply(key,doc.nice.map(r=>r.raw),doc.niceFile);}catch(e){console.warn(e);}}}
+window.freeNiceOff=function(key,id,off){const doc=freeStore()[key];if(!doc)return;doc.niceOff=doc.niceOff||{};if(off)doc.niceOff[id]=1;else delete doc.niceOff[id];freeNiceSync(key);};
+window.freeNiceAll=function(key,on){const doc=freeStore()[key];if(!doc)return;const M=freeMatch(doc);doc.niceOff=doc.niceOff||{};M.Z.filter(x=>x.r.src==="nice"&&!x.p&&!x.st&&x.r.amt>0).forEach(x=>{if(on)delete doc.niceOff[x.r.id];else doc.niceOff[x.r.id]=1;});freeNiceSync(key);};
 function renderFree(){
   const el=document.getElementById("tab-free");if(!el)return;
   if(typeof S==="undefined"||!S.user||S.user.role!=="admin"){el.innerHTML='<div class="card">관리자만 볼 수 있어요.</div>';return;}
@@ -20756,7 +20771,7 @@ function renderFree(){
     ${!hasZ?`<div class="check-box warn" style="margin-top:6px">② 제로페이 결제내역(또는 ③ 카드단말기 내역)을 올려야 대조돼요.</div>`:""}
     ${!doc.pos?`<div class="check-box warn" style="margin-top:6px">① 오케이포스 승인현황을 올려야 대조돼요.</div>`:""}
     ${hasZ&&doc.pos&&!bad.length&&!cOnly.length?`<div class="check-box ok" style="margin-top:6px">✓ 임의결제 ${act.length}건이 모두 제로페이·카드단말기 내역에 있어요.</div>`:""}
-    ${(()=>{const nOut=zRest.filter(x=>x.r.src==="nice");return nOut.length?`<div class="check-box warn" style="margin-top:6px;cursor:pointer" onclick="cfmGoNice('${key}')" title="눌러서 매출확정 💳 카드단말기로 가기">💳 카드단말기 ${nOut.length}건(${fmt(sum(nOut))}원)은 포스에 없어요 → 매출확정 ⑩ 기타 거래처 '카드단말기 (마켓)'로 들어가요. <b style="color:#2563eb;white-space:nowrap">매출확정에서 보기 ▶</b></div>`:"";})()}</div>`;
+    </div>${freeNiceCard(key,doc,zRest)}`;
   const zInfo=(z)=>z?`${z.r.day!==undefined?z.r.day.slice(5).replace("-","/"):""} ${z.r.t.slice(0,5)} · ${esc(z.r.kind)} · ${fmt(z.r.amt)}원`:"";
   const res=(x)=>x.st==="ok"?`<span class="fr-ok">✓</span> ${zInfo(x.z)}`
     :x.st==="split"?`<span class="fr-ok">✓ 나눠 결제 ${x.zs.length}건</span> — ${x.zs.slice().sort((a,b)=>a.r.t.localeCompare(b.r.t)).map(z=>`${z.r.t.slice(0,5)} ${esc(z.r.kind.replace(/\s*\(.*$/,""))} ${fmt(z.r.amt)}`).join(" + ")} = ${fmt(x.r.amt)}원`
@@ -24512,7 +24527,20 @@ function niceAutoPos(m,key){const L=(m.cornerApr||[]);const set=new Set(L.map(x=
   /* v486: 임의결제 대조(오케이포스 승인현황)에서 짝이 맞은 단말기 건 = 포스에 등록함 */
   try{const doc=typeof freeStore==='function'?freeStore()[key||CUR]:null;
     if(doc&&doc.pos&&doc.nice&&typeof freeMatch==='function'){const M=freeMatch(doc);const hit=new Set(M.Z.filter(z=>z.r.src==='nice'&&z.p).map(z=>String(z.r.no)));
-      for(const r of (m.nice&&m.nice.rows)||[]){if(r.posManual||r.cancel)continue;r.pos=hit.has(String(r.no))||set.has(String(r.no).replace(/^0+/,''))?true:false;}}}catch(e){console.warn(e);}}
+      for(const r of (m.nice&&m.nice.rows)||[]){if(r.posManual||r.cancel)continue;r.pos=hit.has(String(r.no))||set.has(String(r.no).replace(/^0+/,''))?true:false;}}
+    /* v635: 임의결제 탭에서 체크 해제한 건 = ⑩에 안 넣음 */
+    const off=(doc&&doc.niceOff)||{};for(const r of (m.nice&&m.nice.rows)||[]){const id='n'+r.no+(r.cancel?'c':'');if(off[id])r.off=1;else delete r.off;}}catch(e){console.warn(e);}}
+/* v635: 매출확정 화면을 열 때마다 임의결제 탭의 단말기 내역·대조·선택을 그대로 가져옴 (임의결제 탭이 기준) */
+function niceFromFree(m,key){
+  try{const doc=typeof freeStore==='function'?freeStore()[key]:null;if(!m||!doc||!doc.nice||!doc.nice.length)return false;
+    const sig=x=>JSON.stringify([(x.extra||[]).filter(e=>e.nice),x.nice&&x.nice.fromFree]);const before=sig(m);
+    if(!m.nice||m.nice.fromFree!==doc.up){
+      const old={};((m.nice&&m.nice.rows)||[]).forEach(r=>{old[r.no+'|'+r.d+'|'+r.cancel]=r;});
+      const list=doc.nice.map(z=>{const r=z.raw||{};const o=old[r.no+'|'+r.d+'|'+r.cancel];return Object.assign({},r,o&&o.posManual?{pos:o.pos,posManual:1}:{pos:null});});
+      m.nice={name:doc.niceFile||'',at:Date.now(),rows:list,fromFree:doc.up};m.uploads=m.uploads||{};m.uploads.nice=1;delete m.niceNone;}
+    niceAutoPos(m,key);niceSyncExtra(m);
+    return sig(m)!==before;}catch(e){console.warn(e);return false;}
+}
 /* v486: ⑩에 직접 적어둔 단말기 줄과 겹치는지 */
 function niceDupCheck(m,force){
   const dup=(m.extra||[]).filter(x=>!x.nice&&x.amt&&/단말기|페스타.*카드|카드.*페스타/.test(x.name||''));
@@ -24524,7 +24552,7 @@ const NICE_EX='카드단말기 (마켓)';
 /* 포스에 없는 건 → ⑩ 기타 거래처 '카드단말기 (마켓)' (과세 / 면세 따로) */
 function niceSyncExtra(m){
   const R=(m.nice&&m.nice.rows)||[];let g=0,v=0,my=0;
-  for(const r of R){if(r.pos)continue;const sg=r.cancel?-1:1;my+=sg*(r.my||0);v+=sg*(r.vat||0);g+=sg*((r.amt||0)-(r.vat||0)-(r.my||0));}
+  for(const r of R){if(r.pos||r.off)continue;const sg=r.cancel?-1:1;my+=sg*(r.my||0);v+=sg*(r.vat||0);g+=sg*((r.amt||0)-(r.vat||0)-(r.my||0));}
   m.extra=m.extra||[];
   const put=(name,tax,amt,gong,buga)=>{let it=m.extra.find(x=>x.name===name&&x.nice);
     if(!amt){if(it)m.extra.splice(m.extra.indexOf(it),1);return;}
@@ -24564,10 +24592,9 @@ window.cfmGoNice=async function(key){
 };
 window.__cfmNiceApply=async function(key,rows,name){
   let m=MONTHS[key];if(!m&&typeof buyJsEnsure==='function')m=await buyJsEnsure(key);if(!m)return;
-  const old={};((m.nice&&m.nice.rows)||[]).forEach(r=>{old[r.no+'|'+r.d+'|'+r.cancel]=r;});
-  const list=rows.map(r=>{const o=old[r.no+'|'+r.d+'|'+r.cancel];return Object.assign({},r,o&&o.posManual?{pos:o.pos,posManual:1}:{pos:null});});
-  m.nice={name:name||'',at:Date.now(),rows:list};
-  niceAutoPos(m,key);niceSyncExtra(m);m.uploads=m.uploads||{};m.uploads.nice=1;
+  if(!niceFromFree(m,key)){const old={};((m.nice&&m.nice.rows)||[]).forEach(r=>{old[r.no+'|'+r.d+'|'+r.cancel]=r;});
+    const list=rows.map(r=>{const o=old[r.no+'|'+r.d+'|'+r.cancel];return Object.assign({},r,o&&o.posManual?{pos:o.pos,posManual:1}:{pos:null});});
+    if(!(m.nice&&m.nice.fromFree)){m.nice={name:name||'',at:Date.now(),rows:list};niceAutoPos(m,key);niceSyncExtra(m);m.uploads=m.uploads||{};m.uploads.nice=1;}}
   niceDupCheck(m); /* v488: 임의결제에서 대조한 뒤에도 ⑩ 겹치는 줄 알림 */
   if(key===CUR){touch();try{renderInput();}catch(e){}}else if(typeof buyJsSaveNow==='function')await buyJsSaveNow(key);
 };
@@ -24583,16 +24610,17 @@ function niceHtml(m){
   if(!N)return `<div class="card" id="cfmNiceCard"><h2>💳 카드단말기 (NICE) <small>마켓 무선 단말기 · 포스에 안 넣은 건만 ⑩ 기타 거래처 '${NICE_EX}'로 자동</small></h2>
     <div class="flex">${go}<label style="font-size:13px;cursor:pointer"><input type="checkbox" style="width:auto;margin:0 4px 0 0;vertical-align:middle" ${m.niceNone?'checked':''} onchange="niceNoneSet(this.checked)">이번 달 단말기 사용 없음</label><span class="hint">임의결제 탭에서 나이스 거래상세내역(비밀번호 파일 가능)을 오케이포스 승인현황과 같이 올리면, 대조한 결과가 여기로 자동 반영돼요 · 단말기를 안 쓴 달은 안 해도 돼요</span></div></div>`;
   const R=N.rows;let inT=0,outT=0,inN=0,outN=0,all=0;
-  R.forEach(r=>{const v=(r.cancel?-1:1)*r.amt;all+=v;if(r.pos){inT+=v;if(!r.cancel)inN++;}else{outT+=v;if(!r.cancel)outN++;}});
+  let offT=0,offN=0;R.forEach(r=>{const v=(r.cancel?-1:1)*r.amt;all+=v;if(r.pos){inT+=v;if(!r.cancel)inN++;}else if(r.off){offT+=v;if(!r.cancel)offN++;}else{outT+=v;if(!r.cancel)outN++;}});
   const box=(t,v,sub,c)=>`<div style="flex:1;min-width:170px;background:${c||'#f8fafc'};border:1px solid var(--line);border-radius:10px;padding:8px 12px"><div style="font-size:12px;color:var(--sub)">${t}</div><div style="font-size:17px;font-weight:700">${fmt(v)}원</div><div style="font-size:11.5px;color:var(--sub)">${sub}</div></div>`;
   return `<div class="card" id="cfmNiceCard"><h2>💳 카드단말기 (NICE) <small>임의결제 탭에서 대조한 결과 · 포스에 없는 건만 ⑩ 기타 거래처 '${NICE_EX}'로</small></h2>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">${box('단말기 결제 합계',all,R.length+'줄 (취소 차감)')}${box('포스에 있음 (안 더함)',inT,inN+'건')}${box('포스에 없음 → ⑩ 기타 거래처',outT,outN+'건','#FFF7ED')}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">${box('단말기 결제 합계',all,R.length+'줄 (취소 차감)')}${box('포스에 있음 (안 더함)',inT,inN+'건')}${box('포스에 없음 → ⑩ 기타 거래처',outT,outN+'건'+(offN?' · 체크 해제 '+offN+'건 '+fmt(offT)+'원 뺌':''),'#FFF7ED')}</div>
     <div class="flex" style="margin-top:8px">${go}<span class="hint">${esc(N.name||'')} · 건별 내역과 짝은 임의결제 탭에서 봐요 · 홈택스 국세청 카드에는 단말기 매출이 이미 다 들어 있어요</span><span class="addrow" style="color:#b91c1c" onclick="niceDrop()">지우기</span></div></div>`;
 }
 function renderInput(){
   {const m0=MONTHS[CUR];if(m0&&m0.nts&&m0.uploads&&m0.uploads.ntszp&&!(m0.nts.card>0)&&m0.nts.zeropay>0&&!m0.nts.zpHold){ /* v423: 카드 없이 들어간 제로페이 → 보관으로 */
     m0.nts.zpHold={tot:m0.nts.zeropay,vat:m0.nts.zeropayVat==null?0:m0.nts.zeropayVat,n:0,ym:CUR,name:'제로페이 자료',at:Date.now()};m0.nts.zeropay=0;m0.nts.zeropayVat=null;try{touch();}catch(e){}}}
   const m=MONTHS[CUR];
+  if(niceFromFree(m,CUR)){try{touch();}catch(e){}} /* v635 */
   const pg=$("#pg-input");
   let h='';
   h+=cfmGuideHtml(m);
