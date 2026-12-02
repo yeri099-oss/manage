@@ -483,7 +483,7 @@ window.FIREBASE_CONFIG = {
       <span class="brand-sub">경영관리</span>
     </div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v645</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v646</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -20887,7 +20887,7 @@ function pidaGuessCat(nm){nm=String(nm||"");
   if(/쥬스|주스|에이드|차$|꽃차|커피|라떼|아메리카노|식혜|수정과|콜라|사이다|탄산|우롱|오미자|매실|음료|병$/.test(nm))return "음료";
   if(/^세트|비빔밥|국수|정식|덮밥|밥상|솥밥|면$|냉면/.test(nm))return "식사 메뉴";
   return "일품 메뉴";}
-function pidaCat(nm){if(window.__pidaCtx==="mk"&&!(window.__pida.cats||{})[nm])return mkGuessCat(nm);const p=pidaPos()[nm];return (window.__pida.cats||{})[nm]||(p&&p[0])||pidaGuessCat(nm);}
+function pidaCat(nm){if(window.__pidaCtx==="mk"&&!(window.__pida.cats||{})[nm])return ((window.__mkpos.cfg||{}).pcat||{})[nm]||mkGuessCat(nm);const p=pidaPos()[nm];return (window.__pida.cats||{})[nm]||(p&&p[0])||pidaGuessCat(nm);}
 function pidaCatSrc(nm){const p=pidaPos()[nm];return (window.__pida.cats||{})[nm]?"직접":(p&&p[0])?"포스":"짐작";}
 async function pidaLoad(){
   if(window.__pidaCtx!=="pida"){await mkposLoad();return;}
@@ -21053,7 +21053,7 @@ RENDERERS.bjpos=()=>{window.__pidaCtx="bj";return renderPida();};
 /* ===== v637: 꽃밥마켓 · 보자기꽃밥 탭 — 꽃밥에피다 탭과 같은 화면 (마켓 오케이포스 자료)
    영수증별상세현황(7일씩 여러 개) = 일별·품목·시간대 · 카드승인현황(한 달) = 카드 · 회원구매현황(한 달, 전체 회원) = 기타(외상·포인트)
    품목으로 마켓 / 보자기(식당) 구분: 상품코드 0021xx · 이름이 '보자기)'로 시작 · 구분 설정에서 직접 바꾼 것 ===== */
-window.__mkpos=window.__mkpos||{loaded:false,loading:false,raw:{},kio:{},cpe:{},card:{},mem:{},cfg:{bj:{}},pc:{}};
+window.__mkpos=window.__mkpos||{loaded:false,loading:false,raw:{},kio:{},cpe:{},card:{},mem:{},prod:{},cfg:{bj:{}},pc:{}};
 const MK_CATS=["채소","과일","정육·계란","수산·건어물","쌀·잡곡·떡","장류·양념","가공·간식","음료·차","주류","생활·포장","기타"];
 function mkGuessCat(nm){nm=String(nm||"");
   if(/봉투|신문지백|리본|그릇|쇼핑백|가방|타올|수세미|비누|보냉|아이스팩/.test(nm))return "생활·포장";
@@ -21076,6 +21076,7 @@ const mkNum=v=>{if(typeof v==="number")return v;const t=String(v==null?"":v).rep
 function mkposKind(aoa){
   for(let i=0;i<Math.min(aoa.length,12);i++){const H=(aoa[i]||[]).map(x=>String(x==null?"":x).replace(/\s/g,""));
     if(H.includes("영수증번호")&&H.includes("상품명")&&H.includes("실매출액"))return {kind:"detail",hi:i,H};
+    if(H.includes("대분류")&&H.includes("상품코드")&&H.includes("상품명")&&H.includes("판매수량")&&H.includes("실매출액"))return {kind:"prod",hi:i,H};
     if(H[0]==="No."&&H.includes("매입사")&&H.includes("승인금액"))return {kind:"card",hi:i,H};
     if(H.includes("회원명")&&H.includes("매출일자")&&H.includes("기타"))return {kind:"mem",hi:i,H};
     if(H.includes("주문일")&&H.includes("주문상태")&&H.includes("결제금액(원)"))return {kind:"kiosk",hi:i,H};
@@ -21098,6 +21099,11 @@ function mkposParse(aoa){const K=mkposKind(aoa);if(!K)return null;const H=K.H,C=
         cur=[String(row[cO]||"").trim(),tm.length?tm[1].padStart(2,"0")+tm[2]+(tm[3]||"00"):"",/신용카드/.test(String(row[cP]||""))?"c":"o",mkNum(row[cA]),[]];(out.days[d]=out.days[d]||[]).push(cur);continue;}
       const h=row.map(x=>String(x==null?"":x).replace(/\s/g,""));if(h.includes("메뉴명")){sub={n:h.indexOf("메뉴명"),q:h.indexOf("수량"),dc:h.indexOf("할인금액(원)"),a:h.indexOf("상품금액(원)")};continue;}
       const nm0=sub?String(row[sub.n]==null?"":row[sub.n]).trim():"";if(cur&&sub&&nm0){cur[4].push([nm0.split(" - ")[0].trim(),mkNum(row[sub.q]),mkNum(row[sub.a]),sub.dc>=0?mkNum(row[sub.dc]):0]);}}
+  }else if(K.kind==="prod"){ /* v646: 오케이포스 상품매출내역 — 코너 하나씩 (식당 / 마트 / 기본) · 대분류에 '(식당)'이 대부분이면 식당 코너 */
+    const cG=C("대분류"),cC=C("상품코드"),cN=C("상품명"),cQ=C("판매수량"),cA=C("실매출액");const items=[];let tot=0,sik=0;
+    for(let i=K.hi+1;i<aoa.length;i++){const row=aoa[i]||[];if(!/^\d+$/.test(String(row[0]||"").trim()))continue;const nm=String(row[cN]||"").trim();if(!nm)continue;
+      const cat=String(row[cG]||"").trim(),a=mkNum(row[cA]);items.push([String(row[cC]||"").trim(),nm,mkNum(row[cQ]),a,cat]);tot+=a;if(/\(식당\)/.test(cat))sik+=a;}
+    out.items=items;out.total=Math.round(tot);out.corner=tot&&sik/tot>0.5?"bj":"mk";out.days={};
   }else if(K.kind==="cpe"){ /* 쿠팡이츠 주문내역 — 주문금액 기준 (매출확정과 같음) · 메뉴 금액은 주문금액을 수량대로 나눈 값 */
     const cD=C("일자"),cT=C("시간"),cO=C("주문번호"),cI=C("상세내역"),cA=C("주문금액"),cY=C("거래유형");
     for(let i=K.hi+1;i<aoa.length;i++){const row=aoa[i]||[];const d=mkposYmd(row[cD]);if(!d)continue;const amt=mkNum(row[cA]);const sg=String(row[cY]||"").trim()==="취소"?-1:1;
@@ -21119,7 +21125,7 @@ async function mkposAoa(f){const buf=await f.arrayBuffer();const t0=new TextDeco
 window.mkposAoa=mkposAoa;
 async function mkposLoad(force){const X=window.__mkpos;if((X.loaded&&!force)||X.loading)return;X.loading=true;
   try{if(!IS_DEMO){const snap=await fsCol("mkposDetail").get();X.raw={};X.card={};X.mem={};
-      X.kio={};X.cpe={};snap.forEach(d=>{const v=d.data()||{};const id=d.id;if(id==="cfg"){X.cfg=Object.assign({bj:{}},v);}else if(/^raw_/.test(id))X.raw[id.slice(4)]=v;else if(/^card_/.test(id))X.card[id.slice(5)]=v;else if(/^kio_/.test(id))X.kio[id.slice(4)]=v;else if(/^cpe_/.test(id))X.cpe[id.slice(4)]=v;else if(/^mem_/.test(id))X.mem[id.slice(4)]=v;});}
+      X.kio={};X.cpe={};X.prod={};snap.forEach(d=>{const v=d.data()||{};const id=d.id;if(id==="cfg"){X.cfg=Object.assign({bj:{}},v);}else if(/^raw_/.test(id))X.raw[id.slice(4)]=v;else if(/^card_/.test(id))X.card[id.slice(5)]=v;else if(/^kio_/.test(id))X.kio[id.slice(4)]=v;else if(/^prod_/.test(id))X.prod[id.slice(5)]=v;else if(/^cpe_/.test(id))X.cpe[id.slice(4)]=v;else if(/^mem_/.test(id))X.mem[id.slice(4)]=v;});}
     X.loaded=true;X.pc={};mkposBuild();}catch(e){console.error(e);X.err=e.message||String(e);}
   X.loading=false;}
 function mkposDayRows(ym,dd,src){const X=window.__mkpos;src=src||"raw";const k=src+ym+dd;if(X.pc[k])return X.pc[k];const s=((X[src][ym]||{}).days||{})[dd];let v=[];try{v=s?JSON.parse(s):[];}catch(e){}X.pc[k]=v;return v;}
@@ -21152,23 +21158,37 @@ function mkposBuild(){const X=window.__mkpos;const out={mk:{},bj:{}};
 }
 async function mkposSaveCfg(){if(IS_DEMO)return;try{await fsCol("mkposDetail").doc("cfg").set(JSON.parse(JSON.stringify(window.__mkpos.cfg)));}catch(e){console.error(e);toast("저장 실패: "+(e.message||e),true);}}
 /* 파일 넣기 — 매출현황 › 마켓·보자기, 꽃밥마켓·보자기꽃밥 탭, 매출확정(카드승인현황·회원구매현황) 어디서 넣어도 같은 곳에 */
-async function mkposIngest(parsed,quiet){const X=window.__mkpos;await mkposLoad();const tch={raw:new Set(),kio:new Set(),cpe:new Set(),card:new Set(),mem:new Set()};const msg=[];
-  for(const P of parsed){if(!P)continue;const n=Object.keys(P.days).length;if(!n)continue;
+async function mkposIngest(parsed,quiet,ymHint){const X=window.__mkpos;await mkposLoad();const tch={raw:new Set(),kio:new Set(),cpe:new Set(),card:new Set(),mem:new Set(),prod:new Set()};const msg=[];
+  for(const P of parsed){if(!P)continue;
+    if(P.kind==="prod"){ /* 날짜 없는 파일 → 지금 보고 있는 달 */
+      const ym=ymHint||(window.__files&&window.__files.ym)||(window.__cfmApp&&window.__cfmApp.CUR);if(!ym||!P.items.length)continue;
+      /* 파일(코너)마다 따로 — 같은 상품이 마트·기본 코너에 둘 다 있을 수 있음. 같은 코너를 다시 받은 파일(상품이 대부분 겹침)은 바꿔치기 */
+      const o=X.prod[ym]=X.prod[ym]&&X.prod[ym].files?X.prod[ym]:{ym,files:[]};const ks=new Set(P.items.map(x=>x[0]||("NM:"+x[1])));
+      o.files=o.files.filter(f=>{if(f.c!==P.corner)return true;if(f.c==="bj")return false;const fk=JSON.parse(f.its).map(x=>x[0]||("NM:"+x[1]));const inter=fk.filter(k=>ks.has(k)).length;return inter/(fk.length+ks.size-inter)<0.5;});
+      o.files.push({c:P.corner,total:P.total,n:P.items.length,its:JSON.stringify(P.items),at:new Date().toISOString()});
+      X.cfg.bj=X.cfg.bj||{};X.cfg.pcat=X.cfg.pcat||{};
+      for(const [c,n,q,a,cat] of P.items){const k=c||("NM:"+n);if(P.corner==="bj")X.cfg.bj[k]=1;else if(X.cfg.bj[k]!==1||!o.files.some(f=>f.c==="bj"&&f.its.indexOf('"'+c+'"')>=0))X.cfg.bj[k]=0;if(cat)X.cfg.pcat[n]=cat.replace(/^\++/,"");}
+      tch.prod.add(ym);X.__cfgDirty=1;
+      msg.push("상품매출내역 "+(P.corner==="bj"?"식당 코너":"마켓 코너")+" "+P.items.length+"개 · "+fmt(P.total)+"원 ("+(2000+(+ym.slice(0,2)))+"년 "+(+ym.slice(2))+"월)");
+      if(P.corner==="bj"&&window.__cfmApp&&window.__cfmApp.pushQty&&window.__cfmApp.MONTHS[ym]){const qm=[];try{window.__cfmApp.pushQty(P.items.filter(x=>x[0]&&x[2]>0).map(x=>({code:x[0],name:x[1],qty:x[2]})),"p",ym,qm);}catch(e){console.warn(e);}qm.forEach(t=>msg.push(t.replace(/^→\s*/,"")));}
+      continue;}
+    const n=Object.keys(P.days).length;if(!n)continue;
     for(const d of Object.keys(P.days)){const ym=d.slice(2,4)+d.slice(5,7),dd=d.slice(8,10);
       if(P.kind==="detail"||P.kind==="kiosk"||P.kind==="cpe"){const src=P.kind==="kiosk"?"kio":P.kind==="cpe"?"cpe":"raw";const o=X[src][ym]=X[src][ym]||{ym,days:{}};o.days[dd]=JSON.stringify(P.days[d]);delete X.pc[src+ym+dd];tch[src].add(ym);}
       else{const key=P.kind;const o=X[key][ym]=X[key][ym]||{ym,d:{}};o.d[dd]=P.days[d];tch[key].add(ym);}}
     const ds=Object.keys(P.days).sort();msg.push(({detail:"영수증별상세",kiosk:"키오스크 주문관리",cpe:"쿠팡이츠 주문내역",card:"카드승인현황",mem:"회원구매현황"})[P.kind]+" "+ds[0].slice(5).replace("-","/")+"~"+ds[ds.length-1].slice(5).replace("-","/")+" ("+n+"일)");}
   if(!msg.length)return null;
-  for(const k of ["raw","kio","cpe","card","mem"])for(const ym of tch[k]){if(IS_DEMO)continue;try{const o=X[k][ym];o.ym=ym;o.at=new Date().toISOString();await fsCol("mkposDetail").doc(k+"_"+ym).set(o);}catch(e){console.error(e);msg.push("⚠ "+k+"_"+ym+" 저장 실패: "+(e.message||e));}}
+  if(X.__cfgDirty){delete X.__cfgDirty;await mkposSaveCfg();}
+  for(const k of ["raw","kio","cpe","card","mem","prod"])for(const ym of tch[k]){if(IS_DEMO)continue;try{const o=X[k][ym];o.ym=ym;o.at=new Date().toISOString();await fsCol("mkposDetail").doc(k+"_"+ym).set(o);}catch(e){console.error(e);msg.push("⚠ "+k+"_"+ym+" 저장 실패: "+(e.message||e));}}
   mkposBuild();
   /* v638: 매출확정 자동 계산 칸(카드 보자기 몫 · 마켓포스 보자기분 · 마켓 면세 · 키오스크)도 바로 — 파일 입력 탭이 아닌 곳에서 넣었을 때 */
   if(!window.__filesAuto)try{const A=window.__cfmApp;if(A&&A.MONTHS){const yms=new Set();for(const k in tch)tch[k].forEach(y=>yms.add(y));
     for(const y of yms){if(!A.MONTHS[y])continue;const r=A.autoApply(y);if(r.length){msg.push("매출확정 자동: "+r.join(" · "));if(y===A.CUR){A.touch();try{A.selectMonth(y);}catch(e){}}else if(typeof buyJsSaveNow==="function")await buyJsSaveNow(y);}}}}catch(e){console.warn(e);}
   if(!quiet)toast("꽃밥마켓·보자기꽃밥 탭에 넣었어요 — "+msg.join(" · "));
   return msg;}
-window.mkposIngestAoa=async function(aoa,quiet){const P=mkposParse(aoa);if(!P)return null;return mkposIngest([P],quiet);};
+window.mkposIngestAoa=async function(aoa,quiet,ym){const P=mkposParse(aoa);if(!P)return null;return mkposIngest([P],quiet,ym);};
 window.mkposPick=async function(inp){const fs=[...(inp.files||[])];inp.value="";if(!fs.length)return;const P=[],bad=[];
-  for(let i=0;i<fs.length;i++){const f=fs[i];try{toast(`${f.name} 읽는 중… (${i+1}/${fs.length})`);const p=mkposParse(await mkposAoa(f));if(p)P.push(p);else bad.push(f.name+" — 영수증별상세현황·카드승인현황·회원구매현황·키오스크 주문관리·쿠팡이츠 주문내역이 아니에요");}catch(e){console.error(e);bad.push(f.name+" — "+(e.message||e));}}
+  for(let i=0;i<fs.length;i++){const f=fs[i];try{toast(`${f.name} 읽는 중… (${i+1}/${fs.length})`);const p=mkposParse(await mkposAoa(f));if(p)P.push(p);else bad.push(f.name+" — 영수증별상세현황·상품매출내역·카드승인현황·회원구매현황·키오스크 주문관리·쿠팡이츠 주문내역이 아니에요");}catch(e){console.error(e);bad.push(f.name+" — "+(e.message||e));}}
   const msg=await mkposIngest(P,true);
   alert((msg?"꽃밥마켓·보자기꽃밥 탭에 넣었어요\n\n"+msg.join("\n"):"넣은 파일이 없어요")+(bad.length?"\n\n읽지 못한 것:\n"+bad.join("\n"):""));
   if(S.ui.tab==="mkpos"||S.ui.tab==="bjpos")renderPida();else if(typeof rerenderCurrent==="function")rerenderCurrent();};
@@ -21213,6 +21233,8 @@ window.mkposMonthSums=function(ym){const X=window.__mkpos;if(!X||!X.loaded)retur
       o.posTotal+=s;o.bjPos+=b;const c=cdd[p+"|"+r]||0;if(s&&b)o.bjPosCard+=c*b/s;}}
   for(const dd of kDays)for(const [no,t,py,amt,L] of mkposDayRows(ym,dd,"kio")){o.kioGye+=amt;o.kioN++;if(py==="c")o.kioCard+=amt;else o.kioOther+=amt;for(const [n,q] of L)o.kioItems[n]=(o.kioItems[n]||0)+q;}
   for(const dd of pDays)for(const r of mkposDayRows(ym,dd,"cpe")){o.cpeGye+=r[3];o.cpeN++;}
+  o.prodBj=null;o.prodMk=null;o.jyU=0;o.jyD=0;o.prodFiles=((X.prod[ym]||{}).files||[]);
+  for(const f of o.prodFiles){let its=[];try{its=JSON.parse(f.its);}catch(e){}for(const [c,n,q,a,cat] of its){if(f.c==="bj")o.prodBj=(o.prodBj||0)+a;else{o.prodMk=(o.prodMk||0)+a;if(/정육\(우육\)/.test(cat))o.jyU+=a;if(/정육\(돈육\)/.test(cat))o.jyD+=a;}}}
   o.kioFull=kDays.length>0;["posTotal","bjPos","bjPosCard","mkMyeon","mkTotal","kioGye","kioCard","kioOther","cpeGye"].forEach(k=>o[k]=Math.round(o[k]));
   return o;};
 function filesDefYm(){const A=window.__cfmApp;if(A&&A.CUR)return A.CUR;const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);return String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,"0");}
@@ -21254,6 +21276,7 @@ async function renderFiles(){
       R(ST(UP.msales,g("market.total")>0),"월별 매출현황",src("msales")||"오케이포스 › 매출관리 › 월별 매출현황 [월별 종합]","매출확정 ① 포스 전체 계 · 카드·현금 전체 · 외상·포인트",MT(UP.msales,g("market.total")?`결제합계 ${won(g("market.total"))}`:"")),
       R(ST(UP.corner,g("corner.cardTotal")>0),"카드승인현황 (코너 전체, 한 달)",src("corner")||"오케이포스 › 매출관리 › 승인현황 › 카드승인현황","매출확정 카드 전체 · 꽃밥마켓·보자기 탭 카드",MT(UP.corner,g("corner.cardTotal")?`카드 ${won(g("corner.cardTotal"))}`:"")),
       R(T.full?"ok":T.dDays.length?"part":"no","영수증별상세현황 (7일씩 여러 개)","오케이포스 › 매출관리 › 영수증별상세현황","카드 보자기 몫 · 마켓포스 보자기 결제분 · 마켓 면세 자동 · 꽃밥마켓·보자기 탭",dInfo,wk),
+      R(T.prodBj!=null&&T.prodMk!=null?"ok":T.prodBj!=null||T.prodMk!=null?"part":"no","상품매출내역 (코너마다 1개: 식당 · 마트 · 기본)",src("in_jy")?src("in_jy").replace(/-/g," › ").replace(/ › 실매출액$/,"")+" (코너 선택)":"오케이포스 › 매출관리 › 매출현황 › 매장상품별 (코너 선택)","마켓포스 보자기 결제분(식당 코너) · 정육 우육·돈육 · 마켓/보자기 구분 · 마켓 분류",[T.prodBj!=null?`식당 ${won(T.prodBj)}`:"식당 아직",T.prodMk!=null?`마켓 ${(T.prodFiles||[]).filter(f=>f.c==="mk").length}개 파일 ${won(T.prodMk)}`:"마트·기본 아직"].join(" · ")),
       R(ST(UP.members,g("members.insadongGye")>0),"회원구매현황 (전체 회원, 한 달)",src("members")||"오케이포스 › 회원관리 › 회원분석 › 일자별회원구매내역","매출확정 ② 피다·보자기 세금계산서 · 판공·사내 · 탭의 외상·포인트",MT(UP.members,g("members.insadongGye")||g("members.bojagiGye")?`피다 ${won(g("members.insadongGye"))} · 보자기 ${won(g("members.bojagiGye"))}`:""))]],
     ["🍱 보자기 — 키오스크 · 배달",[
       R(T.kDays.length||UP.kiosk?"ok":g("bpos.kioskGye")>0?"man":"no","키오스크 주문관리 (한 달)","셀버스 › 주문정산관리 › 주문관리","매출확정 ③ 키오스크 계·공급가·부가세 · 메뉴별 수량 · 보자기 탭",T.kDays.length?`${rng(T.kDays)} · ${fmt(T.kioN)}건 · ${won(T.kioGye)}`:UP.kiosk?`키오스크 매출분석으로 넣음 · ${won(g("bpos.kioskGye"))}`:g("bpos.kioskGye")?`직접 적은 값 · ${won(g("bpos.kioskGye"))}`:""),
@@ -21272,7 +21295,9 @@ async function renderFiles(){
     return `<tr><td class="l">${nm}</td><td class="n">${ok?fmt(v):"-"}</td><td>${st}</td></tr>`;};
   const autoTbl=`<table class="fi-t" style="width:100%;margin:0"><thead><tr><th class="l">항목</th><th>값</th><th class="l">상태</th></tr></thead><tbody>
     ${AR("카드 — 보자기 몫","corner.cardBojagi",T.bjPosCard||0,T.full&&T.hasCard,!T.dDays||!T.dDays.length?"영수증별상세현황을 넣으면 계산돼요":!T.hasCard?"카드승인현황이 필요해요":"영수증별상세현황을 한 달 다 넣으면 계산돼요")}
-    ${AR("마켓포스 보자기 결제분 (계)","bpos.marketpos",T.bjPos||0,T.full,"영수증별상세현황을 한 달 다 넣으면 계산돼요")}
+    ${T.prodBj!=null?AR("마켓포스 보자기 결제분 (식당 코너)","bpos.marketpos",T.prodBj,true,""):AR("마켓포스 보자기 결제분 (계)","bpos.marketpos",T.bjPos||0,T.full,"상품매출내역(식당 코너)이나 영수증별상세현황 한 달 치를 넣으면 계산돼요")}
+    ${AR("정육 면세 (우육)","market.jeongyukMyeon",T.jyU||0,T.prodMk!=null,"상품매출내역(마트)을 넣으면 들어가요")}
+    ${AR("정육 과세 (돈육)","market.jeongyukGwase",T.jyD||0,T.prodMk!=null,"상품매출내역(마트)을 넣으면 들어가요")}
     ${AR("마켓 면세","market.myeon",T.mkMyeon||0,T.full&&T.hasVat,T.full?"영수증별상세현황을 다시 넣어주세요 (부가세 칸 읽기)":"영수증별상세현황을 한 달 다 넣으면 계산돼요")}
     ${AR("키오스크 계","bpos.kioskGye",T.kioGye||0,T.kioFull,"키오스크 주문관리를 넣으면 들어가요")}</tbody></table>
     ${T.full&&g("market.total")?(()=>{const sil=g("market.total")+g("market.eunuri");const d=T.posTotal-sil;return `<div class="fi-note">검산: 영수증별상세 합계 ${fmt(T.posTotal)}원 · 실매출 ${fmt(sil)}원 <span class="fi-mu">(월별 매출현황 결제합계 ${fmt(g("market.total"))}${g("market.eunuri")?" + 에누리 "+fmt(g("market.eunuri")):""})</span> ${!d?'<span class="fi-ok">✓ 같음</span>':`<span style="color:#b45309">차이 ${fmt(d)}원</span>${!g("market.eunuri")?' <span class="fi-mu">— 결제합계와 실매출의 차이(에누리)일 수 있어요</span>':""}`}</div>`;})():""}`;
@@ -23996,6 +24021,7 @@ async function uplRouterPick(inp){
       if(head[0]===0x3C&&window.mkposAoa){try{const a2=await window.mkposAoa(f);const k2=window.mkposKindAoa(a2);if(k2){const ms=await window.mkposIngestAoa(a2,true);alert(f.name+'\n\n'+(ms?ms.join('\n'):'')+'\n→ 꽃밥마켓·보자기꽃밥 탭에 넣었어요');continue;}}catch(e){console.warn(e);}}
       if((head[0]===0x50&&head[1]===0x4B)||(head[0]===0xD0&&head[1]===0xCF)){ // xlsx · 옛 xls(이진)
         const aoa=await apReadXlsx(f);
+        if(window.mkposKindAoa&&window.mkposKindAoa(aoa)==='prod'){try{const ms=await window.mkposIngestAoa(aoa,true,CUR);alert(f.name+'\n\n'+(ms?ms.join('\n'):'오케이포스 상품매출내역'));}catch(e){alert(f.name+' 읽기 실패: '+(e.message||e));}continue;} /* v646: 코너별 상품매출내역 (키오스크 매출분석으로 잘못 읽지 않게) */
         if(window.mkposKindAoa){const k2=window.mkposKindAoa(aoa);if(k2==='cpe'||k2==='kiosk'){try{await window.mkposIngestAoa(aoa,true);}catch(e){console.warn(e);}if(k2==='kiosk'){alert(f.name+'\n\n키오스크 주문관리 → 보자기꽃밥 탭에 넣었어요');continue;}}} /* v637: 쿠팡이츠는 매출확정에도, 보자기꽃밥 탭에도 */
         if(niceIsAoa(aoa)){try{await niceFile(f);}catch(e){alert(f.name+' 읽기 실패: '+(e.message||e));}continue;}
         if(hyIsAoa(aoa)){ /* v481: 홈택스 현금영수증 매출내역 */
@@ -26506,7 +26532,9 @@ function cfmAutoApply(ym,force){
   const put=(p,v,lab)=>{v=Math.round(v);const cur=Number(getPath(m,p))||0;const prev=m.auto[p];
     if(force===p||!cur||(prev!=null&&cur===prev)){if(cur!==v){setPath(m,p,v);out.push(lab+' '+fmt(v));}m.auto[p]=v;return true;}return false;};
   if(T.full&&T.hasCard)put('corner.cardBojagi',T.bjPosCard,'카드 보자기 몫');
-  if(T.full)put('bpos.marketpos',T.bjPos,'마켓포스 보자기분');
+  if(T.prodBj!=null)put('bpos.marketpos',T.prodBj,'마켓포스 보자기분 (식당 코너)'); /* v646: 코너별 상품매출내역이 있으면 그 합계 (오케이포스 코너별 화면과 같음) */
+  else if(T.full)put('bpos.marketpos',T.bjPos,'마켓포스 보자기분');
+  if(T.prodMk!=null){const a=put('market.jeongyukMyeon',T.jyU,'정육 우육'),b=put('market.jeongyukGwase',T.jyD,'정육 돈육');if((a||b)&&typeof window.cfmSyncJeongyuk==='function')try{window.cfmSyncJeongyuk(ym,m);}catch(e){}}
   if(T.full&&T.hasVat)put('market.myeon',T.mkMyeon,'마켓 면세');
   if(T.kioFull){const before=Number(getPath(m,'bpos.kioskGye'))||0;
     if(put('bpos.kioskGye',T.kioGye,'키오스크 계')){const gy=m.bpos.kioskGye;if(m.auto['bpos.kioskGong']==null||m.bpos.kioskGong===m.auto['bpos.kioskGong']||!m.bpos.kioskGong){m.bpos.kioskGong=exVat(gy);m.bpos.kioskBuga=gy-m.bpos.kioskGong;m.auto['bpos.kioskGong']=m.bpos.kioskGong;}
@@ -26534,7 +26562,7 @@ function cfmClick(ym,sel){cfmEnsureCur(ym);const el=document.querySelector('#pg-
 function cfmRun(ym,fn,a){cfmEnsureCur(ym);return typeof window[fn]==='function'?window[fn].apply(null,a||[]):null;}
 function cfmWarns(ym){cfmEnsureCur(ym);try{refreshValidWarns();}catch(e){}return [...document.querySelectorAll('#pg-input .vwarn')].filter(x=>x.closest('.card')).map(x=>x.textContent.replace(/^\s*⚠\s*/,'').trim()).filter(Boolean);}
 /* 게이트 리스너 없음 (통합 모드) */
-window.__cfmApp={get ready(){return __cfmReady;},filesUpload:cfmFilesUpload,setField:cfmSetField,click:cfmClick,run:cfmRun,warns:cfmWarns,ensureCur:cfmEnsureCur,autoApply:cfmAutoApply,autoForce:cfmAutoForce,focusSel:cfmFocusSel,guideItems:cfmGuideItems,upSrc,get MONTHS(){return MONTHS},get CUR(){return CUR},compute,deriveInputs,derived,migrate,kkotbapCalc,selectMonth,showTab,touch,
+window.__cfmApp={get ready(){return __cfmReady;},pushQty,filesUpload:cfmFilesUpload,setField:cfmSetField,click:cfmClick,run:cfmRun,warns:cfmWarns,ensureCur:cfmEnsureCur,autoApply:cfmAutoApply,autoForce:cfmAutoForce,focusSel:cfmFocusSel,guideItems:cfmGuideItems,upSrc,get MONTHS(){return MONTHS},get CUR(){return CUR},compute,deriveInputs,derived,migrate,kkotbapCalc,selectMonth,showTab,touch,
   setVal(p,v){setPath(MONTHS[CUR],p,v);touch();renderAll();},
   monthData(){return MONTHS[CUR];}};
 })();
