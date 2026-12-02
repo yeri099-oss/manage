@@ -483,7 +483,7 @@ window.FIREBASE_CONFIG = {
       <span class="brand-sub">경영관리</span>
     </div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v639</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v640</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -21272,12 +21272,29 @@ async function renderFiles(){
     ${AR("마켓 면세","market.myeon",T.mkMyeon||0,T.full&&T.hasVat,T.full?"영수증별상세현황을 다시 넣어주세요 (부가세 칸 읽기)":"영수증별상세현황을 한 달 다 넣으면 계산돼요")}
     ${AR("키오스크 계","bpos.kioskGye",T.kioGye||0,T.kioFull,"키오스크 주문관리를 넣으면 들어가요")}</tbody></table>
     ${T.full&&g("market.total")?`<div class="fi-note">검산: 영수증별상세 합계 ${fmt(T.posTotal)}원 · 월별 매출현황 결제합계 ${fmt(g("market.total"))}원 ${T.posTotal===g("market.total")?'<span class="fi-ok">✓ 같음</span>':`<span style="color:#b45309">차이 ${fmt(T.posTotal-g("market.total"))}원</span>`}</div>`:""}`;
-  /* 직접 넣을 값 */
-  let manual="";
-  if(m&&A.guideItems){const G=A.guideItems(m);const nmG={mk:"🛒 꽃밥마켓",bj:"🍱 보자기꽃밥",ep:"🍽 꽃밥에피다",on:"🛍 온라인",end:"📝 기타"};
-    const autoP=["corner.cardBojagi","bpos.marketpos","market.myeon"];
-    manual=Object.keys(nmG).map(k=>{const L=(G[k]||[]).filter(x=>x.k==="i"&&!autoP.some(p=>(x.go||"").indexOf(p)>=0));if(!L.length)return "";
-      return `<div class="fi-mg"><div class="fi-gt">${nmG[k]}</div>${L.map(x=>`<div class="fi-mi" onclick="filesGo('${esc(x.go).replace(/'/g,"\\'")}')" title="눌러서 매출확정에서 입력">${x.done?'<span class="fi-st ok">✓</span>':x.opt?'<span class="fi-st opt">–</span>':'<span class="fi-st no"></span>'}<span class="fi-mn">${esc(x.nm)} <span class="fi-mu">${esc(x.where||"")}</span></span><span class="fi-mv">${x.v?fmt(x.v):x.opt?'<span class="fi-mu">있을 때만</span>':'<span style="color:#b45309">비어 있음</span>'}</span><span class="fi-go">입력 ›</span></div>`).join("")}</div>`;}).join("");}
+  /* v640: 직접 넣을 값 — 여기서 바로 입력 (매출확정 칸과 같은 곳에 저장) */
+  const MAN=[["🛒 꽃밥마켓",[["정육 면세","market.jeongyukMyeon","in_jy"],["정육 과세","market.jeongyukGwase","in_jy"],["포인트 적립","market.pointAccum","in_pt"],["고객수","market.guest","in_guest"],["국세청 카드 (계)","nts.card","",0,"홈택스 › 신용카드 매출자료 조회"],["국세청 현금영수증 공급가","nts.hyeonGong","",0,"홈택스 › 현금영수증 매출내역"],["국세청 현금영수증 부가세","nts.hyeonBuga"],["국세청 현금영수증 면세","nts.hyeonMyeon"]]],
+    ["🍱 보자기꽃밥",[["쿠팡이츠 (파일 없을 때)","bpos.coupangGye","",1],["쿠팡이츠 정산 확정 전 (임시값)","bpos.coupangTemp","",1,"","ck"]]],
+    ["🍽 꽃밥에피다",[["캐치테이블 (계)","kkotbap.catchGye","",1],["국세청 카드","kkotbap.ntsCard","",0,"홈택스"],["국세청 현금영수증","kkotbap.ntsHyeon","",0,"홈택스"],["국세청 제로페이","kkotbap.ntsZero","",1,"홈택스 · 있을 때"],["세금계산서 발행분 (포스엔 현금)","kkotbap.taxInv","",1,"있을 때"],["고객수","kkotbap.guest"]]],
+    ["🛍 온라인",[["스마트스토어 과세","ss.gwase","",0,"부가세 신고내역"],["스마트스토어 면세","ss.myeon","",1]]]];
+  const gv=p=>{if(!m)return null;let o=m;for(const k of p.split("."))o=o==null?null:o[k];return o;};
+  const manual=MAN.map(([t,L])=>`<div class="fi-mg"><div class="fi-gt">${t}</div>${L.map(([nm,p,sk,opt,hint,ck])=>{const v=gv(p);
+      if(ck)return `<label class="fi-in"><span class="fi-st ${v?"ok":"opt"}">${v?"✓":"–"}</span><span class="fi-mn">${esc(nm)}</span><input type="checkbox" ${v?"checked":""} onchange="filesSet('${p}',this.checked,1,this)"></label>`;
+      const n=Number(v)||0;const h=(sk&&src(sk))||hint||"";
+      return `<div class="fi-in"><span class="fi-st ${n?"ok":opt?"opt":"no"}">${n?"✓":opt?"–":""}</span><span class="fi-mn">${esc(nm)}${h?`<span class="fi-h">${esc(h.replace(/\s*→\s*엑셀.*$/,""))}</span>`:""}</span><input class="fi-num" inputmode="numeric" value="${n?fmt(n):""}" placeholder="${opt?"있을 때만":"0"}" onchange="filesSet('${p}',this.value,0,this)"></div>`;}).join("")}</div>`).join("");
+  /* ⑩ 기타 거래처 */
+  const EXU=[["insadong","인사동"],["market","마켓"],["bojagi","보자기"]];
+  const exL=(m&&m.extra)||[];
+  const exHtml=`<table class="fi-t fi-ex" style="width:100%;margin:0"><thead><tr><th class="l">거래처명 <span class="fi-mu">(거래처 / 품목)</span></th><th class="l">구분</th><th>계</th><th class="l">소속</th><th title="우리 카드단말기 매출 — 국세청 카드에 이미 포함, 이카운트엔 안 넣음">💳 단말기</th><th></th></tr></thead><tbody>
+    ${exL.map((x,i)=>x.nice?`<tr><td class="l">${esc(x.name)} <span class="fi-mu">임의결제 탭에서 자동</span></td><td class="l">${esc(x.tax||"과세")}</td><td>${fmt(x.amt||0)}</td><td class="l">마켓</td><td>💳</td><td></td></tr>`
+      :`<tr><td class="l"><input class="fi-tx" value="${esc(x.name||"")}" onchange="filesEx(${i},'name',this.value,this)"></td><td class="l"><select onchange="filesEx(${i},'tax',this.value)">${["과세","면세"].map(t=>`<option ${t===(x.tax||"과세")?"selected":""}>${t}</option>`).join("")}</select></td>
+        <td><input class="fi-num" value="${x.amt?fmt(x.amt):""}" onchange="filesEx(${i},'amt',this.value,this)"></td><td class="l"><select onchange="filesEx(${i},'unit',this.value)">${EXU.map(([k,n])=>`<option value="${k}" ${k===(x.unit||"market")?"selected":""}>${n}</option>`).join("")}</select></td>
+        <td style="text-align:center"><input type="checkbox" ${x.term?"checked":""} onchange="filesExTerm(${i},this.checked)"></td><td><a href="#" class="fi-del" onclick="event.preventDefault();filesExDel(${i})">삭제</a></td></tr>`).join("")||'<tr><td colspan="6" class="l fi-mu">없음</td></tr>'}
+    </tbody></table><div style="margin-top:8px"><a href="#" onclick="event.preventDefault();filesExAdd()" style="font-weight:700">+ 거래처 추가</a> <span class="fi-mu">계를 넣으면 공급가·부가세는 자동 · 과세·면세가 같이 있으면 두 줄로</span></div>`;
+  /* 세금계산서 (인사동+보자기) */
+  let txHtml="";if(m&&A.derived){const d=A.derived(m);txHtml=`<div class="fi-tx3"><div><span class="fi-mu">과세 (세금계산서)</span><b>${fmt((d.taxinvGong||0)+(d.taxinvBuga||0))}</b><span class="fi-mu">공급가 ${fmt(d.taxinvGong||0)} · 부가세 ${fmt(d.taxinvBuga||0)}</span></div><div><span class="fi-mu">면세 (계산서)</span><b>${fmt(d.taxinvMyeon||0)}</b></div><div><span class="fi-mu">합계</span><b>${fmt(d.taxinvGye||0)}</b></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn btn-primary" onclick="filesRun('cfmTxSlipOpen',[0])">🧾 이카운트 전표 입력 (10일 전)</button><button class="btn" onclick="filesRun('txSlipCopy',[this])">📄 업무일지용 복사</button></div>`;}
+  const warns=m&&A.warns?A.warns(ym):[];
   const log=F.log.length?`<div class="fi-log">${F.log.map(l=>`<div style="font-weight:700;margin-bottom:4px">방금 넣은 파일 ${l.names.length}개${l.at?` · ${l.at}`:""}</div><div class="fi-mu" style="margin-bottom:6px">${l.names.map(esc).join(", ")}</div>${l.msgs.map(t=>`<div class="fi-lm">${esc(t).replace(/\n/g,"<br>")}</div>`).join("")}`).join("")}</div>`:"";
   el.innerHTML=`<style>
     #tab-files .fi-wrap{max-width:1100px;margin:0 auto}
@@ -21311,6 +21328,16 @@ async function renderFiles(){
     #tab-files .fi-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
     #tab-files .fi-mi{display:flex;align-items:center;gap:8px;padding:7px 4px;border-bottom:1px dashed #eef0ee;cursor:pointer;border-radius:6px}#tab-files .fi-mi:hover{background:#F6FAF6}
     #tab-files .fi-mn{flex:1;font-size:13.5px}#tab-files .fi-mv{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}#tab-files .fi-go{font-size:12px;color:#2563eb}
+    #tab-files .fi-in{display:flex;align-items:center;gap:8px;padding:6px 2px;border-bottom:1px dashed #eef0ee}
+    #tab-files .fi-in .fi-mn{flex:1;min-width:0}#tab-files .fi-h{display:block;font-size:11px;color:#2563eb;margin-top:1px}
+    #tab-files .fi-num{width:130px;text-align:right;font:inherit;font-size:14px;padding:5px 8px;border:1px solid #d1d5db;border-radius:8px;font-variant-numeric:tabular-nums}
+    #tab-files .fi-num:focus,#tab-files .fi-tx:focus{outline:2px solid #2F6B3F;border-color:#2F6B3F}
+    #tab-files .fi-in .fi-num:placeholder-shown{background:#FFFBEB}
+    #tab-files .fi-tx{width:100%;min-width:180px;font:inherit;font-size:13.5px;padding:5px 8px;border:1px solid #d1d5db;border-radius:8px}
+    #tab-files .fi-ex select{font:inherit;font-size:13px;padding:4px 6px;border:1px solid #d1d5db;border-radius:8px}
+    #tab-files .fi-ex .fi-num{width:120px}#tab-files .fi-del{color:#b91c1c;font-size:12.5px}
+    #tab-files .fi-tx3{display:flex;gap:10px;flex-wrap:wrap}#tab-files .fi-tx3>div{flex:1;min-width:180px;border:1px solid #eee;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}#tab-files .fi-tx3 b{font-size:18px;font-variant-numeric:tabular-nums}
+    #tab-files .fi-memo{width:100%;min-height:70px;font:inherit;font-size:13.5px;padding:8px;border:1px solid #d1d5db;border-radius:8px;box-sizing:border-box}
     #tab-files .fi-log{background:#F8FAFC;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:13px}
     #tab-files .fi-lm{padding:6px 0;border-top:1px dashed #e2e8f0}
     @media (max-width:760px){#tab-files .fi-row{grid-template-columns:28px 1fr}#tab-files .fi-fill,#tab-files .fi-txt{grid-column:2;text-align:left}#tab-files .fi-prog{margin-left:0}}
@@ -21323,9 +21350,27 @@ async function renderFiles(){
     ${log}
     <div class="fi-card"><div class="fi-ct">넣을 파일<small>경로대로 내려받아서 위에 넣으면 돼요</small></div>${grpHtml}</div>
     <div class="fi-card"><div class="fi-ct">자동으로 계산해서 넣는 값<small>직접 적지 않아도 돼요 · 직접 적은 값이 있으면 그대로 두고 차이만 보여줘요</small></div>${autoTbl}</div>
-    <div class="fi-card"><div class="fi-ct">직접 넣을 값<small>누르면 매출확정의 그 칸으로 가요</small></div>${m?`<div class="fi-cols">${manual}</div>`:'<div class="fi-mu">이 달 매출확정 자료가 아직 없어요. 파일을 넣으면 만들어져요.</div>'}</div>
+    ${warns.length?`<div class="fi-card" style="border-color:#fcd34d;background:#FFFBEB"><div class="fi-ct">⚠ 확인할 것<small>매출확정 검산에서 나온 것</small></div>${warns.map(w=>`<div class="fi-lm">${esc(w)}</div>`).join("")}</div>`:""}
+    <div class="fi-card"><div class="fi-ct">직접 넣을 값<small>여기서 바로 입력 · 칸을 벗어나면 저장 · 공급가·부가세 나눔 같은 자동 계산은 매출확정과 똑같이</small></div><div class="fi-cols">${manual}</div></div>
+    <div class="fi-card"><div class="fi-ct">⑩ 기타 거래처 매출<small>포스 밖 매출 (네니아·차담회 대관료 등) · 💳 단말기 = 우리 카드단말기로 받은 것만</small></div>${exHtml}</div>
+    ${txHtml?`<div class="fi-card"><div class="fi-ct">📋 세금계산서 — 인사동+보자기<small>회원구매현황에서 자동 · 10일 전 이카운트 전표</small></div>${txHtml}</div>`:""}
+    <div class="fi-card"><div class="fi-ct">메모</div><textarea class="fi-memo" onchange="filesMemo(this.value)" placeholder="이 달 메모">${esc((m&&m.memo)||"")}</textarea></div>
+    <div class="fi-card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>다 넣었으면</b><button class="btn btn-primary" onclick="filesNext('confirm')">매출확정 확정표 보기 ›</button><button class="btn" onclick="filesNext('months')">월별 요약 · 이카운트 입력용 표 ›</button><span class="fi-mu">매출확정 › 입력 화면은 이제 안 써도 돼요 (전체 칸을 자세히 볼 때만)</span></div>
   </div>`;
 }
+/* 입력칸은 다시 그리지 않음 (Tab으로 다음 칸 갈 때 커서가 안 사라지게) — 그 줄 표시만 고침 */
+function filesVal(p){const m=window.__cfmApp.MONTHS[window.__files.ym];let o=m;for(const k of p.split("."))o=o==null?null:o[k];return o;}
+window.filesSet=function(p,v,ck,el){const A=window.__cfmApp;A.setField(window.__files.ym,ck?`input[data-ck="${p}"]`:`input[data-p="${p}"]`,v,ck);
+  if(!el)return renderFiles();const nv=filesVal(p);if(!ck){const n=Number(nv)||0;el.value=n?fmt(n):"";}const st=el.parentElement&&el.parentElement.querySelector(".fi-st");
+  if(st){const on=ck?!!nv:!!Number(nv);st.className="fi-st "+(on?"ok":(ck||el.placeholder==="있을 때만")?"opt":"no");st.textContent=on?"✓":ck||el.placeholder==="있을 때만"?"–":"";}};
+window.filesEx=function(i,f,v,el){const A=window.__cfmApp;A.setField(window.__files.ym,`[data-ex="${i}.${f}"]`,v);
+  if(el){if(f==="amt"){const x=(A.MONTHS[window.__files.ym].extra||[])[i];el.value=x&&x.amt?fmt(x.amt):"";}return;}renderFiles();};
+window.filesExTerm=function(i,on){const A=window.__cfmApp;A.setField(window.__files.ym,`[data-exterm="${i}"]`,on,1);renderFiles();};
+window.filesExDel=function(i){if(!confirm("이 거래처 줄을 지울까요?"))return;window.__cfmApp.click(window.__files.ym,`[data-exdel="${i}"]`);renderFiles();};
+window.filesExAdd=function(){window.__cfmApp.click(window.__files.ym,"#exAdd");renderFiles().then(()=>{const L=document.querySelectorAll("#tab-files .fi-ex .fi-tx");if(L.length)L[L.length-1].focus();});};
+window.filesMemo=function(v){window.__cfmApp.setField(window.__files.ym,"textarea[data-memo]",v);};
+window.filesRun=function(fn,a){window.__cfmApp.run(window.__files.ym,fn,a);};
+window.filesNext=async function(pg){const ym=window.__files.ym;const A=window.__cfmApp;A.ensureCur(ym);switchTab("confirmapp");setTimeout(()=>{try{window.__cfmShowTab(pg);}catch(e){}},200);};
 window.filesAutoForce=function(p){const A=window.__cfmApp;A.autoForce(window.__files.ym,p);renderFiles();};
 RENDERERS.files=renderFiles;
 /* ===== v561: 결산 탭 — 가결산(올해 이익 미리 보기) · 최근 12개월 · 올해 예상(1~12월) · 이익잉여금
@@ -25606,7 +25651,7 @@ function ecSlipOpen(idx){
   const ym=EC_SLIP_YM,y=2000+Number(ym.slice(0,2)),mo=Number(ym.slice(2)),last=new Date(y,mo,0).getDate();
   const cfg=ecSlipCfg(it.key,it.name);
   let ov=document.getElementById('ecSlipOv');
-  if(!ov){ov=document.createElement('div');ov.id='ecSlipOv';(document.getElementById('cfm-root')||document.body).appendChild(ov);
+  if(!ov){ov=document.createElement('div');ov.id='ecSlipOv';document.body.appendChild(ov);
     ov.addEventListener('click',e=>{if(e.target===ov)ov.style.display='none';});
     document.addEventListener('keydown',e=>{if(ov.style.display!=='flex')return;if(e.key==='Escape')ov.style.display='none';
       if(e.target&&/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
@@ -26458,8 +26503,15 @@ async function cfmFocusSel(ym,sel){
   renderInput();
   setTimeout(()=>{const i=CFM_GO.push(sel)-1;window.cfmGo(i);},250);
 }
+/* v640: 파일 입력 탭에서 매출확정 칸을 그대로 씀 — 같은 칸에 값을 넣고 change를 일으켜서 자동 계산(공급가·부가세 나눔 등)까지 똑같이 */
+function cfmEnsureCur(ym){if(!MONTHS[ym])MONTHS[ym]=emptyMonth();const has=document.querySelector('#pg-input input[data-p]');
+  if(CUR!==ym||!has){CUR=ym;try{localStorage.setItem('ssv2_last',ym);}catch(e){}try{refreshYmSel();$("#ymSel").value=ym;}catch(e){}try{showTab('input');}catch(e){}renderInput();}return MONTHS[ym];}
+function cfmSetField(ym,sel,val,ck){cfmEnsureCur(ym);const el=document.querySelector('#pg-input '+sel);if(!el)return false;if(ck)el.checked=!!val;else el.value=val;el.dispatchEvent(new Event('change'));return true;}
+function cfmClick(ym,sel){cfmEnsureCur(ym);const el=document.querySelector('#pg-input '+sel);if(el)el.click();return !!el;}
+function cfmRun(ym,fn,a){cfmEnsureCur(ym);return typeof window[fn]==='function'?window[fn].apply(null,a||[]):null;}
+function cfmWarns(ym){cfmEnsureCur(ym);try{refreshValidWarns();}catch(e){}return [...document.querySelectorAll('#pg-input .vwarn')].filter(x=>x.closest('.card')).map(x=>x.textContent.replace(/^\s*⚠\s*/,'').trim()).filter(Boolean);}
 /* 게이트 리스너 없음 (통합 모드) */
-window.__cfmApp={filesUpload:cfmFilesUpload,autoApply:cfmAutoApply,autoForce:cfmAutoForce,focusSel:cfmFocusSel,guideItems:cfmGuideItems,upSrc,get MONTHS(){return MONTHS},get CUR(){return CUR},compute,deriveInputs,derived,migrate,kkotbapCalc,selectMonth,showTab,touch,
+window.__cfmApp={filesUpload:cfmFilesUpload,setField:cfmSetField,click:cfmClick,run:cfmRun,warns:cfmWarns,ensureCur:cfmEnsureCur,autoApply:cfmAutoApply,autoForce:cfmAutoForce,focusSel:cfmFocusSel,guideItems:cfmGuideItems,upSrc,get MONTHS(){return MONTHS},get CUR(){return CUR},compute,deriveInputs,derived,migrate,kkotbapCalc,selectMonth,showTab,touch,
   setVal(p,v){setPath(MONTHS[CUR],p,v);touch();renderAll();},
   monthData(){return MONTHS[CUR];}};
 })();
