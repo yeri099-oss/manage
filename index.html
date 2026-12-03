@@ -159,6 +159,24 @@ body {
   }
 }
 #sideSubs { display: none; }
+/* v657: 메뉴를 위쪽 가로로 (위 오른쪽 '메뉴 위치' 버튼으로 바꿈) — 넓은 화면에서도 가로 탭, 하위탭은 본문 안에 그대로 */
+.tabbar { top: var(--tbh, 49px); }
+@media (min-width: 1180px) {
+  body.menu-top .tabbar {
+    position: sticky; top: var(--tbh, 49px); left: auto; bottom: auto; width: auto;
+    flex-direction: row; gap: 2px;
+    padding: 0 max(16px, calc((100% - 1760px) / 2 + 16px));
+    border-right: none; border-bottom: 1px solid var(--grid);
+    overflow-x: auto; overflow-y: hidden; justify-content: center;
+  }
+  body.menu-top .tab { width: auto; text-align: center; padding: 12px 14px 10px; border-radius: 0; border-bottom: 2.5px solid transparent; font-size: 14.5px; }
+  body.menu-top .tab:hover { background: rgba(0,0,0,0.035); }
+  body.menu-top .tab.active { background: none; color: var(--brand); border-bottom-color: var(--brand); font-weight: 800; }
+  body.menu-top .main, body.menu-top.has-subrail .main { margin-left: auto; margin-right: auto; }
+  body.menu-top #sideSubs { display: none !important; }
+}
+.menu-pos-btn { font: inherit; font-size: 12px; font-weight: 600; color: var(--ink-2); background: none; border: 1px solid var(--grid); border-radius: 8px; padding: 4px 9px; cursor: pointer; white-space: nowrap; }
+.menu-pos-btn:hover { background: rgba(0,0,0,0.045); }
 .l3chips {
   position: sticky !important; top: 57px; z-index: 25;
   display: flex !important; width: max-content; max-width: 100%;
@@ -484,7 +502,8 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v656</span><span id="user-badge" class="user-badge"></span>
+      <button type="button" class="menu-pos-btn" id="menuPosBtn" onclick="menuPosToggle()" title="메뉴를 위쪽 가로 / 왼쪽 세로로 바꿔요">☰ 메뉴 왼쪽으로</button>
+      <span style="font-size:11px;color:#999;margin-right:6px">v657</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -14256,6 +14275,13 @@ function pageIdentity(tab) {
 try { pageIdentity(/^#(withdraw|출금)/.test(decodeURIComponent(location.hash)) ? "withdraw" : "home"); } catch (e) {}
 function rerenderCurrent() { RENDERERS[S.ui.tab]?.(); }
 /* ── 넓은 화면: 서브탭을 왼쪽 사이드바로 복제 이동 ── */
+/* v657: 메뉴 위치 (위쪽 가로 = 기본 / 왼쪽 세로) — 이 브라우저에 기억 */
+function menuPosApply(){let top=true;try{top=localStorage.getItem("menuPos")!=="left";}catch(e){}document.body.classList.toggle("menu-top",top);
+  const b=document.getElementById("menuPosBtn");if(b)b.textContent=top?"☰ 메뉴 왼쪽으로":"☰ 메뉴 위로";try{relocateSubtabs();}catch(e){}tbhSync();}
+window.menuPosToggle=function(){let top=document.body.classList.contains("menu-top");try{localStorage.setItem("menuPos",top?"left":"top");}catch(e){}menuPosApply();};
+/* 맨 위 줄 높이(포스매출 버튼이 들어가면 두 줄이 됨)에 맞춰 메뉴 줄이 바로 아래 붙게 */
+function tbhSync(){const t=document.querySelector(".topbar");if(t)document.documentElement.style.setProperty("--tbh",t.offsetHeight+"px");}
+try{window.addEventListener("resize",tbhSync);document.addEventListener("DOMContentLoaded",()=>{menuPosApply();try{const t=document.querySelector(".topbar");if(t&&window.ResizeObserver)new ResizeObserver(tbhSync).observe(t);}catch(e){}});}catch(e){}
 function relocateSubtabs(){
   const box=document.getElementById("sideSubs");
   if(!box)return;
@@ -14264,6 +14290,7 @@ function relocateSubtabs(){
   document.querySelectorAll('[data-sidehid]').forEach(el=>{el.style.display="";el.removeAttribute("data-sidehid");});
   box.innerHTML="";
   document.body.classList.remove("has-subrail");
+  if(document.body.classList.contains("menu-top"))return; /* v657: 메뉴가 위에 있을 땐 하위탭도 본문 안에 그대로 */
   if(panel)[...panel.querySelectorAll(".subtabs")].forEach(bar=>{
     const lb=[...bar.children].find(el=>el.tagName==="SPAN"&&el.textContent.indexOf("▸")>=0);
     if(lb)bar.classList.add("l3chips");
