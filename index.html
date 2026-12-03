@@ -526,7 +526,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v669</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v670</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -21589,6 +21589,7 @@ async function renderFiles(){
     <div class="fi-card"><div class="fi-ct">⑩ 기타 거래처 매출<small>포스 밖 매출 (네니아·차담회 대관료 등) · 💳 단말기 = 우리 카드단말기로 받은 것만</small></div>${exHtml}</div>
     ${txHtml?`<div class="fi-card"><div class="fi-ct">📋 세금계산서 — 인사동+보자기<small>회원구매현황에서 자동 · 10일 전 이카운트 전표</small></div>${txHtml}</div>`:""}
     <div class="fi-card"><div class="fi-ct">메모</div><textarea class="fi-memo" onchange="filesMemo(this.value)" placeholder="이 달 메모">${esc((m&&m.memo)||"")}</textarea></div>
+    <div class="fi-card"><div class="fi-ct">🔍 숫자 맞춰 보기<small>같은 달 사업장 매출을 화면마다 모아서 비교 · 빨강 = 확인해 볼 차이</small></div>${filesCheckHtml(ym)}</div>
     <div class="fi-card"><div class="fi-ct">🕘 저장 기록 · 되돌리기<small>매출확정을 고칠 때마다 고치기 전 상태를 남겨 둬요 (같은 달 30분에 한 번) · 잘못 고쳤으면 그때로 되돌려요</small></div>${filesHistHtml(ym)}</div>
     <div class="fi-card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>다 넣었으면</b><button class="btn btn-primary" onclick="filesNext('confirm')">매출확정 확정표 보기 ›</button><button class="btn" onclick="filesNext('months')">월별 요약 · 이카운트 입력용 표 ›</button><a href="#" class="fi-mu" style="margin-left:auto" onclick="event.preventDefault();window.__cfmApp.ensureCur(window.__files.ym);__cfmShowTab('input')">예전 입력 화면 (전체 칸) 보기</a></div>
   </div>`;
@@ -21617,6 +21618,29 @@ window.filesSsPaste=function(){const ta=document.getElementById("fiSsTa");const 
 window.filesMemo=function(v){window.__cfmApp.setField(window.__files.ym,"textarea[data-memo]",v);};
 window.filesRun=function(fn,a){window.__cfmApp.run(window.__files.ym,fn,a);};
 window.filesNext=async function(pg){const ym=window.__files.ym;const A=window.__cfmApp;A.ensureCur(ym);try{window.__cfmShowTab(pg);}catch(e){}};
+/* v670: 검산판 — 포스매출 · 매출확정 · 매출현황 · 국세청 · 월별손익을 사업장별로 */
+function filesCheckHtml(ym){
+  try{const A=window.__cfmApp,m=A.MONTHS[ym];if(!m)return '<span class="fi-mu">이 달 매출확정 자료가 없어요.</span>';
+    const y=2000+(+ym.slice(0,2)),mo=+ym.slice(2);
+    const pvf=window.kbConfirm&&window.kbConfirm.preview;const pv=pvf?pvf(JSON.parse(JSON.stringify(m)),ym):null;
+    const PS=window.__pidaS||{};
+    if(PS.pida&&!PS.pida.loaded&&!window.__chkPidaLoading){window.__chkPidaLoading=1;const c0=window.__pidaCtx;window.__pidaCtx="pida";Promise.resolve(pidaLoad()).finally(()=>{window.__pidaCtx=c0;window.__chkPidaLoading=0;try{renderFiles();}catch(e){}});window.__pidaCtx=c0;}
+    const nd=new Date(y,mo,0).getDate();const posDays={};
+    const posSum=(k)=>{const M=PS[k]&&PS[k].M&&PS[k].M[ym];if(!M)return null;let t=0;for(const dd in M.days)t+=M.days[dd][5]||0;posDays[k]=Object.keys(M.days).length;return t;};
+    const mc=typeof monthlyCalc==="function"?monthlyCalc(y,String(mo)):{};const mv=k=>mc&&mc.has?(mc[k]==null?null:mc[k]):null;
+    const pl=(e)=>{try{const o=typeof stMonth==="function"?stMonth(y,mo,e):null;return o&&o.rev!=null?o.rev:null;}catch(e2){return null;}};
+    const R=[["🍽 꽃밥에피다",posSum("pida"),pv&&pv.pos.insadong,mv("insadong"),pv&&!pv.nts.notReady?pv.nts.epida:null,pl("insadong")],
+      ["🛒 꽃밥마켓",posSum("mk"),pv&&pv.pos.market,mv("market"),pv&&!pv.nts.notReady?pv.nts.market:null,pl("market")],
+      ["🍱 보자기꽃밥 (쿠팡 포함)",posSum("bj"),pv&&pv.pos.bojagi,mv("bojagi"),pv&&!pv.nts.notReady?pv.nts.bojagi:null,pl("bojagi")],
+      ["🛍 온라인 (스마트스토어)",null,pv&&pv.pos.online,mv("online"),null,null]];
+    const sum=i=>{const v=R.map(r=>r[i]).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0):null;};
+    R.push(["합계",sum(1),sum(2),sum(3),sum(4),sum(5)]);
+    const f=v=>v==null?'<span class="fi-mu">–</span>':fmt(Math.round(v));
+    const df=(a,b,tol)=>{if(a==null||b==null)return '<span class="fi-mu">–</span>';const d=Math.round(a-b);if(!d)return '<span class="fi-ok">✓</span>';return `<b style="color:${Math.abs(d)>(tol||0)?"#dc2626":"#6b7280"}">${d>0?"+":""}${fmt(d)}</b>`;};
+    return `<table class="fi-t" style="width:100%;margin:0"><thead><tr><th class="l">사업장</th><th>포스매출<div class="fi-mu" style="font-weight:400">포스 원본</div></th><th>매출확정<div class="fi-mu" style="font-weight:400">포스 기준</div></th><th>포스 − 확정</th><th>매출현황</th><th>현황 − 확정</th><th>국세청 기준<div class="fi-mu" style="font-weight:400">참고</div></th><th>월별손익 매출<div class="fi-mu" style="font-weight:400">공급가 · 참고</div></th></tr></thead><tbody>
+      ${R.map((r,i)=>{const dk=["pida","mk","bj"][i];const dn=dk&&posDays[dk];return `<tr${i===R.length-1?' style="font-weight:700;background:#F6F8F4"':""}><td class="l">${r[0]}</td><td>${f(r[1])}${dn&&dn<nd-4?`<div class="fi-mu" style="color:#b45309">${dn}일 치만</div>`:""}</td><td>${f(r[2])}</td><td>${df(r[1],r[2],1000)}</td><td>${f(r[3])}</td><td>${df(r[3],r[2],0)}</td><td>${f(r[4])}</td><td>${f(r[5])}</td></tr>`;}).join("")}</tbody></table>
+      <div class="fi-note" style="line-height:1.7">매출현황은 매출확정 › 확정표에서 '보고 탭에 반영'하면 매출확정과 같아져야 해요 (다르면 빨강).<br>포스매출 − 확정: 마켓은 에누리(끝전) 정도 차이는 정상이에요 · 1천 원 넘게 차이 나면 빨강 · 포스매출은 그 달 포스 자료를 다 넣어야 맞아요.<br>국세청 기준은 기타 거래처·세금계산서까지 더한 신고 금액, 월별손익은 공급가(부가세 뺀 금액)라 그대로 비교하진 않아요.</div>`;
+  }catch(e){console.error(e);return `<span style="color:#b91c1c">검산 표를 못 만들었어요: ${esc(e.message||String(e))}</span>`;}}
 /* v668: 저장 기록 */
 function filesHistHtml(ym){const F=window.__files;const H=F.hist&&F.hist.ym===ym?F.hist:null;
   if(!H)return `<button class="btn" onclick="filesHistLoad()">이 달 저장 기록 보기</button>`;
