@@ -482,8 +482,9 @@ window.FIREBASE_CONFIG = {
       <span class="brand">꽃밥이야기</span>
       <span class="brand-sub">경영관리</span>
     </div>
+    <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v655</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v656</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -519,7 +520,7 @@ window.FIREBASE_CONFIG = {
       <div id="tab-manage" class="hidden"></div>
     </section>
     <section id="tab-pnl" class="tab-panel hidden"></section>
-    <section id="tab-pos" class="tab-panel hidden"><div id="posBiz"></div><div id="posBody" class="pida-host"></div></section>
+    <section id="tab-pos" class="tab-panel hidden"><div id="posBody" class="pida-host"></div></section>
     <section id="tab-settle" class="tab-panel hidden"></section>
     <section id="tab-buy" class="tab-panel hidden"></section>
     <section id="tab-pay" class="tab-panel hidden"></section>
@@ -14239,6 +14240,7 @@ function switchTab(tab) {
   try{history.replaceState(null,"","#"+tab);}catch(e){}
   pageIdentity(tab);
   document.querySelectorAll(".tabbar .tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+  document.body.classList.toggle("pos-on", tab === "pos"); /* v656: 포스매출일 때만 맨 위 줄에 사업장·보기 버튼 */
   document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("hidden", p.id !== "tab-" + tab));
   RENDERERS[tab]?.();
   window.scrollTo({ top: 0 });
@@ -21048,22 +21050,26 @@ const POS_BIZ=[["pida","🍽 꽃밥에피다"],["mk","🛒 꽃밥마켓"],["bj",
 function posBizCur(){let k=S.ui.posBiz;if(!k){try{k=localStorage.getItem("posBiz");}catch(e){}}return POS_BIZ.some(x=>x[0]===k)?k:"pida";}
 function posBizBar(views){const el=document.getElementById("posBiz");if(!el)return;const cur=window.__pidaCtx;
   if(!document.getElementById("posBarCss")){const st=document.createElement("style");st.id="posBarCss";st.textContent=`
-    #posBiz{position:sticky;top:49px;z-index:25;margin:-4px -4px 14px;padding:8px 4px 10px;background:var(--surface-1,#faf9f5)}
-    #posBiz .pos-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fff;border:1px solid #e5e2d5;border-radius:16px;padding:8px 10px;box-shadow:0 2px 8px rgba(15,23,42,.06)}
+    #posBiz{display:none;flex:1;min-width:0;margin:0 16px;justify-content:center}
+    body.pos-on #posBiz{display:flex}
+    #posBiz .pos-row{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;max-width:100%}
     #posBiz .pos-bz{display:flex;gap:6px}
-    #posBiz .pos-b{font:inherit;font-size:14px;font-weight:800;padding:8px 16px;border-radius:12px;cursor:pointer;border:2px solid var(--bc);background:var(--bt);color:var(--bc);white-space:nowrap;transition:.12s}
+    #posBiz .pos-b{font:inherit;font-size:13.5px;font-weight:800;padding:6px 13px;border-radius:11px;cursor:pointer;border:2px solid var(--bc);background:var(--bt);color:var(--bc);white-space:nowrap;transition:.12s}
     #posBiz .pos-b:hover{transform:translateY(-1px);box-shadow:0 3px 8px rgba(0,0,0,.12)}
     #posBiz .pos-b.on{background:var(--bc);color:#fff;box-shadow:0 3px 10px rgba(0,0,0,.18)}
-    #posBiz .pos-vs{display:flex;gap:2px;background:#eef0ec;border-radius:12px;padding:4px;flex-wrap:wrap}
-    #posBiz .pos-v{font:inherit;font-size:13.5px;font-weight:600;padding:7px 13px;border-radius:9px;cursor:pointer;border:0;background:none;color:#475569;white-space:nowrap;transition:.12s}
+    #posBiz .pos-vs{display:flex;gap:2px;background:#eef0ec;border-radius:12px;padding:3px;flex-wrap:nowrap}
+    #posBiz .pos-v{font:inherit;font-size:13px;font-weight:600;padding:6px 11px;border-radius:9px;cursor:pointer;border:0;background:none;color:#475569;white-space:nowrap;transition:.12s}
     #posBiz .pos-v:hover{background:#fff;color:#111827}
     #posBiz .pos-v.on{background:#fff;color:#111827;font-weight:800;box-shadow:0 1px 4px rgba(15,23,42,.15)}
+    @media (max-width:1280px){body.pos-on .topbar{flex-wrap:wrap;row-gap:8px}body.pos-on #posBiz{order:3;flex-basis:100%;margin:0;justify-content:flex-start}#posBiz .pos-row{flex-wrap:wrap;overflow:visible;row-gap:6px}#posBiz .pos-vs{flex-wrap:wrap}}
     @media (max-width:760px){#posBiz .pos-row,#posBiz .pos-vs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}}`;document.head.appendChild(st);}
   if(views==null&&el.__views)views=el.__views;el.__views=views||"";
   const BC={pida:["#C2410C","#FFF7ED"],mk:["#1D4ED8","#EFF6FF"],bj:["#15803D","#F0FDF4"]};
   el.innerHTML=`<div class="pos-row"><div class="pos-bz">${POS_BIZ.map(([k,n])=>`<button type="button" class="pos-b${k===cur?" on":""}" style="--bc:${BC[k][0]};--bt:${BC[k][1]}" onclick="posBizSet('${k}')">${n}</button>`).join("")}</div>${views?`<div class="pos-vs">${views}</div>`:""}</div>`;
-  try{const tb=document.querySelector(".topbar");if(tb)el.style.top=tb.offsetHeight+"px";}catch(e){}}
-window.posBizSet=function(k){S.ui.posBiz=k;try{localStorage.setItem("posBiz",k);}catch(e){}window.__pidaCtx=k;const pb=document.getElementById("posBiz");if(pb)pb.__views="";const b=document.getElementById("posBody");if(b)b.innerHTML="";renderPida();try{window.scrollTo({top:0});}catch(e){}};
+}
+window.posBizSet=function(k){const prev=window.__pida&&window.__pida.ui;S.ui.posBiz=k;try{localStorage.setItem("posBiz",k);}catch(e){}window.__pidaCtx=k;
+  /* v656: 사업장을 바꿔도 보던 화면(일별 매출 등)과 기간은 그대로 */
+  try{const nu=window.__pida.ui=window.__pida.ui||{};if(prev&&prev!==nu){for(const f of ["view","from","to","unit","per","imode","trCt","trPrev","trAvg","trMet"])if(prev[f]!=null)nu[f]=prev[f];nu.dsel="";nu.igrp="all";nu.q="";nu.item="";}}catch(e){}const pb=document.getElementById("posBiz");if(pb)pb.__views="";const b=document.getElementById("posBody");if(b)b.innerHTML="";renderPida();try{window.scrollTo({top:0});}catch(e){}};
 RENDERERS.pos=()=>{window.__pidaCtx=posBizCur();return renderPida();};
 /* 예전 탭 주소·버튼(꽃밥에피다/꽃밥마켓/보자기꽃밥)은 포스매출 › 그 사업장으로 */
 const posGo=k=>()=>{S.ui.posBiz=k;try{localStorage.setItem("posBiz",k);}catch(e){}setTimeout(()=>switchTab("pos"),0);};
@@ -22945,7 +22951,7 @@ async function showApp() {
       <div id="tab-manage" class="hidden"></div>
     </section>
     <section id="tab-pnl" class="tab-panel hidden"></section>
-    <section id="tab-pos" class="tab-panel hidden"><div id="posBiz"></div><div id="posBody" class="pida-host"></div></section>
+    <section id="tab-pos" class="tab-panel hidden"><div id="posBody" class="pida-host"></div></section>
     <section id="tab-settle" class="tab-panel hidden"></section>
     <section id="tab-buy" class="tab-panel hidden"></section>
     <section id="tab-pay" class="tab-panel hidden"></section>
