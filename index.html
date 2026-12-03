@@ -483,7 +483,7 @@ window.FIREBASE_CONFIG = {
       <span class="brand-sub">경영관리</span>
     </div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v646</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v647</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -21304,8 +21304,7 @@ async function renderFiles(){
   /* v640: 직접 넣을 값 — 여기서 바로 입력 (매출확정 칸과 같은 곳에 저장) */
   const MAN=[["🛒 꽃밥마켓",[["정육 면세","market.jeongyukMyeon","in_jy"],["정육 과세","market.jeongyukGwase","in_jy"],["포인트 적립","market.pointAccum","in_pt"],["고객수","market.guest","in_guest"],["국세청 카드 (계)","nts.card","",0,"홈택스 › 신용카드 매출자료 조회"],["국세청 현금영수증 공급가","nts.hyeonGong","",0,"홈택스 › 현금영수증 매출내역"],["국세청 현금영수증 부가세","nts.hyeonBuga"],["국세청 현금영수증 면세","nts.hyeonMyeon"]]],
     ["🍱 보자기꽃밥",[["쿠팡이츠 (파일 없을 때)","bpos.coupangGye","",1],["쿠팡이츠 정산 확정 전 (임시값)","bpos.coupangTemp","",1,"","ck"]]],
-    ["🍽 꽃밥에피다",[["캐치테이블 (계)","kkotbap.catchGye","",1],["국세청 카드","kkotbap.ntsCard","",0,"홈택스"],["국세청 현금영수증","kkotbap.ntsHyeon","",0,"홈택스"],["국세청 제로페이","kkotbap.ntsZero","",1,"홈택스 · 있을 때"],["세금계산서 발행분 (포스엔 현금)","kkotbap.taxInv","",1,"있을 때"],["고객수","kkotbap.guest"]]],
-    ["📄 기타 세금계산서",[["공급가","taxEtc.gong","",1,"포스에 안 찍힌 매출로 세금계산서 발행했을 때만"],["부가세","taxEtc.buga","",1],["면세","taxEtc.myeon","",1]]]];
+    ["🍽 꽃밥에피다",[["캐치테이블 (계)","kkotbap.catchGye","",1],["국세청 카드","kkotbap.ntsCard","",0,"홈택스"],["국세청 현금영수증","kkotbap.ntsHyeon","",0,"홈택스"],["국세청 제로페이","kkotbap.ntsZero","",1,"홈택스 · 있을 때"],["세금계산서 발행분 (포스엔 현금)","kkotbap.taxInv","",1,"있을 때"],["고객수","kkotbap.guest"]]]];
   /* v645: 스마트스토어 — 부가세 신고내역 표 붙여넣기 → 과세·면세 + 카드·현금영수증·기타 배분 */
   let ssHtml="";if(m){const I=A.deriveInputs?A.deriveInputs(m):null;const ss=m.ss||{};const n0=v=>Number(v)||0;
     const cell=(p,v)=>`<input class="fi-num" value="${n0(v)?fmt(n0(v)):""}" onchange="filesSet('${p}',this.value,0,this)">`;
@@ -21323,12 +21322,25 @@ async function renderFiles(){
   /* ⑩ 기타 거래처 */
   const EXU=[["insadong","인사동"],["market","마켓"],["bojagi","보자기"]];
   const exL=(m&&m.extra)||[];
-  const exHtml=`<table class="fi-t fi-ex" style="width:100%;margin:0"><thead><tr><th class="l">거래처명 <span class="fi-mu">(거래처 / 품목)</span></th><th class="l">구분</th><th>계</th><th class="l">소속</th><th title="우리 카드단말기 매출 — 국세청 카드에 이미 포함, 이카운트엔 안 넣음">💳 단말기</th><th></th></tr></thead><tbody>
-    ${exL.map((x,i)=>x.nice?`<tr><td class="l">${esc(x.name)} <span class="fi-mu">임의결제 탭에서 자동</span></td><td class="l">${esc(x.tax||"과세")}</td><td>${fmt(x.amt||0)}</td><td class="l">마켓</td><td>💳</td><td></td></tr>`
-      :`<tr><td class="l"><input class="fi-tx" value="${esc(x.name||"")}" onchange="filesEx(${i},'name',this.value,this)"></td><td class="l"><select onchange="filesEx(${i},'tax',this.value)">${["과세","면세"].map(t=>`<option ${t===(x.tax||"과세")?"selected":""}>${t}</option>`).join("")}</select></td>
-        <td><input class="fi-num" value="${x.amt?fmt(x.amt):""}" onchange="filesEx(${i},'amt',this.value,this)"></td><td class="l"><select onchange="filesEx(${i},'unit',this.value)">${EXU.map(([k,n])=>`<option value="${k}" ${k===(x.unit||"market")?"selected":""}>${n}</option>`).join("")}</select></td>
-        <td style="text-align:center"><input type="checkbox" ${x.term?"checked":""} onchange="filesExTerm(${i},this.checked)"></td><td><a href="#" class="fi-del" onclick="event.preventDefault();filesExDel(${i})">삭제</a></td></tr>`).join("")||'<tr><td colspan="6" class="l fi-mu">없음</td></tr>'}
-    </tbody></table><div style="margin-top:8px"><a href="#" onclick="event.preventDefault();filesExAdd()" style="font-weight:700">+ 거래처 추가</a> <span class="fi-mu">계를 넣으면 공급가·부가세는 자동 · 과세·면세가 같이 있으면 두 줄로</span></div>`;
+  /* v647: 계만 넣으면 공급가·부가세 자동 · 공급가나 부가세를 직접 고치면 그 값 그대로 (계 = 공급가 + 부가세) */
+  const gb=x=>{const a=Number(x.amt)||0;const my=x.tax==="면세";return [x.gong!=null&&(x.gong||x.buga)?x.gong:(my?a:Math.floor(a/1.1+1e-6)),x.buga!=null&&(x.gong||x.buga)?x.buga:(my?0:a-Math.floor(a/1.1+1e-6))];};
+  const nIn=(v,on,attr)=>`<input class="fi-num" ${attr||""} value="${v?fmt(v):""}" onchange="${on}">`;
+  const exHtml=`<table class="fi-t fi-ex" style="width:100%;margin:0"><thead><tr><th class="l">거래처명 <span class="fi-mu">(거래처 / 품목)</span></th><th class="l">구분</th><th>계</th><th>공급가</th><th>부가세</th><th class="l">소속</th><th title="우리 카드단말기 매출 — 국세청 카드에 이미 포함, 이카운트엔 안 넣음">💳 단말기</th><th></th></tr></thead><tbody>
+    ${exL.map((x,i)=>{const [g0,v0]=gb(x);return x.nice?`<tr><td class="l">${esc(x.name)} <span class="fi-mu">임의결제 탭에서 자동</span></td><td class="l">${esc(x.tax||"과세")}</td><td>${fmt(x.amt||0)}</td><td>${fmt(g0)}</td><td>${fmt(v0)}</td><td class="l">마켓</td><td style="text-align:center">💳</td><td></td></tr>`
+      :`<tr data-exi="${i}"><td class="l"><input class="fi-tx" value="${esc(x.name||"")}" onchange="filesEx(${i},'name',this.value,this)"></td><td class="l"><select onchange="filesEx(${i},'tax',this.value)">${["과세","면세"].map(t=>`<option ${t===(x.tax||"과세")?"selected":""}>${t}</option>`).join("")}</select></td>
+        <td>${nIn(x.amt,`filesEx(${i},'amt',this.value,this)`,'data-f="amt"')}</td><td>${nIn(g0,`filesEx(${i},'gong',this.value,this)`,'data-f="gong"')}</td><td>${x.tax==="면세"?'<span class="fi-mu">0</span>':nIn(v0,`filesEx(${i},'buga',this.value,this)`,'data-f="buga"')}</td>
+        <td class="l"><select onchange="filesEx(${i},'unit',this.value)">${EXU.map(([k,n])=>`<option value="${k}" ${k===(x.unit||"market")?"selected":""}>${n}</option>`).join("")}</select></td>
+        <td style="text-align:center"><input type="checkbox" ${x.term?"checked":""} onchange="filesExTerm(${i},this.checked)"></td><td><a href="#" class="fi-del" onclick="event.preventDefault();filesExDel(${i})">삭제</a></td></tr>`;}).join("")||'<tr><td colspan="8" class="l fi-mu">없음</td></tr>'}
+    ${exL.length?(()=>{let a=0,g=0,v=0;exL.forEach(x=>{const [g0,v0]=gb(x);a+=Number(x.amt)||0;g+=g0;v+=v0;});return `<tr style="font-weight:700;background:#F6F8F4"><td class="l">합계</td><td></td><td>${fmt(a)}</td><td>${fmt(g)}</td><td>${fmt(v)}</td><td colspan="3"></td></tr>`;})():""}
+    </tbody></table><div style="margin-top:8px"><a href="#" onclick="event.preventDefault();filesExAdd()" style="font-weight:700">+ 거래처 추가</a> <span class="fi-mu">계를 넣으면 공급가·부가세는 자동 · 공급가·부가세를 직접 고치면 그 값으로 (계도 같이 바뀜) · 과세·면세가 같이 있으면 두 줄로</span></div>`;
+  /* v647: ⑥ 기타 세금계산서 — 표로 · 과세 계만 넣으면 공급가·부가세 자동 */
+  const TE=(m&&m.taxEtc)||{};const teG=Number(TE.gong)||0,teV=Number(TE.buga)||0,teM=Number(TE.myeon)||0;
+  const teHtml=m?`<table class="fi-t fi-te" style="width:100%;margin:0"><thead><tr><th class="l">구분</th><th>계</th><th>공급가</th><th>부가세</th></tr></thead><tbody>
+    <tr><td class="l">과세 (세금계산서)</td><td>${nIn(teG+teV,"filesTe('gye',this.value,this)",'data-f="gye"')}</td><td>${nIn(teG,"filesTe('gong',this.value,this)",'data-f="gong"')}</td><td>${nIn(teV,"filesTe('buga',this.value,this)",'data-f="buga"')}</td></tr>
+    <tr><td class="l">면세 (계산서)</td><td>${nIn(teM,"filesTe('myeon',this.value,this)",'data-f="myeon"')}</td><td data-f="myeonG">${teM?fmt(teM):""}</td><td><span class="fi-mu">0</span></td></tr>
+    <tr style="font-weight:700;background:#F6F8F4"><td class="l">합계</td><td data-f="tot">${fmt(teG+teV+teM)}</td><td data-f="totG">${fmt(teG+teM)}</td><td data-f="totV">${fmt(teV)}</td></tr></tbody></table>
+    <div class="fi-note" style="line-height:1.7"><b>포스에 찍힌 매출인데, 회원(피다·보자기·판공)이 아닌 손님에게 세금계산서를 따로 발행했을 때만</b> 적어요. 예: 회사가 선물세트를 사고 포스엔 현금으로 찍었는데 나중에 세금계산서를 요청한 경우 → 포스 소매에서 그만큼 빼서 두 번 세지 않게 해요.<br>
+      <span class="fi-mu">회원 거래는 ②에서 이미 처리 · 포스에 안 찍힌 직거래(네니아·대관료 등)는 아래 ⑩에 · 보통은 비워둬요</span></div>`:"";
   /* 세금계산서 (인사동+보자기) */
   let txHtml="";if(m&&A.derived){const d=A.derived(m);txHtml=`<div class="fi-tx3"><div><span class="fi-mu">과세 (세금계산서)</span><b>${fmt((d.taxinvGong||0)+(d.taxinvBuga||0))}</b><span class="fi-mu">공급가 ${fmt(d.taxinvGong||0)} · 부가세 ${fmt(d.taxinvBuga||0)}</span></div><div><span class="fi-mu">면세 (계산서)</span><b>${fmt(d.taxinvMyeon||0)}</b></div><div><span class="fi-mu">합계</span><b>${fmt(d.taxinvGye||0)}</b></div></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn btn-primary" onclick="filesRun('cfmTxSlipOpen',[0])">🧾 이카운트 전표 입력 (10일 전)</button><button class="btn" onclick="filesRun('txSlipCopy',[this])">📄 업무일지용 복사</button></div>`;}
@@ -21391,6 +21403,7 @@ async function renderFiles(){
     ${warns.length?`<div class="fi-card" style="border-color:#fcd34d;background:#FFFBEB"><div class="fi-ct">⚠ 확인할 것<small>매출확정 검산에서 나온 것</small></div>${warns.map(w=>`<div class="fi-lm">${esc(w)}</div>`).join("")}</div>`:""}
     <div class="fi-card"><div class="fi-ct">직접 넣을 값<small>여기서 바로 입력 · 칸을 벗어나면 저장 · 공급가·부가세 나눔 같은 자동 계산은 매출확정과 똑같이</small></div><div class="fi-cols">${manual}</div></div>
     ${ssHtml?`<div class="fi-card"><div class="fi-ct">🛍 스마트스토어<small>부가세 신고내역 표를 붙여넣으면 과세·면세와 카드·현금영수증·기타 배분까지 자동 · 칸에 직접 적어도 돼요</small></div>${ssHtml}</div>`:""}
+    ${teHtml?`<div class="fi-card"><div class="fi-ct">⑥ 기타 세금계산서<small>포스에 찍힌 매출 중 회원이 아닌 손님에게 세금계산서를 발행한 것 · 드물어요</small></div>${teHtml}</div>`:""}
     <div class="fi-card"><div class="fi-ct">⑩ 기타 거래처 매출<small>포스 밖 매출 (네니아·차담회 대관료 등) · 💳 단말기 = 우리 카드단말기로 받은 것만</small></div>${exHtml}</div>
     ${txHtml?`<div class="fi-card"><div class="fi-ct">📋 세금계산서 — 인사동+보자기<small>회원구매현황에서 자동 · 10일 전 이카운트 전표</small></div>${txHtml}</div>`:""}
     <div class="fi-card"><div class="fi-ct">메모</div><textarea class="fi-memo" onchange="filesMemo(this.value)" placeholder="이 달 메모">${esc((m&&m.memo)||"")}</textarea></div>
@@ -21403,7 +21416,15 @@ window.filesSet=function(p,v,ck,el){const A=window.__cfmApp;A.setField(window.__
   if(!el)return renderFiles();const nv=filesVal(p);if(!ck){const n=Number(nv)||0;el.value=n?fmt(n):"";}const st=el.parentElement&&el.parentElement.querySelector(".fi-st");
   if(st){const on=ck?!!nv:!!Number(nv);st.className="fi-st "+(on?"ok":(ck||el.placeholder==="있을 때만")?"opt":"no");st.textContent=on?"✓":ck||el.placeholder==="있을 때만"?"–":"";}};
 window.filesEx=function(i,f,v,el){const A=window.__cfmApp;A.setField(window.__files.ym,`[data-ex="${i}.${f}"]`,v);
-  if(el){if(f==="amt"){const x=(A.MONTHS[window.__files.ym].extra||[])[i];el.value=x&&x.amt?fmt(x.amt):"";}return;}renderFiles();};
+  if(el){if(f!=="name"){const x=(A.MONTHS[window.__files.ym].extra||[])[i];const tr=el.closest("tr");if(x&&tr){const put=(k,val)=>{const e=tr.querySelector(`[data-f="${k}"]`);if(e)e.value=val?fmt(val):"";};put("amt",x.amt);put("gong",x.gong);put("buga",x.buga);}
+    const tb=el.closest("tbody"),L=A.MONTHS[window.__files.ym].extra||[];const tot=tb&&tb.lastElementChild;if(tot&&tot.querySelector("td.l")&&tot.querySelector("td.l").textContent==="합계"){let a=0,g=0,b=0;L.forEach(x=>{a+=Number(x.amt)||0;g+=Number(x.gong)||0;b+=Number(x.buga)||0;});const c=tot.children;c[2].textContent=fmt(a);c[3].textContent=fmt(g);c[4].textContent=fmt(b);}}return;}renderFiles();};
+/* ⑥ 기타 세금계산서 — 계만 넣으면 공급가·부가세 자동 (부가세 = 계 − 공급가, 공급가 = 계 ÷ 1.1 버림) */
+window.filesTe=function(k,v,el){const A=window.__cfmApp,ym=window.__files.ym;const n=Math.round(Number(String(v).replace(/[^0-9.-]/g,""))||0);
+  if(k==="gye"){const g=Math.floor(n/1.1+1e-6);A.setField(ym,'input[data-p="taxEtc.gong"]',g);A.setField(ym,'input[data-p="taxEtc.buga"]',n-g);}
+  else A.setField(ym,`input[data-p="taxEtc.${k}"]`,n);
+  const T=A.MONTHS[ym].taxEtc||{};const g=Number(T.gong)||0,b=Number(T.buga)||0,my=Number(T.myeon)||0;const tb=el&&el.closest("tbody");if(!tb)return renderFiles();
+  const put=(f,val,txt)=>{tb.querySelectorAll(`[data-f="${f}"]`).forEach(e=>{if(e.tagName==="INPUT")e.value=val?fmt(val):"";else e.textContent=txt!=null?txt:(val?fmt(val):"");});};
+  put("gye",g+b);put("gong",g);put("buga",b);put("myeon",my);put("myeonG",my);put("tot",0,fmt(g+b+my));put("totG",0,fmt(g+my));put("totV",0,fmt(b));};
 window.filesExTerm=function(i,on){const A=window.__cfmApp;A.setField(window.__files.ym,`[data-exterm="${i}"]`,on,1);renderFiles();};
 window.filesExDel=function(i){if(!confirm("이 거래처 줄을 지울까요?"))return;window.__cfmApp.click(window.__files.ym,`[data-exdel="${i}"]`);renderFiles();};
 window.filesExAdd=function(){window.__cfmApp.click(window.__files.ym,"#exAdd");renderFiles().then(()=>{const L=document.querySelectorAll("#tab-files .fi-ex .fi-tx");if(L.length)L[L.length-1].focus();});};
