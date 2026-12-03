@@ -483,7 +483,7 @@ window.FIREBASE_CONFIG = {
       <span class="brand-sub">경영관리</span>
     </div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v653</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v654</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -21018,7 +21018,8 @@ async function renderPida(){
   if(U.view==="cmp")U.view="trend";
   if(U.view==="day"||U.view==="gap")U.view=U.view==="gap"&&isAd?"up":"month"; /* v519: 일별은 기간별 매출(일 단위)로, 빠진 날 확인은 파일 넣기로 합침 */
   if(!views.some(v=>v[0]===U.view))U.view="dash";
-  const tabs=`<div class="subtabs" style="flex-wrap:wrap;margin-bottom:10px">${views.map(([k,n])=>`<button class="subtab ${U.view===k?"active":""}" onclick="pidaSet('view','${k}')">${n}</button>`).join("")}</div>`;
+  /* v654: 사업장 + 보기(대시보드 등)를 위쪽 가로 줄에 고정 — 스크롤해도 그대로 */
+  posBizBar(views.map(([k,n])=>`<button type="button" class="pos-v${U.view===k?" on":""}" onclick="pidaSet('view','${k}')">${n}</button>`).join(""));const tabs="";
   const PER=pidaPeriods();if(!U.per||!PER.some(p=>p[0]===U.per)){ /* v555: 처음엔 이번 달 (자료가 없으면 자료 있는 마지막 달) */
     const t=new Date(),cm="m"+String(t.getFullYear()).slice(2)+String(t.getMonth()+1).padStart(2,"0");const ys=pidaYms();
     U.per=PER.some(p=>p[0]===cm)?cm:ys.length?"m"+ys[ys.length-1]:(PER[0]?PER[0][0]:"");}
@@ -21045,9 +21046,20 @@ async function renderPida(){
 /* v653: 포스매출 탭 하나 — 위에서 사업장(꽃밥에피다 · 꽃밥마켓 · 보자기꽃밥)을 고름 */
 const POS_BIZ=[["pida","🍽 꽃밥에피다"],["mk","🛒 꽃밥마켓"],["bj","🍱 보자기꽃밥"]];
 function posBizCur(){let k=S.ui.posBiz;if(!k){try{k=localStorage.getItem("posBiz");}catch(e){}}return POS_BIZ.some(x=>x[0]===k)?k:"pida";}
-function posBizBar(){const el=document.getElementById("posBiz");if(!el)return;const cur=window.__pidaCtx;
-  el.innerHTML=`<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px">${POS_BIZ.map(([k,n])=>`<button type="button" onclick="posBizSet('${k}')" style="font:inherit;font-size:14.5px;font-weight:700;padding:8px 18px;border-radius:999px;cursor:pointer;border:1.5px solid ${k===cur?"#2F6B3F":"#d6d3c4"};background:${k===cur?"#2F6B3F":"#fff"};color:${k===cur?"#fff":"inherit"}">${n}</button>`).join("")}</div>`;}
-window.posBizSet=function(k){S.ui.posBiz=k;try{localStorage.setItem("posBiz",k);}catch(e){}window.__pidaCtx=k;const b=document.getElementById("posBody");if(b)b.innerHTML="";renderPida();try{window.scrollTo({top:0});}catch(e){}};
+function posBizBar(views){const el=document.getElementById("posBiz");if(!el)return;const cur=window.__pidaCtx;
+  if(!document.getElementById("posBarCss")){const st=document.createElement("style");st.id="posBarCss";st.textContent=`
+    #posBiz{position:sticky;top:49px;z-index:25;background:var(--surface-1,#faf9f5);margin:-4px -4px 12px;padding:8px 4px 10px;border-bottom:1px solid var(--grid,#e5e2d5)}
+    #posBiz .pos-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+    #posBiz .pos-b{font:inherit;font-size:14px;font-weight:700;padding:7px 15px;border-radius:999px;cursor:pointer;border:1.5px solid #d6d3c4;background:#fff;white-space:nowrap}
+    #posBiz .pos-b.on{border-color:#2F6B3F;background:#2F6B3F;color:#fff}
+    #posBiz .pos-sep{width:1px;height:24px;background:#d6d3c4;margin:0 8px}
+    #posBiz .pos-v{font:inherit;font-size:13.5px;padding:6px 11px;border-radius:8px;cursor:pointer;border:0;background:none;color:#4b5563;white-space:nowrap}
+    #posBiz .pos-v:hover{background:rgba(0,0,0,.05)}#posBiz .pos-v.on{background:rgba(47,107,63,.13);color:#2F6B3F;font-weight:700}
+    @media (max-width:760px){#posBiz .pos-row{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}#posBiz .pos-sep{flex:0 0 1px}}`;document.head.appendChild(st);}
+  if(views==null&&el.__views)views=el.__views;el.__views=views||"";
+  el.innerHTML=`<div class="pos-row">${POS_BIZ.map(([k,n])=>`<button type="button" class="pos-b${k===cur?" on":""}" onclick="posBizSet('${k}')">${n}</button>`).join("")}${views?`<span class="pos-sep"></span>${views}`:""}</div>`;
+  try{const tb=document.querySelector(".topbar");if(tb)el.style.top=tb.offsetHeight+"px";}catch(e){}}
+window.posBizSet=function(k){S.ui.posBiz=k;try{localStorage.setItem("posBiz",k);}catch(e){}window.__pidaCtx=k;const pb=document.getElementById("posBiz");if(pb)pb.__views="";const b=document.getElementById("posBody");if(b)b.innerHTML="";renderPida();try{window.scrollTo({top:0});}catch(e){}};
 RENDERERS.pos=()=>{window.__pidaCtx=posBizCur();return renderPida();};
 /* 예전 탭 주소·버튼(꽃밥에피다/꽃밥마켓/보자기꽃밥)은 포스매출 › 그 사업장으로 */
 const posGo=k=>()=>{S.ui.posBiz=k;try{localStorage.setItem("posBiz",k);}catch(e){}setTimeout(()=>switchTab("pos"),0);};
