@@ -529,7 +529,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v681</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v682</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -14076,9 +14076,8 @@ async function renderWithdraw() {
     </div>
     <div class="card">
       <div class="card-head">
-        <div class="card-title">${W.co} 출금 내역 <span class="unit">${q ? "전체 기간 검색" : `${W.month.slice(0, 4)}년 ${Number(W.month.slice(5))}월`} · ${list.length}건 · ${fmt(listTot)}원</span></div>
+        <div class="card-title">${W.co} 출금 내역 <span class="unit">${q ? "전체 기간 검색" : `${W.month.slice(0, 4)}년 ${Number(W.month.slice(5))}월`} · ${list.length}건 · ${fmt(listTot)}원</span> <input type="search" placeholder="거래처 검색" value="${esc(W.q)}" oninput="window.__wd.q=this.value;clearTimeout(window.__wd.qt);window.__wd.qt=setTimeout(()=>{renderWithdraw();const i=document.querySelector('#tab-withdraw input[type=search]');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length);}},250)" style="font-family:inherit;font-size:15px;padding:8px 12px;border:1px solid var(--grid);border-radius:10px;width:160px;margin-left:12px;vertical-align:middle"></div>
         <div class="card-actions">
-          <input type="search" placeholder="거래처 검색" value="${esc(W.q)}" oninput="window.__wd.q=this.value;clearTimeout(window.__wd.qt);window.__wd.qt=setTimeout(()=>{renderWithdraw();const i=document.querySelector('#tab-withdraw input[type=search]');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length);}},250)" style="font-family:inherit;font-size:15px;padding:8px 12px;border:1px solid var(--grid);border-radius:10px;width:160px">
           <select class="ctl" onchange="window.__wd.month=this.value;renderWithdraw()">${months.map((m) => `<option value="${m}" ${m === W.month ? "selected" : ""}>${m.slice(0, 4)}년 ${Number(m.slice(5))}월</option>`).join("")}</select>
         </div>
       </div>
