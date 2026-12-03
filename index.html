@@ -527,7 +527,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v675</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v676</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -14402,7 +14402,18 @@ function curPeriodLabel(panel){try{if(!panel)return "";const id=panel.id.replace
     L=L.replace(/^[^\d]+/,"").replace(/\s*\([^)]*\)\s*$/,"").trim();if(/^20\d\d$/.test(L))L+="년";return L.replace(/(20\d\d)\s(\d)/,"$1년 $2");}
   const yb=[...panel.querySelectorAll("button.active,button.on,.seg .on,.year-btn.active")].filter(vis).map(b=>b.textContent.trim()).find(t=>/^20\d\d년?$/.test(t));if(yb)return /년$/.test(yb)?yb:yb+"년";
   return "";}catch(e){return "";}}
-function perChip(panel){const t=curPeriodLabel(panel);return t?`<span class="sb-per" title="지금 보고 있는 기간">📅 ${esc(t)}</span>`:"";}
+function perChip(panel){const t=curPeriodLabel(panel);window.__perSrc=t?perSrcEl(panel):null;setTimeout(perChipSync,0);return t?`<span class="sb-per" title="지금 보고 있는 기간">📅 ${esc(t)}</span>`:"";}
+/* v676: 화면 안에서 날짜를 고르는 곳 (연·월 고르기 · 눌린 연도 버튼 · 매출확정 달 고르기) */
+function perSrcEl(panel){if(!panel)return null;const vis=e=>e.offsetParent!==null&&!e.closest("#subBar")&&!e.closest("#posBiz");
+  if(panel.id==="tab-confirmapp"){const y=document.getElementById("ymSel");if(y&&vis(y))return y;}
+  const sel=[...panel.querySelectorAll("select")].filter(vis).find(x=>/20\d\d|\d{2}\.\d{1,2}|\d+\s*월|최근|전체/.test((x.selectedOptions[0]||{}).textContent||""));if(sel)return sel;
+  const yb=[...panel.querySelectorAll("button.active,button.on")].filter(vis).find(b=>/^20\d\d년?$/.test(b.textContent.trim()));if(yb)return yb;
+  const dt=[...panel.querySelectorAll('input[type="date"]')].filter(vis)[0];return dt||null;}
+/* 날짜 고르기가 화면에 보이면 위쪽 📅는 숨김 — 겹치지 않게 */
+function perChipSync(){const el=window.__perSrc;const top=(()=>{let b=0;for(const id of ["subBar","posBiz"]){const x=document.getElementById(id);if(x&&x.offsetParent){b=Math.max(b,x.getBoundingClientRect().bottom);}}const t=document.querySelector(".topbar");return Math.max(b,t?t.getBoundingClientRect().bottom:0);})();
+  let show=true;if(el&&el.isConnected&&el.offsetParent!==null){const r=el.getBoundingClientRect();if(r.bottom>top&&r.top<innerHeight)show=false;}
+  document.querySelectorAll("#subBar .sb-per, #posBiz .sb-per").forEach(c=>{c.style.display=show?"":"none";});}
+try{window.addEventListener("scroll",()=>{if(!window.__perRaf)window.__perRaf=requestAnimationFrame(()=>{window.__perRaf=0;perChipSync();});},{passive:true});}catch(e){}
 function subBarBuild(panel){const sb=document.getElementById("subBar");if(!sb||!panel||panel.id==="tab-pos")return;
   const trks=[];
   for(const bar of [...panel.querySelectorAll(".subtabs")]){
@@ -14418,7 +14429,7 @@ function subBarBuild(panel){const sb=document.getElementById("subBar");if(!sb||!
   }
   const chip=perChip(panel);
   if(!trks.length&&!chip)return;
-  const row=document.createElement("div");row.className="sb-row";trks.forEach(t=>row.appendChild(t));if(chip)row.insertAdjacentHTML("beforeend",chip);sb.appendChild(row);
+  const row=document.createElement("div");row.className="sb-row";trks.forEach(t=>row.appendChild(t));if(chip)row.insertAdjacentHTML("afterbegin",chip); /* v676: 날짜 먼저, 그다음 하위탭 */sb.appendChild(row);
   document.body.classList.add("has-subbar");requestAnimationFrame(subBarPlace);}
 function relocateSubtabs(){
   const box=document.getElementById("sideSubs");
@@ -21241,7 +21252,7 @@ function posBizBar(views){const el=document.getElementById("posBiz");if(!el)retu
   if(views==null&&el.__views)views=el.__views;el.__views=views||"";
   const BC={pida:["#C2410C","#FFF7ED"],mk:["#1D4ED8","#EFF6FF"],bj:["#15803D","#F0FDF4"]};
   setTimeout(()=>{try{subBarPlace();}catch(e){}},0);
-  el.innerHTML=`<div class="pos-row"><div class="pos-bz">${POS_BIZ.map(([k,n])=>`<button type="button" class="pos-b${k===cur?" on":""}" onclick="posBizSet('${k}')">${n}</button>`).join("")}</div>${views?`<div class="pos-vs">${views}</div>`:""}<span class="pos-per"></span></div>`;
+  el.innerHTML=`<div class="pos-row"><span class="pos-per"></span><div class="pos-bz">${POS_BIZ.map(([k,n])=>`<button type="button" class="pos-b${k===cur?" on":""}" onclick="posBizSet('${k}')">${n}</button>`).join("")}</div>${views?`<div class="pos-vs">${views}</div>`:""}</div>`;
   setTimeout(()=>{const sp=el.querySelector(".pos-per");if(sp)sp.innerHTML=perChip(document.getElementById("tab-pos"));},0);
 }
 window.posBizSet=function(k){const prev=window.__pida&&window.__pida.ui;S.ui.posBiz=k;try{localStorage.setItem("posBiz",k);}catch(e){}window.__pidaCtx=k;
@@ -21616,7 +21627,7 @@ async function renderFiles(){
     #pg-files .fi-lm{padding:6px 0;border-top:1px dashed #e2e8f0}
     @media (max-width:760px){#pg-files .fi-row{grid-template-columns:28px 1fr}#pg-files .fi-fill,#pg-files .fi-txt{grid-column:2;text-align:left}#pg-files .fi-prog{margin-left:0}}
   </style><div class="fi-wrap">
-    <div class="fi-head"><h2>📂 파일 입력</h2><div class="fi-mon"><button onclick="filesYm(-1)" title="이전 달">‹</button><b>${y}년 ${mo}월</b><button onclick="filesYm(1)" title="다음 달">›</button></div>
+    <div class="fi-head"><h2>📂 파일 입력</h2>
       <div class="fi-prog">${done}/${all.length} 넣음<div class="fi-bar"><i style="width:${all.length?Math.round(done/all.length*100):0}%"></i></div></div></div>
     <label class="fi-drop" id="filesDrop" ondragover="event.preventDefault();this.classList.add('on')" ondragleave="this.classList.remove('on')" ondrop="filesDrop(event)">
       ${F.busy?'<b>⏳ 넣는 중…</b>':`<b>${y}년 ${mo}월 파일을 여기에 끌어다 놓거나 눌러서 고르세요</b><span class="fi-mu">여러 개 한꺼번에 · 종류는 알아서 구분 · 매출확정 · 매출현황 · 꽃밥마켓/보자기꽃밥/꽃밥에피다 탭에 다 들어가요</span>`}
