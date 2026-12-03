@@ -175,6 +175,17 @@ body {
   body.menu-top .main, body.menu-top.has-subrail .main { margin-left: auto; margin-right: auto; }
   body.menu-top #sideSubs { display: none !important; }
 }
+/* v658: 메뉴 위쪽일 때 = 맨 위 줄 안에 메뉴, 포스매출 버튼은 그 아래 줄 */
+body { overflow-x: clip; }
+body.menu-top .topbar { gap: 12px; }
+.topbar-title, .topbar-right, .user-badge, .brand, .brand-sub { white-space: nowrap; flex-shrink: 0; }
+body.menu-top .topbar .tab:first-child { margin-left: auto; } body.menu-top .topbar .tab:last-child { margin-right: auto; } /* 가운데 정렬하되 넘치면 왼쪽부터 보이게 */
+@media (max-width: 1500px) { .menu-pos-btn .mp-tx { display: none; } }
+body.menu-top .topbar .tabbar { position: static; top: auto; flex: 1 1 auto; min-width: 0; width: auto; flex-direction: row; gap: 0; padding: 0; border: none; background: none; justify-content: flex-start; overflow-x: auto; overflow-y: hidden; z-index: auto; }
+body.menu-top .topbar .tab { flex-shrink: 0; width: auto; text-align: center; padding: 6px 10px; border-radius: 8px; border-bottom: none; font-size: 14.5px; }
+body.menu-top .topbar .tab:hover { background: rgba(0,0,0,0.045); }
+body.menu-top .topbar .tab.active { background: rgba(47,107,63,0.12); color: var(--brand); font-weight: 800; }
+@media (max-width: 1100px) { body.menu-top .topbar .brand-sub { display: none; } }
 .menu-pos-btn { font: inherit; font-size: 12px; font-weight: 600; color: var(--ink-2); background: none; border: 1px solid var(--grid); border-radius: 8px; padding: 4px 9px; cursor: pointer; white-space: nowrap; }
 .menu-pos-btn:hover { background: rgba(0,0,0,0.045); }
 .l3chips {
@@ -502,8 +513,8 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <button type="button" class="menu-pos-btn" id="menuPosBtn" onclick="menuPosToggle()" title="메뉴를 위쪽 가로 / 왼쪽 세로로 바꿔요">☰ 메뉴 왼쪽으로</button>
-      <span style="font-size:11px;color:#999;margin-right:6px">v657</span><span id="user-badge" class="user-badge"></span>
+      <button type="button" class="menu-pos-btn" id="menuPosBtn" onclick="menuPosToggle()" title="메뉴를 위쪽 가로 / 왼쪽 세로로 바꿔요">☰<span class="mp-tx"> 메뉴 왼쪽으로</span></button>
+      <span style="font-size:11px;color:#999;margin-right:6px">v658</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -14277,7 +14288,11 @@ function rerenderCurrent() { RENDERERS[S.ui.tab]?.(); }
 /* ── 넓은 화면: 서브탭을 왼쪽 사이드바로 복제 이동 ── */
 /* v657: 메뉴 위치 (위쪽 가로 = 기본 / 왼쪽 세로) — 이 브라우저에 기억 */
 function menuPosApply(){let top=true;try{top=localStorage.getItem("menuPos")!=="left";}catch(e){}document.body.classList.toggle("menu-top",top);
-  const b=document.getElementById("menuPosBtn");if(b)b.textContent=top?"☰ 메뉴 왼쪽으로":"☰ 메뉴 위로";try{relocateSubtabs();}catch(e){}tbhSync();}
+  /* v658: 위쪽 = 맨 위 줄에 메뉴(요약·출금기록부…), 포스매출 버튼은 그 아래 줄 / 왼쪽 = 예전처럼 */
+  try{const hd=document.querySelector(".topbar"),tb=document.getElementById("tabbar"),pb=document.getElementById("posBiz"),rt=hd&&hd.querySelector(".topbar-right"),tt=hd&&hd.querySelector(".topbar-title");
+    if(hd&&tb&&pb&&rt&&tt){if(top){if(tb.parentElement!==hd)hd.insertBefore(tb,rt);if(pb.parentElement===hd)hd.after(pb);}
+      else{if(tb.parentElement===hd)hd.after(tb);if(pb.parentElement!==hd)hd.insertBefore(pb,rt);}}}catch(e){console.warn(e);}
+  const b=document.getElementById("menuPosBtn");if(b){b.innerHTML='☰<span class="mp-tx"> '+(top?"메뉴 왼쪽으로":"메뉴 위로")+'</span>';b.title=top?"메뉴를 왼쪽 세로로":"메뉴를 위쪽 가로로";}try{relocateSubtabs();}catch(e){}tbhSync();}
 window.menuPosToggle=function(){let top=document.body.classList.contains("menu-top");try{localStorage.setItem("menuPos",top?"left":"top");}catch(e){}menuPosApply();};
 /* 맨 위 줄 높이(포스매출 버튼이 들어가면 두 줄이 됨)에 맞춰 메뉴 줄이 바로 아래 붙게 */
 function tbhSync(){const t=document.querySelector(".topbar");if(t)document.documentElement.style.setProperty("--tbh",t.offsetHeight+"px");}
@@ -21079,20 +21094,21 @@ function posBizBar(views){const el=document.getElementById("posBiz");if(!el)retu
   if(!document.getElementById("posBarCss")){const st=document.createElement("style");st.id="posBarCss";st.textContent=`
     #posBiz{display:none;flex:1;min-width:0;margin:0 16px;justify-content:center}
     body.pos-on #posBiz{display:flex}
-    #posBiz .pos-row{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;max-width:100%}
-    #posBiz .pos-bz{display:flex;gap:6px}
-    #posBiz .pos-b{font:inherit;font-size:13.5px;font-weight:800;padding:6px 13px;border-radius:11px;cursor:pointer;border:2px solid var(--bc);background:var(--bt);color:var(--bc);white-space:nowrap;transition:.12s}
-    #posBiz .pos-b:hover{transform:translateY(-1px);box-shadow:0 3px 8px rgba(0,0,0,.12)}
-    #posBiz .pos-b.on{background:var(--bc);color:#fff;box-shadow:0 3px 10px rgba(0,0,0,.18)}
+    body.menu-top #posBiz{position:sticky;top:var(--tbh,49px);z-index:28;margin:0;padding:8px max(16px,calc((100% - 1760px)/2 + 16px));background:var(--surface-1,#faf9f5);border-bottom:1px solid var(--grid,#e5e2d5);justify-content:center}
+    #posBiz .pos-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;row-gap:6px;max-width:100%;min-width:0}
+    #posBiz .pos-bz{display:flex;gap:2px;background:#eef0ec;border-radius:12px;padding:3px}
+    #posBiz .pos-b{font:inherit;font-size:13.5px;font-weight:700;padding:6px 13px;border-radius:9px;cursor:pointer;border:0;background:none;color:#475569;white-space:nowrap;transition:.12s}
+    #posBiz .pos-b:hover{background:#fff;color:#111827}
+    #posBiz .pos-b.on{background:#fff;color:#111827;font-weight:800;box-shadow:0 1px 4px rgba(15,23,42,.15)}
     #posBiz .pos-vs{display:flex;gap:2px;background:#eef0ec;border-radius:12px;padding:3px;flex-wrap:nowrap}
     #posBiz .pos-v{font:inherit;font-size:13px;font-weight:600;padding:6px 11px;border-radius:9px;cursor:pointer;border:0;background:none;color:#475569;white-space:nowrap;transition:.12s}
     #posBiz .pos-v:hover{background:#fff;color:#111827}
     #posBiz .pos-v.on{background:#fff;color:#111827;font-weight:800;box-shadow:0 1px 4px rgba(15,23,42,.15)}
-    @media (max-width:1280px){body.pos-on .topbar{flex-wrap:wrap;row-gap:8px}body.pos-on #posBiz{order:3;flex-basis:100%;margin:0;justify-content:flex-start}#posBiz .pos-row{flex-wrap:wrap;overflow:visible;row-gap:6px}#posBiz .pos-vs{flex-wrap:wrap}}
+    @media (max-width:1280px){body.pos-on:not(.menu-top) .topbar{flex-wrap:wrap;row-gap:8px}body.pos-on:not(.menu-top) #posBiz{order:3;flex-basis:100%;margin:0;justify-content:flex-start}#posBiz .pos-row{flex-wrap:wrap;overflow:visible;row-gap:6px}#posBiz .pos-vs{flex-wrap:wrap}}
     @media (max-width:760px){#posBiz .pos-row,#posBiz .pos-vs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}}`;document.head.appendChild(st);}
   if(views==null&&el.__views)views=el.__views;el.__views=views||"";
   const BC={pida:["#C2410C","#FFF7ED"],mk:["#1D4ED8","#EFF6FF"],bj:["#15803D","#F0FDF4"]};
-  el.innerHTML=`<div class="pos-row"><div class="pos-bz">${POS_BIZ.map(([k,n])=>`<button type="button" class="pos-b${k===cur?" on":""}" style="--bc:${BC[k][0]};--bt:${BC[k][1]}" onclick="posBizSet('${k}')">${n}</button>`).join("")}</div>${views?`<div class="pos-vs">${views}</div>`:""}</div>`;
+  el.innerHTML=`<div class="pos-row"><div class="pos-bz">${POS_BIZ.map(([k,n])=>`<button type="button" class="pos-b${k===cur?" on":""}" onclick="posBizSet('${k}')">${n}</button>`).join("")}</div>${views?`<div class="pos-vs">${views}</div>`:""}</div>`;
 }
 window.posBizSet=function(k){const prev=window.__pida&&window.__pida.ui;S.ui.posBiz=k;try{localStorage.setItem("posBiz",k);}catch(e){}window.__pidaCtx=k;
   /* v656: 사업장을 바꿔도 보던 화면(일별 매출 등)과 기간은 그대로 */
@@ -22127,7 +22143,7 @@ function pidaDashHtml(L){
   const more=(v,im)=>`<button class="btn btn-sm" style="background:#15803d;color:#fff;border-color:#15803d;padding:2px 8px;font-size:11.5px" onclick="pidaDashMore('${v}','${L.length?L[0].date:""}','${last?last.date:""}','${im||""}')">+자세히보기</button>`;
   const head=(t,u,v,im)=>`<div class="card-head" style="margin-bottom:6px"><div class="card-title">${t}${u?` <span class="unit">${u}</span>`:""}</div>${more(v,im)}</div>`;
   const box='class="card" style="margin:0;min-width:0;border-top:3px solid #4a86c8"';
-  return tiles+`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:12px">
+  return tiles+`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,640px),1fr));gap:12px">
     ${(()=>{window.__pidaDR=L.length?`${L[0].date.slice(2).replace(/-/g,".")} ~ ${L[L.length-1].date.slice(2).replace(/-/g,".")} (${L.length}일)`:"";return "";})()}<div ${box}>${head("📈 매장 매출 변동 추이",window.__pidaDR+" · "+(byMonth?"월별":"일별"),"trend")}<div class="chart-box" style="height:260px"><canvas id="ch-pida-trend"></canvas></div></div>
     <div ${box}>${head("📋 "+(byMonth?"월별":"일별")+" 매출 상세내역","","month")}${tbl}${rowsSrc.length>7?`<div class="unit" style="margin-top:4px;text-align:right">최근 7${byMonth?"개월":"일"}만 보여요 · 전체는 +자세히보기</div>`:""}</div>
     <div ${box}>${head("🍽 품목별 매출 순위",window.__pidaDR,"item","item")}<div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap">${pidaPie(it,150)}<div style="flex:1;min-width:240px">${rank(it,"품목명")}</div></div></div>
