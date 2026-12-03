@@ -529,7 +529,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v683</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v684</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -21241,7 +21241,7 @@ async function renderPida(){
   const CX=PCTX[window.__pidaCtx],mkx=window.__pidaCtx!=="pida";
   if(!P.loaded){el.innerHTML='<div class="loading"><span class="spin"></span><br>'+CX.name+' 포스 자료를 불러오는 중…</div>';await pidaLoad();if(window.__pida!==P&&mkx)return renderPida();if(!P.loaded){el.innerHTML=`<div class="card">불러오기 실패: ${esc(P.err||"")} <button class="btn btn-sm" onclick="window.__pida.err='';renderPida()">다시 시도</button></div>`;return;}}
   const isAd=S.user&&S.user.role==="admin";const U=P.ui;
-  const views=[["dash","대시보드"],["trend","매출 추이"],["month","일별 매출"],["item","상품판매별"],["time","판매시간별"],["report","월간 보고서"]].concat(mkx?(isAd?[["catset","분류 설정"]]:[]).concat([["up",isAd?"파일 넣기 · 빠진 날":"자료 · 빠진 날"]]):isAd?[["catset","분류 설정"],["up","파일 넣기 · 빠진 날"]]:[]);
+  const views=[["dash","대시보드"],["trend","매출 추이"],["month","일별 매출"],["item","상품판매별"],["time","판매시간별"],["report","월간 보고서"]].concat(isAd?[["catset","분류 설정"],["up","파일 넣기 · 빠진 날"]]:[]); /* v684: 마켓·보자기도 피다처럼 자료·빠진 날은 관리자만 */
   if(U.view==="cat")U.view="item"; /* v520: 분류 탭은 상품판매별(분류별 소계)과 겹쳐서 뺌 */
   if(U.view==="cmp")U.view="trend";
   if(U.view==="day"||U.view==="gap")U.view=U.view==="gap"&&isAd?"up":"month"; /* v519: 일별은 기간별 매출(일 단위)로, 빠진 날 확인은 파일 넣기로 합침 */
