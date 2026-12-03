@@ -190,7 +190,7 @@ body.menu-top .topbar .tab.active { background: none; color: var(--brand); font-
 @media (max-width: 1100px) { body.menu-top .topbar .brand-sub { display: none; } }
 /* v661: 다른 탭 하위탭도 포스매출처럼 맨 위 메뉴 아래 고정 줄에 (같은 회색 칸 모양) */
 #subBar { display: none; }
-body.menu-top.has-subbar:not(.pos-on) #subBar { display: flex; position: sticky; top: var(--tbh, 49px); z-index: 28; justify-content: center; padding: 8px max(16px, calc((100% - 1760px) / 2 + 16px)); background: var(--surface-1, #faf9f5); border-bottom: 1px solid var(--grid, #e5e2d5); }
+body.menu-top.has-subbar:not(.pos-on) #subBar { display: flex; position: sticky; top: var(--tbh, 49px); z-index: 28; justify-content: flex-start; padding: 8px max(16px, calc((100% - 1760px) / 2 + 16px)); background: var(--surface-1, #faf9f5); border-bottom: 1px solid var(--grid, #e5e2d5); }
 #subBar .sb-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; row-gap: 6px; max-width: 100%; }
 #subBar .sb-trk { display: flex; gap: 2px; background: #eef0ec; border-radius: 12px; padding: 3px; flex-wrap: wrap; }
 #subBar .sb-lb { font-size: 12.5px; color: #6b7280; padding: 0 4px 0 8px; align-self: center; }
@@ -527,7 +527,7 @@ window.FIREBASE_CONFIG = {
     <div id="posBiz"></div>
     <div class="topbar-right">
       <button type="button" class="menu-pos-btn" id="menuPosBtn" onclick="menuPosToggle()" title="메뉴를 위쪽 가로 / 왼쪽 세로로 바꿔요">☰<span class="mp-tx"> 메뉴 왼쪽으로</span></button>
-      <span style="font-size:11px;color:#999;margin-right:6px">v662</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v663</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -14288,6 +14288,7 @@ function switchTab(tab) {
   document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("hidden", p.id !== "tab-" + tab));
   RENDERERS[tab]?.();
   fitPanelSoon();
+  setTimeout(()=>{try{subBarPlace();}catch(e){}},250);setTimeout(()=>{try{subBarPlace();}catch(e){}},700); /* v663: 하위탭 줄을 고른 탭 아래로 */
   window.scrollTo({ top: 0 });
 }
 // 출금기록부 탭이 열려 있으면 브라우저 탭 이름·아이콘을 바꿔서 즐겨찾기를 매출현황과 따로 구분
@@ -14323,6 +14324,13 @@ window.menuPosToggle=function(){let top=document.body.classList.contains("menu-t
 /* 맨 위 줄 높이(포스매출 버튼이 들어가면 두 줄이 됨)에 맞춰 메뉴 줄이 바로 아래 붙게 */
 function tbhSync(){const t=document.querySelector(".topbar");if(t)document.documentElement.style.setProperty("--tbh",t.offsetHeight+"px");}
 try{window.addEventListener("resize",tbhSync);document.addEventListener("DOMContentLoaded",()=>{menuPosApply();try{const t=document.querySelector(".topbar");if(t&&window.ResizeObserver)new ResizeObserver(tbhSync).observe(t);}catch(e){}});}catch(e){}
+/* v663: 하위탭 줄을 가운데 대신 지금 고른 위쪽 탭 바로 아래에 (넘치면 안쪽으로) */
+function subBarPlace(){if(!document.body.classList.contains("menu-top"))return;const tab=document.querySelector("#tabbar .tab.active");if(!tab)return;
+  for(const [id,sel] of [["subBar",".sb-row"],["posBiz",".pos-row"]]){const box=document.getElementById(id);const row=box&&box.querySelector(sel);if(!row||!box.offsetParent)continue;
+    row.style.marginLeft="0px";const br=box.getBoundingClientRect(),pl=parseFloat(getComputedStyle(box).paddingLeft)||0,tr=tab.getBoundingClientRect(),w=row.getBoundingClientRect().width;
+    let left=tr.left-12; /* 탭 왼쪽 끝에 맞춤 */
+    left=Math.max(br.left+pl,Math.min(left,br.right-pl-w));row.style.marginLeft=Math.max(0,left-br.left-pl)+"px";}}
+try{window.addEventListener("resize",()=>setTimeout(subBarPlace,50));}catch(e){}
 function subBarBuild(panel){const sb=document.getElementById("subBar");if(!sb||!panel||panel.id==="tab-pos")return;
   const trks=[];
   for(const bar of [...panel.querySelectorAll(".subtabs")]){
@@ -14338,7 +14346,7 @@ function subBarBuild(panel){const sb=document.getElementById("subBar");if(!sb||!
   }
   if(!trks.length)return;
   const row=document.createElement("div");row.className="sb-row";trks.forEach(t=>row.appendChild(t));sb.appendChild(row);
-  document.body.classList.add("has-subbar");}
+  document.body.classList.add("has-subbar");requestAnimationFrame(subBarPlace);}
 function relocateSubtabs(){
   const box=document.getElementById("sideSubs");
   if(!box)return;
@@ -21137,7 +21145,7 @@ function posBizBar(views){const el=document.getElementById("posBiz");if(!el)retu
   if(!document.getElementById("posBarCss")){const st=document.createElement("style");st.id="posBarCss";st.textContent=`
     #posBiz{display:none;flex:1;min-width:0;margin:0 16px;justify-content:center}
     body.pos-on #posBiz{display:flex}
-    body.menu-top #posBiz{position:sticky;top:var(--tbh,49px);z-index:28;margin:0;padding:8px max(16px,calc((100% - 1760px)/2 + 16px));background:var(--surface-1,#faf9f5);border-bottom:1px solid var(--grid,#e5e2d5);justify-content:center}
+    body.menu-top #posBiz{position:sticky;top:var(--tbh,49px);z-index:28;margin:0;padding:8px max(16px,calc((100% - 1760px)/2 + 16px));background:var(--surface-1,#faf9f5);border-bottom:1px solid var(--grid,#e5e2d5);justify-content:flex-start}
     #posBiz .pos-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;row-gap:6px;max-width:100%;min-width:0}
     #posBiz .pos-bz{display:flex;gap:2px;background:#eef0ec;border-radius:12px;padding:3px}
     #posBiz .pos-b{font:inherit;font-size:14px;font-weight:500;padding:6px 13px;border-radius:9px;cursor:pointer;border:0;background:none;color:#475569;white-space:nowrap;transition:.12s}
@@ -21151,6 +21159,7 @@ function posBizBar(views){const el=document.getElementById("posBiz");if(!el)retu
     @media (max-width:760px){#posBiz .pos-row,#posBiz .pos-vs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}}`;document.head.appendChild(st);}
   if(views==null&&el.__views)views=el.__views;el.__views=views||"";
   const BC={pida:["#C2410C","#FFF7ED"],mk:["#1D4ED8","#EFF6FF"],bj:["#15803D","#F0FDF4"]};
+  setTimeout(()=>{try{subBarPlace();}catch(e){}},0);
   el.innerHTML=`<div class="pos-row"><div class="pos-bz">${POS_BIZ.map(([k,n])=>`<button type="button" class="pos-b${k===cur?" on":""}" onclick="posBizSet('${k}')">${n}</button>`).join("")}</div>${views?`<div class="pos-vs">${views}</div>`:""}</div>`;
 }
 window.posBizSet=function(k){const prev=window.__pida&&window.__pida.ui;S.ui.posBiz=k;try{localStorage.setItem("posBiz",k);}catch(e){}window.__pidaCtx=k;
