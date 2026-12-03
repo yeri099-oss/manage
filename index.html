@@ -529,7 +529,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v692</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v693</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -547,6 +547,7 @@ window.FIREBASE_CONFIG = {
     <button class="tab admin-only" data-tab="pay">급여</button>
     <button class="tab admin-only" data-tab="expense">비용정리</button>
     <button class="tab admin-only" data-tab="free">임의결제</button>
+    <button class="tab admin-only" data-tab="nenia">네니아</button>
     <button class="tab admin-only" data-tab="vat">부가세</button>
     <button class="tab admin-only" data-tab="settings">설정</button>
     <div id="sideSubs"></div>
@@ -572,6 +573,7 @@ window.FIREBASE_CONFIG = {
     <section id="tab-pay" class="tab-panel hidden"></section>
     <section id="tab-expense" class="tab-panel hidden"></section>
     <section id="tab-free" class="tab-panel hidden"></section>
+    <section id="tab-nenia" class="tab-panel hidden"></section>
     <section id="tab-files" class="tab-panel hidden"></section>
     <section id="tab-vat" class="tab-panel hidden"></section>
     <section id="tab-jagum" class="tab-panel hidden"></section>
@@ -14341,7 +14343,7 @@ async function wdExcel() {
 
 function switchTab(tab) {
   if(["monthly","daily","market","bojagi","agency"].includes(tab)){S.ui.salesSub=tab;tab="sales";}
-  if(["buy","pay","expense","free","vat","settings","confirmapp","files"].includes(tab)&&(!S.user||S.user.role!=="admin"))tab="home";
+  if(["buy","pay","expense","free","nenia","vat","settings","confirmapp","files"].includes(tab)&&(!S.user||S.user.role!=="admin"))tab="home";
   if(S.user&&S.user.role!=="admin"&&userTabs().indexOf(tab)<0)tab="home"; /* v669: 일반 계정에 안 보이게 한 메뉴 */
   S.ui.tab = tab;
   try{history.replaceState(null,"","#"+tab);}catch(e){}
@@ -23247,6 +23249,7 @@ async function showApp() {
     <section id="tab-pay" class="tab-panel hidden"></section>
     <section id="tab-expense" class="tab-panel hidden"></section>
     <section id="tab-free" class="tab-panel hidden"></section>
+    <section id="tab-nenia" class="tab-panel hidden"></section>
     <section id="tab-files" class="tab-panel hidden"></section>
     <section id="tab-vat" class="tab-panel hidden"></section>
     <section id="tab-jagum" class="tab-panel hidden"></section>
@@ -27463,5 +27466,161 @@ if(typeof window.renderHome==="function"){
 </script>
 <!-- ═══════════ 매출확정 통합 블록 끝 ═══════════ -->
 
+<script>
+/* ===== v693: 네니아 탭 — 네니아 정산서(우리가 받을 돈)·청구서(우리가 낼 돈)가 맞게 왔는지 확인 (관리자만) =====
+   salesApp_nenia/cfg = {prices:{키:{n,code,tax,inP,cons,st,cat}}, priceFile, priceAt, rate:{키:%}, base:{키:원}, ship, pallet}
+   salesApp_nenia/{yymm} = {ym, file, at, settle:[{n,q,u,a,g}], sTot:{t,f,all}, bill:[{n,q,u,a}], bTot}
+   · 정산서: 과세 = 입고가 × 1.1 (원 단위 반올림), 면세 = 입고가 그대로, 운송비(택배) = 건당 4,000원
+   · 청구서: 판매수수료 = 기준가(입고가) × 수수료율(상온 12% · 냉동 15%) × 1.1, 물류 보관 팔렛 = 하루 2,000원 */
+(function(){
+"use strict";
+const NN=window.__nn=window.__nn||{loaded:false,loading:false,cfg:{prices:{},rate:{},base:{},ship:4000,pallet:2000},M:{},ui:{ym:""}};
+const F=v=>(v==null||v===""||isNaN(v))?"":Math.round(Number(v)).toLocaleString("ko-KR");
+const E=s=>String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const K=s=>String(s||"").replace(/\s+/g,"").replace(/[()（）]/g,"").toLowerCase();
+const num=v=>{if(typeof v==="number")return v;const t=String(v==null?"":v).replace(/[,\s원]/g,"");if(!t)return null;const n=Number(t);return isNaN(n)?null:n;};
+const isShip=n=>/운송비|택배/.test(n),isPallet=n=>/팔렛|보관/.test(n);
+const ymLb=ym=>"20"+ym.slice(0,2)+"년 "+(+ym.slice(2))+"월";
+const LSK="nenia_v1";
+async function nnLoad(){if(NN.loaded||NN.loading)return NN._lp;NN.loading=true;
+  NN._lp=(async()=>{try{
+    if(typeof IS_DEMO!=="undefined"&&IS_DEMO){const o=JSON.parse(localStorage.getItem(LSK)||"{}");if(o.cfg)Object.assign(NN.cfg,o.cfg);NN.M=o.M||{};}
+    else{const snap=await fsCol("nenia").get();snap.forEach(d=>{const v=d.data()||{};if(d.id==="cfg")Object.assign(NN.cfg,v);else if(v.ym)NN.M[v.ym]=v;});}
+    NN.cfg.prices=NN.cfg.prices||{};NN.cfg.rate=NN.cfg.rate||{};NN.cfg.base=NN.cfg.base||{};if(NN.cfg.ship==null)NN.cfg.ship=4000;if(NN.cfg.pallet==null)NN.cfg.pallet=2000;
+    NN.loaded=true;}catch(e){console.error(e);NN.err=e.message||String(e);}NN.loading=false;})();
+  return NN._lp;}
+async function nnSave(what){
+  if(typeof IS_DEMO!=="undefined"&&IS_DEMO){localStorage.setItem(LSK,JSON.stringify({cfg:NN.cfg,M:NN.M}));return;}
+  if(what==="cfg")await fsCol("nenia").doc("cfg").set(JSON.parse(JSON.stringify(NN.cfg)));
+  else if(NN.M[what])await fsCol("nenia").doc(what).set(JSON.parse(JSON.stringify(NN.M[what])));
+  else await fsCol("nenia").doc(what).delete();}
+/* ---------- 파일 읽기 ---------- */
+function titleYm(aoa){for(const r of aoa.slice(0,6))for(const c of r){const m=String(c).match(/(20\d{2})\s*년\s*(\d{1,2})\s*월/);if(m)return m[1].slice(2)+String(+m[2]).padStart(2,"0");}return "";}
+function parseSheet(ws){const X=window.XLSX;const aoa=X.utils.sheet_to_json(ws,{header:1,defval:"",raw:true});
+  let hi=aoa.findIndex(r=>String(r[0]).replace(/\s/g,"")==="정산타입");if(hi<0)return null;
+  const H=aoa[hi].map(x=>String(x).replace(/\s/g,""));const cQ=H.indexOf("수량"),cU=H.findIndex(x=>x.indexOf("공급단가")===0),cA=H.indexOf("합계");
+  const rows=[];let total=null;const grp={};
+  /* 과세·비과세 소계 칸의 SUM(E13:F20) 범위로 어느 줄이 과세/면세인지 (검은 글씨·초록 글씨 구분과 같음) */
+  const rg=X.utils.decode_range(ws["!ref"]);
+  for(let R=rg.s.r;R<=rg.e.r;R++)for(let C=rg.s.c;C<=rg.e.c;C++){const c=ws[X.utils.encode_cell({r:R,c:C})];if(!c||typeof c.v!=="string")continue;const lb=c.v.replace(/\s/g,"");
+    if(lb!=="과세"&&lb!=="비과세"&&lb!=="면세")continue;const g=lb==="과세"?"과세":"면세";
+    for(let C2=C+1;C2<=Math.min(C+3,rg.e.c);C2++){const d=ws[X.utils.encode_cell({r:R,c:C2})];if(d&&d.f){const m=String(d.f).match(/([A-Z]+)(\d+)\s*:\s*([A-Z]+)(\d+)/);if(m)for(let r=+m[2];r<=+m[4];r++)grp[r]=g;break;}}}
+  for(let r=hi+1;r<aoa.length;r++){const row=aoa[r];const n=String(row[0]||"").trim();
+    if(n.replace(/\s/g,"")==="거래합"){const ns=row.map(num).filter(v=>v!=null);if(ns.length)total=ns[ns.length-1];break;}
+    const q=num(row[cQ]),a=num(row[cA]);if(!n||q==null||a==null)continue;
+    rows.push({n:n.replace(/\s*\n\s*/g," "),q,u:cU>=0?num(row[cU]):null,a:Math.round(a),g:grp[r+rg.s.r+1]||""});}
+  if(total==null)for(const r of aoa)for(let i=0;i<r.length;i++)if(String(r[i]).replace(/\s/g,"").indexOf("정산금액의총")===0){const v=num(r[i+1]);if(v!=null)total=v;}
+  return {ym:titleYm(aoa),rows,total};}
+function parsePrices(ws){const X=window.XLSX;const aoa=X.utils.sheet_to_json(ws,{header:1,defval:"",raw:true});
+  const hi=aoa.findIndex(r=>r.some(x=>String(x).trim()==="입고가")&&r.some(x=>String(x).trim()==="상품명"));if(hi<0)return null;
+  const H=aoa[hi].map(x=>String(x).trim());const c=n=>H.indexOf(n);const cN=c("상품명"),cI=c("입고가"),cT=H.findIndex(x=>/과세/.test(x)),cS=c("상태"),cCo=c("상품코드"),cC=c("소비자가"),cU=c("단위"),cM=c("중분류"),cD=c("소분류");
+  const P={};for(const r of aoa.slice(hi+1)){const n=String(r[cN]||"").trim();if(!n)continue;
+    P[K(n)]={n,code:String(r[cCo]||""),tax:/면세/.test(String(r[cT]||""))?"면세":"과세",inP:num(r[cI]),cons:num(r[cC]),st:String(r[cS]||""),unit:String(r[cU]||""),cat:[r[cM],r[cD]].filter(Boolean).join(" · ")};}
+  return P;}
+window.nnUpload=async function(inp){const fs=[...(inp.files||[])];inp.value="";if(!fs.length)return;
+  try{await loadScript("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js");}catch(e){toast("엑셀 읽기 도구를 못 불러왔어요",true);return;}
+  const msg=[];
+  for(const f of fs){try{const wb=window.XLSX.read(new Uint8Array(await f.arrayBuffer()),{type:"array",cellFormula:true});
+      const sN=wb.SheetNames.find(n=>/정산서/.test(n)),bN=wb.SheetNames.find(n=>/청구서/.test(n));
+      if(sN||bN){const s=sN?parseSheet(wb.Sheets[sN]):null,b=bN?parseSheet(wb.Sheets[bN]):null;const ym=(s&&s.ym)||(b&&b.ym);
+        if(!ym){msg.push(f.name+" — 제목에서 'YYYY년 M월'을 못 찾았어요");continue;}
+        const o=NN.M[ym]||{ym};o.file=f.name;o.at=new Date().toISOString().slice(0,16).replace("T"," ");
+        if(s){o.settle=s.rows;o.sTot=s.total;}if(b){o.bill=b.rows;o.bTot=b.total;}
+        NN.M[ym]=o;NN.ui.ym=ym;await nnSave(ym);msg.push(`${f.name} — ${ymLb(ym)} 정산서 ${s?s.rows.length:0}줄 · 청구서 ${b?b.rows.length:0}줄`);continue;}
+      let P=null;for(const n of wb.SheetNames){P=parsePrices(wb.Sheets[n]);if(P)break;}
+      if(P){NN.cfg.prices=P;NN.cfg.priceFile=f.name;NN.cfg.priceAt=new Date().toISOString().slice(0,10);await nnSave("cfg");msg.push(`${f.name} — 공급단가 ${Object.keys(P).length}개 품목`);continue;}
+      msg.push(f.name+" — 네니아 정산서·청구서나 공급단가(상품가격) 엑셀이 아니에요");
+    }catch(e){console.error(e);msg.push(f.name+" — "+(e.message||e));}}
+  alert(msg.join("\n"));renderNenia();};
+window.nnSetYm=function(v){NN.ui.ym=v;renderNenia();};
+window.nnSetRate=async function(k,v){NN.cfg.rate[k]=Number(v);await nnSave("cfg");renderNenia();};
+window.nnSetBase=async function(k,v){const n=num(v);if(n==null)delete NN.cfg.base[k];else NN.cfg.base[k]=n;await nnSave("cfg");renderNenia();};
+window.nnSetNum=async function(k,v){const n=num(v);if(n!=null)NN.cfg[k]=n;await nnSave("cfg");renderNenia();};
+window.nnDel=async function(ym){if(!confirm(ymLb(ym)+" 네니아 자료를 지울까요?"))return;delete NN.M[ym];NN.ui.ym="";await nnSave(ym);renderNenia();};
+window.nnCopy=function(t){try{navigator.clipboard.writeText(String(t));toast("복사했어요: "+t);}catch(e){}};
+/* ---------- 계산 ---------- */
+function price(n){const P=NN.cfg.prices||{};const k=K(n);if(P[k])return P[k];
+  /* 이름이 조금 다를 때: 한쪽이 다른 쪽을 포함하면 (가장 긴 것) */
+  /* 용량이 적혀 있으면(300ml 등) 용량이 같은 것만 — 300ml를 500ml 가격으로 맞추지 않게 */
+  const sz=s=>{const m=String(s||"").replace(/\s/g,"").toLowerCase().match(/(\d+(?:\.\d+)?)(ml|kg|g|l)(?![a-z])/);return m?m[1]+m[2]:"";};const want=sz(n);
+  let best=null;for(const x in P)if(k.indexOf(x)>=0||x.indexOf(k)>=0){const have=sz(P[x].n)||sz(P[x].unit);if(want&&have&&want!==have)continue;if(want&&!have)continue;if(!best||x.length>K(best.n).length)best=P[x];}return best;}
+function rateOf(n){const k=K(n);if(NN.cfg.rate[k]!=null)return NN.cfg.rate[k];const p=price(n);return /아이스|냉동/.test(n+" "+(p?p.cat:""))?15:12;}
+function settleCheck(o){return (o.settle||[]).map(r=>{const x=Object.assign({},r);x.ship=isShip(r.n);
+  if(!x.g){const p=price(r.n);x.g=p?p.tax:"과세";x.gGuess=1;}
+  if(x.ship){x.eu=NN.cfg.ship;}
+  else{const p=price(r.n);x.p=p;if(!p){x.miss=1;x.eu=null;}else{x.eu=x.g==="면세"?p.inP:Math.round(p.inP*1.1);if(p.tax!==x.g)x.taxBad=p.tax;}}
+  x.ru=r.q?r.a/r.q:null;x.ea=x.eu==null?null:x.eu*r.q;x.d=x.ea==null?null:r.a-x.ea;return x;});}
+function billCheck(o,ym){const dim=new Date(2000+(+ym.slice(0,2)),+ym.slice(2),0).getDate();
+  return (o.bill||[]).map(r=>{const x=Object.assign({},r);x.ru=r.q?r.a/r.q:null;
+    if(isPallet(r.n)){x.kind="pallet";const m=r.n.match(/(\d{1,2})\s*\/\s*(\d{1,2})\s*[~\-]\s*(\d{1,2})\s*\/\s*(\d{1,2})/);
+      x.days=m?(Math.round((new Date(2000,+m[3]-1,+m[4])-new Date(2000,+m[1]-1,+m[2]))/864e5)+1):dim;x.range=m?`${m[1]}/${m[2]}~${m[3]}/${m[4]}`:`1일~${dim}일 (한 달)`;
+      x.eu=NN.cfg.pallet;x.ea=x.days*NN.cfg.pallet;x.qBad=r.q!==x.days;}
+    else{x.kind="fee";x.k=K(r.n);x.rate=rateOf(r.n);x.p=price(r.n);x.base=NN.cfg.base[x.k]!=null?NN.cfg.base[x.k]:(x.p?x.p.inP:null);x.baseSrc=NN.cfg.base[x.k]!=null?"직접 적음":x.p?"공급단가 파일":"";
+      x.eu=x.base==null?null:Math.round(x.base*x.rate/100*1.1);x.ea=x.eu==null?null:x.eu*r.q;
+      x.imp=x.ru!=null&&x.rate?x.ru/1.1/(x.rate/100):null;}
+    x.d=x.ea==null?null:r.a-x.ea;return x;});}
+const sumA=(L,f)=>L.reduce((s,x)=>s+(f?f(x):x.a||0),0);
+/* ---------- 화면 ---------- */
+const dCell=d=>d==null?'<td class="n" style="color:#9aa0a6">?</td>':d===0?'<td class="n" style="color:#2F6B3F;font-weight:700">✓</td>':`<td class="n" style="color:#C0392B;font-weight:700">${d>0?"+":""}${F(d)}</td>`;
+const TB='class="rpt" style="font-size:12.5px;width:100%"';
+function settleHtml(o){const L=settleCheck(o);if(!L.length)return '<div class="card"><div class="card-title">📥 정산서</div><div class="hint">이 달 정산서가 없어요.</div></div>';
+  const T=g=>L.filter(x=>x.g===g),tT=sumA(T("과세")),tF=sumA(T("면세")),all=tT+tF,eT=sumA(T("과세"),x=>x.ea||0),eF=sumA(T("면세"),x=>x.ea||0);
+  const bad=L.filter(x=>x.d);const miss=L.filter(x=>x.miss);
+  const row=x=>`<tr${x.d?' style="background:#FDF0EE"':""}><td class="l">${E(x.n)}${x.p&&x.p.st&&x.p.st!=="판매"?` <span class="unit">(${E(x.p.st)})</span>`:""}${x.miss?' <span style="color:#9A6700;font-size:11.5px">공급단가 파일에 없음</span>':""}${x.taxBad?` <span style="color:#9A6700;font-size:11.5px">공급단가 파일엔 ${x.taxBad}</span>`:""}</td>
+    <td style="color:${x.g==="면세"?"#15803d":"#111"};font-weight:600">${x.g}${x.gGuess?"?":""}</td><td class="n">${F(x.q)}</td><td class="n">${x.ship?"건당":x.p?F(x.p.inP):""}</td><td class="n">${F(x.eu)}</td><td class="n">${F(x.ru)}</td><td class="n">${F(x.ea)}</td><td class="n"><b>${F(x.a)}</b></td>${dCell(x.d)}</tr>`;
+  const grpRows=g=>{const R=T(g);if(!R.length)return "";const s=sumA(R),e=sumA(R,x=>x.ea||0);return R.map(row).join("")+`<tr style="background:#f6f7f5"><td class="l" colspan="6"><b style="color:${g==="면세"?"#15803d":"#111"}">${g==="면세"?"면세(비과세)":"과세"} 소계</b></td><td class="n">${F(e)}</td><td class="n"><b>${F(s)}</b></td>${dCell(R.some(x=>x.ea==null)?null:s-e)}</tr>`;};
+  const totBad=o.sTot!=null&&o.sTot!==all;
+  return `<div class="card"><div class="card-head"><div class="card-title">📥 정산서 확인 <span class="unit">네니아 → 우리 · 우리가 받을 돈 · 과세 = 입고가×1.1 · 면세 = 입고가 · 운송비 건당 ${F(NN.cfg.ship)}원</span></div></div>
+    <div style="margin:2px 0 8px;font-size:14px">${bad.length?`<b style="color:#C0392B">⚠ ${bad.length}줄이 공급단가와 달라요 — 차이 ${F(sumA(bad,x=>x.d))}원</b> (−면 덜 받음)`:miss.length?`<b style="color:#9A6700">공급단가 파일에 없는 품목이 ${miss.length}개 있어요</b>`:'<b style="color:#2F6B3F">✓ 모든 줄이 공급단가대로 맞아요</b>'}${totBad?` · <b style="color:#C0392B">정산서 거래합 ${F(o.sTot)}원 ≠ 줄 합계 ${F(all)}원</b>`:""}</div>
+    <div class="table-wrap"><table ${TB}><thead><tr><th class="l">품목</th><th>구분</th><th>수량</th><th>입고가<br>(공급단가 파일)</th><th>맞는 단가<br>(VAT 포함)</th><th>정산서 단가</th><th>맞는 금액</th><th>정산서 금액</th><th>차이</th></tr></thead>
+    <tbody>${grpRows("과세")}${grpRows("면세")}<tr class="total"><td class="l" colspan="6"><b>거래합</b></td><td class="n">${F(eT+eF)}</td><td class="n"><b>${F(all)}</b></td>${dCell(L.some(x=>x.ea==null)?null:all-eT-eF)}</tr></tbody></table></div>
+    <div class="unit" style="margin-top:6px">구분은 정산서의 과세·비과세 소계 범위로 나눠요 (검은 글씨 = 과세, 초록 글씨 = 면세). '?'는 공급단가 파일 기준으로 짐작한 것.</div></div>`+taxHtml(tT,tF,eT,eF,bad.length>0);}
+function taxHtml(tT,tF,eT,eF,diff){const sup=Math.round(tT/1.1),vat=tT-sup;
+  const cp=v=>`<span onclick="nnCopy(${Math.round(v)})" title="눌러서 복사" style="cursor:pointer;border-bottom:1px dashed #94a3b8"><b>${F(v)}</b></span>`;
+  return `<div class="card"><div class="card-title">🧾 세금계산서 발행 (꽃밥마켓 → 네니아) <span class="unit">정산서 확인 후 · 숫자를 누르면 복사</span></div>
+    ${diff?`<div style="color:#C0392B;font-size:13px;margin:4px 0">⚠ 위 정산서에 공급단가와 다른 줄이 있어요. 네니아에 먼저 확인하고 발행하세요 (맞는 금액이면 과세 ${F(eT)}원 · 면세 ${F(eF)}원).</div>`:""}
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:6px">
+      <div style="flex:1;min-width:260px;border:1px solid #e5e7eb;border-radius:10px;padding:10px 14px"><div style="font-weight:700">세금계산서 (과세)</div>
+        <div style="display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin-top:6px;font-size:14px"><span>공급가액</span><span style="text-align:right">${cp(sup)}</span><span>세액</span><span style="text-align:right">${cp(vat)}</span><span>합계</span><span style="text-align:right">${cp(tT)}</span></div></div>
+      <div style="flex:1;min-width:260px;border:1px solid #bbf7d0;border-radius:10px;padding:10px 14px;background:#f0fdf4"><div style="font-weight:700;color:#15803d">계산서 (면세)</div>
+        <div style="display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin-top:6px;font-size:14px"><span>공급가액</span><span style="text-align:right">${cp(tF)}</span></div></div></div></div>`;}
+function billHtml(o,ym){const L=billCheck(o,ym);if(!L.length)return '<div class="card"><div class="card-title">📤 청구서</div><div class="hint">이 달 청구서가 없어요.</div></div>';
+  const all=sumA(L),bad=L.filter(x=>x.d),unk=L.filter(x=>x.d==null);
+  const fee=L.filter(x=>x.kind==="fee"),pal=L.filter(x=>x.kind==="pallet");
+  const feeRows=fee.map(x=>`<tr${x.d?' style="background:#FDF0EE"':""}><td class="l">${E(x.n)}${!x.p?' <span style="color:#9A6700;font-size:11.5px">공급단가 파일에 없음</span>':""}</td><td class="n">${F(x.q)}</td>
+    <td><select class="ctl" style="padding:2px 4px" onchange="nnSetRate('${x.k}',this.value)">${[12,15].map(v=>`<option value="${v}" ${x.rate===v?"selected":""}>${v}% ${v===12?"상온":"냉동"}</option>`).join("")}</select></td>
+    <td class="n"><input value="${x.base==null?"":F(x.base)}" placeholder="기준가" onchange="nnSetBase('${x.k}',this.value)" style="width:78px;text-align:right;font-family:inherit;padding:2px 4px;border:1px solid #d1d5db;border-radius:6px"><div class="unit">${x.baseSrc}</div></td>
+    <td class="n">${F(x.eu)}</td><td class="n">${F(x.ru)}</td><td class="n">${F(x.ea)}</td><td class="n"><b>${F(x.a)}</b></td>${dCell(x.d)}</tr>
+    <tr><td colspan="9" class="l" style="font-size:11.5px;color:#64748b;padding-top:0">↳ 청구 단가 ${F(x.ru)}원을 거꾸로 계산하면 기준가 <b>${F(x.imp)}원</b> × ${x.rate}% (+VAT)${x.p&&x.p.inP?` · 공급단가 파일 입고가는 ${F(x.p.inP)}원${x.p.n!==x.n?` (${E(x.p.n)})`:""}`:""}${(()=>{const P=NN.cfg.prices||{};const alt=Object.values(P).filter(p=>/귤/.test(x.n)&&/귤/.test(p.n)&&/쥬스|주스/.test(p.n)&&p.inP).map(p=>`${E(p.n)} ${E(p.unit)} ${F(p.inP)}원 → ${F(Math.round(p.inP*x.rate/100*1.1))}원`);return alt.length?"<br>참고: "+alt.join(" · "):"";})()}</td></tr>`).join("");
+  const palRows=pal.map(x=>`<tr${x.d||x.qBad?' style="background:#FDF0EE"':""}><td class="l">${E(x.n)}</td><td class="n">${F(x.q)}${x.qBad?`<div style="color:#C0392B;font-size:11.5px">${x.range} = ${x.days}일</div>`:""}</td><td class="n">${F(x.eu)}</td><td class="n">${F(x.ru)}</td><td class="n">${F(x.ea)}</td><td class="n"><b>${F(x.a)}</b></td>${dCell(x.d)}</tr>`).join("");
+  const totBad=o.bTot!=null&&o.bTot!==all;const sup=Math.round(all/1.1);
+  return `<div class="card"><div class="card-head"><div class="card-title">📤 청구서 확인 <span class="unit">네니아 → 우리 · 우리가 낼 돈 · 판매수수료 = 기준가 × 수수료율(상온 12% · 냉동 15%) × 1.1 · 보관 팔렛 하루 ${F(NN.cfg.pallet)}원</span></div></div>
+    <div style="margin:2px 0 8px;font-size:14px">${bad.length?`<b style="color:#C0392B">⚠ ${bad.length}줄이 계산과 달라요 — 차이 ${F(sumA(bad,x=>x.d))}원</b> (+면 더 청구됨)`:unk.length?`<b style="color:#9A6700">기준가를 몰라 확인 못 한 줄이 ${unk.length}개 있어요 — 기준가를 적어 주세요</b>`:'<b style="color:#2F6B3F">✓ 청구서가 계산대로 맞아요</b>'}${totBad?` · <b style="color:#C0392B">청구서 거래합 ${F(o.bTot)}원 ≠ 줄 합계 ${F(all)}원</b>`:""}</div>
+    ${fee.length?`<div style="font-weight:700;margin:6px 0 4px">판매수수료</div><div class="table-wrap"><table ${TB}><thead><tr><th class="l">품목</th><th>수량</th><th>수수료율</th><th>기준가</th><th>맞는 단가<br>(VAT 포함)</th><th>청구 단가</th><th>맞는 금액</th><th>청구 금액</th><th>차이</th></tr></thead><tbody>${feeRows}</tbody></table></div>`:""}
+    ${pal.length?`<div style="font-weight:700;margin:12px 0 4px">물류 보관 팔렛</div><div class="table-wrap"><table ${TB}><thead><tr><th class="l">항목</th><th>일수</th><th>맞는 단가</th><th>청구 단가</th><th>맞는 금액</th><th>청구 금액</th><th>차이</th></tr></thead><tbody>${palRows}</tbody></table></div>`:""}
+    <div style="margin-top:10px;font-size:13px">청구 거래합 <b>${F(all)}원</b> · 받을 세금계산서 공급가액 ${F(sup)}원 + 세액 ${F(all-sup)}원</div></div>`;}
+function settingsHtml(){const P=NN.cfg.prices||{};const n=Object.keys(P).length;
+  return `<div class="card"><div class="card-title">⚙️ 기준 <span class="unit">바뀌면 여기서 고쳐요</span></div>
+    <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:13px">
+      <span>공급단가 파일: ${n?`<b>${E(NN.cfg.priceFile||"")}</b> (${n}개 품목 · ${E(NN.cfg.priceAt||"")} 넣음)`:'<b style="color:#C0392B">없음 — 위에서 넣어 주세요</b>'}</span>
+      <label>운송비(택배) 건당 <input value="${F(NN.cfg.ship)}" onchange="nnSetNum('ship',this.value)" style="width:70px;text-align:right;font-family:inherit;padding:2px 4px;border:1px solid #d1d5db;border-radius:6px">원</label>
+      <label>보관 팔렛 하루 <input value="${F(NN.cfg.pallet)}" onchange="nnSetNum('pallet',this.value)" style="width:70px;text-align:right;font-family:inherit;padding:2px 4px;border:1px solid #d1d5db;border-radius:6px">원</label></div>
+    ${n?`<details style="margin-top:8px"><summary style="cursor:pointer;font-size:13px">공급단가 목록 보기 · 수수료율(냉동 15%) 정하기</summary><div class="table-wrap" style="max-height:420px;overflow:auto;margin-top:6px"><table ${TB}><thead><tr><th class="l">상품명</th><th>단위</th><th>과세/면세</th><th>입고가</th><th>VAT 포함</th><th>상태</th><th>수수료율</th></tr></thead><tbody>${Object.entries(P).sort((a,b)=>a[1].n.localeCompare(b[1].n,"ko")).map(([k,p])=>{const r=rateOf(p.n);return `<tr><td class="l">${E(p.n)}</td><td>${E(p.unit)}</td><td style="color:${p.tax==="면세"?"#15803d":"#111"}">${p.tax}</td><td class="n">${F(p.inP)}</td><td class="n">${p.tax==="면세"?F(p.inP):F(Math.round((p.inP||0)*1.1))}</td><td>${E(p.st)}</td><td><select class="ctl" style="padding:1px 4px" onchange="nnSetRate('${k}',this.value)">${[12,15].map(v=>`<option value="${v}" ${r===v?"selected":""}>${v}% ${v===12?"상온":"냉동"}</option>`).join("")}</select></td></tr>`;}).join("")}</tbody></table></div></details>`:""}</div>`;}
+window.renderNenia=async function(){const el=document.getElementById("tab-nenia");if(!el)return;
+  if(!(S.user&&S.user.role==="admin")){el.innerHTML="";return;}
+  if(!NN.loaded){el.innerHTML='<div class="loading"><span class="spin"></span><br>네니아 자료를 불러오는 중…</div>';await nnLoad();if(!NN.loaded){el.innerHTML=`<div class="card">불러오기 실패: ${E(NN.err||"")}</div>`;return;}}
+  const yms=Object.keys(NN.M).sort();const ym=yms.includes(NN.ui.ym)?NN.ui.ym:yms[yms.length-1]||"";NN.ui.ym=ym;const o=ym?NN.M[ym]:null;
+  let sumCard="";if(o){const sT=sumA(o.settle||[]),bT=sumA(o.bill||[]);
+    sumCard=`<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">${[["받을 돈 (정산서)",sT,"#3b6fd4","#e8effc"],["낼 돈 (청구서)",bT,"#e0492f","#fdebe7"],["차액 (받을 돈 − 낼 돈)",sT-bT,"#166534","#e6f6ec"]].map(([t,v,c,bg])=>`<div style="flex:1;min-width:200px;background:${bg};border-radius:10px;padding:12px 16px"><div style="font-size:13px;font-weight:700;color:${c}">${t}</div><div style="font-size:24px;font-weight:800;text-align:right;color:${c}">${F(v)}원</div></div>`).join("")}</div>`;}
+  el.innerHTML=`<div class="card" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px"><b style="font-size:16px">🍊 네니아</b>
+      ${yms.length?`<select class="ctl" onchange="nnSetYm(this.value)">${[...yms].reverse().map(k=>`<option value="${k}" ${k===ym?"selected":""}>${ymLb(k)}</option>`).join("")}</select>`:""}
+      <label class="btn btn-sm btn-primary" style="cursor:pointer">📂 파일 넣기<input type="file" accept=".xlsx,.xls" multiple style="display:none" onchange="nnUpload(this)"></label>
+      <span class="unit">네니아 거래내역서(정산서·청구서 시트) · 공급단가(상품가격) 엑셀 — 한꺼번에 넣어도 알아서 구분</span>
+      ${o?`<span style="flex:1"></span><span class="unit">${E(o.file||"")} · ${E(o.at||"")}</span><button class="btn btn-sm" onclick="nnDel('${ym}')">이 달 지우기</button>`:""}</div>`
+    +(o?sumCard+settleHtml(o)+billHtml(o,ym):'<div class="card"><div class="hint" style="padding:12px">아직 넣은 네니아 자료가 없어요. 위 📂 파일 넣기로 거래내역서와 공급단가 엑셀을 넣어 주세요.</div></div>')+settingsHtml();
+};
+if(typeof RENDERERS!=="undefined")RENDERERS.nenia=()=>window.renderNenia();
+})();
+</script>
 </body>
 </html>
