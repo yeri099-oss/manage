@@ -483,7 +483,7 @@ window.FIREBASE_CONFIG = {
       <span class="brand-sub">경영관리</span>
     </div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v649</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v650</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -21207,7 +21207,7 @@ function mkposUpHtml(){const X=window.__mkpos;const isAd=S.user&&S.user.role==="
     <div class="footnote" style="margin-top:6px;line-height:1.7"><b>오케이포스 영수증별상세현황</b> (매출관리 › 영수증별상세현황, 7일씩 여러 개) = 마켓·보자기 일별 매출·품목·시간대<br>
       <b>오케이포스 카드승인현황</b> (매출관리 › 승인현황 › 카드승인현황, 한 달) = 카드<br>
       <b>오케이포스 회원구매현황</b> (회원관리 › 회원분석 › 일자별회원구매내역, 전체 회원 한 달) = 외상·포인트 같은 기타 결제 · 현금 = 매출 − 카드 − 기타<br>
-      <b>키오스크 주문관리</b> (셀버스 › 주문정산관리 › 주문관리, 한 달) = 보자기 키오스크 (신용카드 = 카드, 간편결제 = 기타)<br>
+      <b>키오스크 주문관리</b> (셀버스 › 주문정산관리-주문관리, 한 달) = 보자기 키오스크 (신용카드 = 카드, 간편결제 = 기타)<br>
       <b>쿠팡이츠 주문내역</b> (쿠팡이츠 스토어 › 매출관리, 한 달 · 다음 달 5일부터 받을 수 있음) = 보자기 배달 (주문금액 기준 · 기타로 · 메뉴 금액은 주문금액을 수량대로 나눈 값)<br>매출현황 › 마켓·보자기, 매출확정(카드승인현황·회원구매현황)에 넣어도 여기에 같이 들어가요.</div>${cov}</div>`:`<div class="card">${cov||'<div class="hint">아직 자료가 없어요.</div>'}</div>`;
   /* 보자기로 구분된 품목 */
   const seen={};for(const ym of Object.keys(X.raw))for(const dd of Object.keys(X.raw[ym].days||{}))for(const r of mkposDayRows(ym,dd))for(const [c,n,q,a] of r[3]){const k=c||("NM:"+n);const o=seen[k]=seen[k]||{c,n,q:0,a:0};o.q+=q;o.a+=a;}
@@ -21283,7 +21283,7 @@ async function renderFiles(){
       R(T.prodBj!=null&&T.prodMk!=null?"ok":T.prodBj!=null||T.prodMk!=null?"part":"no","상품매출내역 (코너마다 1개: 식당 · 마트 · 기본)",src("in_jy")?src("in_jy").replace(/-/g," › ").replace(/ › 실매출액$/,"")+" (코너 선택)":"오케이포스 › 매출관리 › 매출현황 › 매장상품별 (코너 선택)","마켓포스 보자기 결제분(식당 코너) · 정육 우육·돈육 · 마켓/보자기 구분 · 마켓 분류",[T.prodBj!=null?`식당 ${won(T.prodBj)}`:"식당 아직",T.prodMk!=null?`마켓 ${(T.prodFiles||[]).filter(f=>f.c==="mk").length}개 파일 ${won(T.prodMk)}`:"마트·기본 아직"].join(" · ")),
       R(ST(UP.members,g("members.insadongGye")>0),"회원구매현황 (전체 회원, 한 달)",src("members")||"오케이포스 › 회원관리 › 회원분석 › 일자별회원구매내역","매출확정 ② 피다·보자기 세금계산서 · 판공·사내 · 탭의 외상·포인트",MT(UP.members,g("members.insadongGye")||g("members.bojagiGye")?`피다 ${won(g("members.insadongGye"))} · 보자기 ${won(g("members.bojagiGye"))}`:""))]],
     ["🍱 보자기 — 키오스크 · 배달",[
-      R(T.kDays.length||UP.kiosk?"ok":g("bpos.kioskGye")>0?"man":"no","키오스크 주문관리 (한 달)","셀버스 › 주문정산관리 › 주문관리","매출확정 ③ 키오스크 계·공급가·부가세 · 메뉴별 수량 · 보자기 탭",T.kDays.length?`${rng(T.kDays)} · ${fmt(T.kioN)}건 · ${won(T.kioGye)}`:UP.kiosk?`키오스크 매출분석으로 넣음 · ${won(g("bpos.kioskGye"))}`:g("bpos.kioskGye")?`직접 적은 값 · ${won(g("bpos.kioskGye"))}`:""),
+      R(T.kDays.length||UP.kiosk?"ok":g("bpos.kioskGye")>0?"man":"no","키오스크 주문관리 (한 달)","셀버스 › 주문정산관리-주문관리","매출확정 ③ 키오스크 계·공급가·부가세 · 메뉴별 수량 · 보자기 탭",T.kDays.length?`${rng(T.kDays)} · ${fmt(T.kioN)}건 · ${won(T.kioGye)}`:UP.kiosk?`키오스크 매출분석으로 넣음 · ${won(g("bpos.kioskGye"))}`:g("bpos.kioskGye")?`직접 적은 값 · ${won(g("bpos.kioskGye"))}`:""),
       R(UP.coupang?(m&&m.bpos&&m.bpos.coupangTemp?"part":"ok"):!cpReady?"wait":g("bpos.coupangGye")>0?"man":"no","쿠팡이츠 주문내역 (한 달)",src("coupang")||"쿠팡이츠 사장님 › 주문내역","매출확정 ③ 쿠팡이츠 · 메뉴별 수량 · 보자기 탭",[UP.coupang?`${won(g("bpos.coupangGye"))}${m.bpos.coupangTemp?" · 임시값":""}`:g("bpos.coupangGye")?`직접 적은 값 ${won(g("bpos.coupangGye"))}${m.bpos.coupangTemp?" (임시값)":""}`:"",cpReady?"":`파일은 ${mo===12?1:mo+1}월 5일부터`].filter(Boolean).join(" · "))]],
     ["🍽 꽃밥에피다",[
       R(ST(UP.pops,g("kkotbap.card")>0||g("kkotbap.cash")>0),"피다 일일매출상세내역",src("pops")||"POPS CLOUD › 영업속보 › 일일매출상세내역","매출확정 ⑦ 카드·현금·고객수 · 꽃밥에피다 탭 · 매출현황 피다",MT(UP.pops,g("kkotbap.card")||g("kkotbap.cash")?`카드 ${won(g("kkotbap.card"))} · 현금 ${won(g("kkotbap.cash"))}`:""))]],
@@ -24704,11 +24704,12 @@ function autoCell(id,fn,strong){AUTO[id]=fn;return `<td class="au${strong?' stro
 function inp(path,cls){return `<td><input data-p="${path}" class="${cls||''}"></td>`;}
 function blank(n){return `<td class="au" colspan="${n||1}"></td>`;}
 /* v420: 엑셀 업로드 체크리스트 — 파일마다 '어디서 받는지(메뉴 경로)' (고칠 수 있게, 클라우드 salesStatus_months/_upsrc) */
-const UPSRC_DEF={in_jy:"매출관리-매출현황-매장상품별-실매출액",msales:"오케이포스 › 매출관리 › 월별 매출현황 [월별 종합] → 엑셀",corner:"오케이포스 › 매출관리 › 승인현황 › 카드 승인현황 → 엑셀",kiosk:"키오스크 관리자 › 매출분석 › 상품별 → 엑셀",coupang:"쿠팡이츠 사장님 › 주문내역 → 엑셀 (매월 5일 이후)",members:"오케이포스 › 회원분석 › 일자별 회원구매내역 → 엑셀",pops:"POPS CLOUD › 일일매출상세내역 → 엑셀",ntszp:"홈택스 › 제로페이 부가세내역 → 엑셀"};
+const UPSRC_DEF={in_jy:"매출관리-매출현황-매장상품별-실매출액",msales:"오케이포스 › 매출관리 › 월별 매출현황 [월별 종합] → 엑셀",corner:"오케이포스 › 매출관리 › 승인현황 › 카드 승인현황 → 엑셀",kiosk:"셀버스 › 주문정산관리-주문관리",coupang:"쿠팡이츠 사장님 › 주문내역 → 엑셀 (매월 5일 이후)",members:"오케이포스 › 회원분석 › 일자별 회원구매내역 → 엑셀",pops:"POPS CLOUD › 일일매출상세내역 → 엑셀",ntszp:"홈택스 › 제로페이 부가세내역 → 엑셀"};
 let UPSRC=null,UPSRC_CL=false;
 function upSrc(k){
   if(!UPSRC){try{UPSRC=JSON.parse(localStorage.getItem('ssv2_upsrc')||'null');}catch(e){}UPSRC=UPSRC||{};}
   if(FB&&!UPSRC_CL){UPSRC_CL=true;db.collection('salesStatus_months').doc('_upsrc').get().then(sn=>{if(sn.exists&&(sn.data()||{}).map){UPSRC=Object.assign({},sn.data().map,UPSRC);try{localStorage.setItem('ssv2_upsrc',JSON.stringify(UPSRC));}catch(e){}if(CUR&&MONTHS[CUR])renderInput();}}).catch(()=>{});}
+  if(k==='kiosk'&&UPSRC[k]&&/매출분석/.test(UPSRC[k]))return UPSRC_DEF[k]; /* v650: 키오스크는 이제 셀버스 주문관리 파일 */
   return UPSRC[k]||UPSRC_DEF[k]||"";
 }
 window.cfmUpSrcEdit=function(k){
