@@ -527,7 +527,7 @@ window.FIREBASE_CONFIG = {
     <div id="posBiz"></div>
     <div class="topbar-right">
       <button type="button" class="menu-pos-btn" id="menuPosBtn" onclick="menuPosToggle()" title="메뉴를 위쪽 가로 / 왼쪽 세로로 바꿔요">☰<span class="mp-tx"> 메뉴 왼쪽으로</span></button>
-      <span style="font-size:11px;color:#999;margin-right:6px">v661</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v662</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -22181,7 +22181,7 @@ function pidaDashHtml(L){
     </tbody></table></div>`; /* v522: 대시보드는 최근 7줄만, 스크롤·합계 없이 (합계는 위 타일, 전체는 +자세히보기) */
   const it=pidaItems(L),tot=it.reduce((a,x)=>a+x.a,0)||1;
   const ct={};it.forEach(x=>{const c=pidaCat(x.n);const o=ct[c]=ct[c]||{n:c,q:0,a:0};o.q+=x.q;o.a+=x.a;});const cl=Object.values(ct).sort((a,b)=>b.a-a.a);
-  const rank=(list,lab)=>`<table class="rpt" style="font-size:12px;width:100%"><thead><tr><th style="width:24px"></th><th class="l">${lab}</th><th>수량</th><th>금액</th><th>점유율</th></tr></thead><tbody>${list.slice(0,6).map((x,i)=>`<tr><td>${i+1}</td><td class="l">${esc(x.n)}</td><td>${fmt(x.q)}</td><td>${fmt(x.a)}</td><td>${(x.a/tot*100).toFixed(1)}</td></tr>`).join("")}</tbody></table>`;
+  const rank=(list,lab)=>`<table class="rpt" style="font-size:12px;width:100%"><thead><tr><th style="width:24px"></th><th class="l">${lab}</th><th>수량</th><th>금액</th><th>점유율</th></tr></thead><tbody>${list.slice(0,6).map((x,i)=>`<tr><td>${i+1}</td><td class="l" title="${esc(x.n)}" style="white-space:nowrap">${esc(String(x.n).length>14?String(x.n).slice(0,13)+"…":x.n)}</td><td>${fmt(x.q)}</td><td>${fmt(x.a)}</td><td>${(x.a/tot*100).toFixed(1)}</td></tr>`).join("")}</tbody></table>`; /* v662: 긴 상품명은 14자에서 줄임 (마우스 올리면 전체) */
   /* v521: 포스처럼 한 줄에 2개씩 — 추이·상세내역 / 품목 순위·분류 순위, 각 카드에 +자세히보기 */
   const more=(v,im)=>`<button class="btn btn-sm" style="background:#15803d;color:#fff;border-color:#15803d;padding:2px 8px;font-size:11.5px" onclick="pidaDashMore('${v}','${L.length?L[0].date:""}','${last?last.date:""}','${im||""}')">+자세히보기</button>`;
   const head=(t,u,v,im)=>`<div class="card-head" style="margin-bottom:6px"><div class="card-title">${t}${u?` <span class="unit">${u}</span>`:""}</div>${more(v,im)}</div>`;
