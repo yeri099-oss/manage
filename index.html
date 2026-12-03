@@ -526,7 +526,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v671</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v672</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -21037,7 +21037,7 @@ function pidaGuessCat(nm){nm=String(nm||"");
   if(/^세트|비빔밥|국수|정식|덮밥|밥상|솥밥|면$|냉면/.test(nm))return "식사 메뉴";
   return "일품 메뉴";}
 function pidaCat(nm){if(window.__pidaCtx==="mk"&&!(window.__pida.cats||{})[nm])return ((window.__mkpos.cfg||{}).pcat||{})[nm]||mkGuessCat(nm);const p=pidaPos()[nm];return (window.__pida.cats||{})[nm]||(p&&p[0])||pidaGuessCat(nm);}
-function pidaCatSrc(nm){const p=pidaPos()[nm];return (window.__pida.cats||{})[nm]?"직접":(p&&p[0])?"포스":"짐작";}
+function pidaCatSrc(nm){if(window.__pidaCtx==="mk"&&!(window.__pida.cats||{})[nm]&&((window.__mkpos.cfg||{}).pcat||{})[nm])return "포스"; /* v672: 마켓은 상품매출내역 대분류 = 포스 분류 */const p=pidaPos()[nm];return (window.__pida.cats||{})[nm]?"직접":(p&&p[0])?"포스":"짐작";}
 async function pidaLoad(){
   if(window.__pidaCtx!=="pida"){await mkposLoad();return;}
   const P=window.__pida;if(P.loaded||P.loading)return;P.loading=true;
@@ -21167,7 +21167,7 @@ async function renderPida(){
   const CX=PCTX[window.__pidaCtx],mkx=window.__pidaCtx!=="pida";
   if(!P.loaded){el.innerHTML='<div class="loading"><span class="spin"></span><br>'+CX.name+' 포스 자료를 불러오는 중…</div>';await pidaLoad();if(window.__pida!==P&&mkx)return renderPida();if(!P.loaded){el.innerHTML=`<div class="card">불러오기 실패: ${esc(P.err||"")} <button class="btn btn-sm" onclick="window.__pida.err='';renderPida()">다시 시도</button></div>`;return;}}
   const isAd=S.user&&S.user.role==="admin";const U=P.ui;
-  const views=[["dash","대시보드"],["trend","매출 추이"],["month","일별 매출"],["item","상품판매별"],["time","판매시간별"],["report","월간 보고서"]].concat(mkx?[["up",isAd?"파일 넣기 · 빠진 날":"자료 · 빠진 날"]]:isAd?[["catset","분류 설정"],["up","파일 넣기 · 빠진 날"]]:[]);
+  const views=[["dash","대시보드"],["trend","매출 추이"],["month","일별 매출"],["item","상품판매별"],["time","판매시간별"],["report","월간 보고서"]].concat(mkx?(isAd?[["catset","분류 설정"]]:[]).concat([["up",isAd?"파일 넣기 · 빠진 날":"자료 · 빠진 날"]]):isAd?[["catset","분류 설정"],["up","파일 넣기 · 빠진 날"]]:[]);
   if(U.view==="cat")U.view="item"; /* v520: 분류 탭은 상품판매별(분류별 소계)과 겹쳐서 뺌 */
   if(U.view==="cmp")U.view="trend";
   if(U.view==="day"||U.view==="gap")U.view=U.view==="gap"&&isAd?"up":"month"; /* v519: 일별은 기간별 매출(일 단위)로, 빠진 날 확인은 파일 넣기로 합침 */
@@ -22655,7 +22655,7 @@ function pidaDepHtml(L){const r=pidaDeposit(L);if(!r.inQ&&!r.outQ)return "";cons
     <div style="display:flex;gap:10px;flex-wrap:wrap">${pidaTileCalm("받은 예약금",fmt(r.inA)+"원",fmt(r.inQ)+"건","#16a34a")}${pidaTileCalm("결제에서 뺀 예약금",fmt(r.outA)+"원",fmt(r.outQ)+"건","#3b6fd4")}${pidaTileCalm("차이",(bal>0?"+":"")+fmt(bal)+"원","받은 것 − 결제에서 뺀 것 (계좌 환불·다음 기간 사용분 등)","#f59e0b")}</div></div>`;}
 /* ===== v546: 포스 품목현황(분류·취급/단종) ===== */
 function pidaPos(){return window.__pidaCtx==="pida"?(window.__pida.posItems||PIDA_POS):{};}
-function pidaCatList(){const s=new Set();Object.values(pidaPos()).forEach(v=>{if(v[0])s.add(v[0]);});(window.__pidaCtx==="mk"?MK_CATS:PIDA_CATS).forEach(c=>s.add(c));Object.values(window.__pida.cats||{}).forEach(c=>s.add(c));return [...s];}
+function pidaCatList(){const s=new Set();Object.values(pidaPos()).forEach(v=>{if(v[0])s.add(v[0]);});(window.__pidaCtx==="mk"?MK_CATS:PIDA_CATS).forEach(c=>s.add(c));if(window.__pidaCtx==="mk")Object.values((window.__mkpos.cfg||{}).pcat||{}).forEach(c=>{if(c)s.add(c);});Object.values(window.__pida.cats||{}).forEach(c=>s.add(c));return [...s];}
 window.pidaPosPick=async function(inp){const f=inp.files&&inp.files[0];inp.value="";if(!f)return;
   try{await loadScript("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js");const wb=XLSX.read(new Uint8Array(await f.arrayBuffer()),{type:"array"});
     const aoa=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:"",raw:true});
