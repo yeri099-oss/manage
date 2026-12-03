@@ -529,7 +529,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v690</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v691</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -22390,7 +22390,7 @@ function pidaDashHtml(L){
   return tiles+`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,600px),1fr));gap:12px">
     ${(()=>{window.__pidaDR=L.length?`${L[0].date.slice(2).replace(/-/g,".")} ~ ${L[L.length-1].date.slice(2).replace(/-/g,".")} (${L.length}일)`:"";return "";})()}<div ${box}>${head("📈 매장 매출 변동 추이",window.__pidaDR+" · "+(byMonth?"월별":"일별"),"trend")}<div class="chart-box" style="height:260px"><canvas id="ch-pida-trend"></canvas></div></div>
     <div ${box}>${head("📋 "+(byMonth?"월별":"일별")+" 매출 상세내역","","month")}${tbl}${rowsSrc.length>7?`<div class="unit" style="margin-top:4px;text-align:right">최근 7${byMonth?"개월":"일"}만 보여요 · 전체는 +자세히보기</div>`:""}</div>
-    <div ${box}>${head("🍽 품목별 매출 순위",window.__pidaDR,"item","item")}<div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap">${pidaPie(it,150)}<div style="flex:1;min-width:240px">${rank(it,"품목명")}</div></div></div>
+    <div ${box}>${head("🍽 품목별 매출 순위",window.__pidaDR,"item","item")}<div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap">${pidaPie(it,150,window.__pidaCtx==="mk"?10:0)}<div style="flex:1;min-width:240px">${rank(it,"품목명")}</div></div></div>
     <div ${box}>${head("🗂 분류 매출 순위",window.__pidaDR,"item","cat")}<div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap">${pidaPie(cl,150)}<div style="flex:1;min-width:240px">${rank(cl,"분류명")}</div></div></div>
   </div>`;
 }
@@ -22406,13 +22406,14 @@ function pidaDashCharts(L){
 }
 /* 원그래프 (CSS conic-gradient) — 상위 5개 + 나머지 */
 /* v552: 원그래프 — 조각·범례에 마우스를 올리면 품목명·비중·금액 (나머지는 품목 수와 상위 몇 개) */
-function pidaPie(list,sz){sz=sz||180;const pos=list.filter(x=>x.a>0);const top=pos.slice(0,5),restL=pos.slice(5),rest=restL.reduce((a,x)=>a+x.a,0);
+const PIDA_PAL10=["#3b6fd4","#e0492f","#f59e0b","#16a34a","#9333ea","#0ea5c6","#ec4899","#84cc16","#f97316","#6366f1"];
+function pidaPie(list,sz,topN){sz=sz||180;const pos=list.filter(x=>x.a>0);const top=pos.slice(0,topN||5),restL=topN?[]:pos.slice(5),rest=restL.reduce((a,x)=>a+x.a,0); /* v691: topN = 상위 N개끼리 비율 (나머지 없음) */
   const L=top.map(x=>({n:x.n,a:x.a,q:x.q})).concat(rest?[{n:"나머지",a:rest,r:restL.length,sub:restL.slice(0,5).map(x=>x.n)}]:[]);const T=L.reduce((a,x)=>a+x.a,0)||1;let acc=0;
-  const segs=L.map((x,i)=>{const a0=acc/T*360;acc+=x.a;return {n:x.n,a:x.a,q:x.q,r:x.r,sub:x.sub,p:x.a/T*100,f:a0,t:acc/T*360,c:PIDA_PAL[i%PIDA_PAL.length]};});
+  const segs=L.map((x,i)=>{const a0=acc/T*360;acc+=x.a;return {n:x.n,a:x.a,q:x.q,r:x.r,sub:x.sub,p:x.a/T*100,f:a0,t:acc/T*360,c:(topN?PIDA_PAL10:PIDA_PAL)[i%(topN?PIDA_PAL10:PIDA_PAL).length]};});
   const id="pie"+Math.random().toString(36).slice(2,8);(window.__pidaPies=window.__pidaPies||{})[id]=segs;
   const seg=segs.map(x=>`${x.c} ${x.f}deg ${x.t}deg`).join(",");
   return `<div style="display:flex;flex-direction:column;align-items:center;gap:8px;width:${sz+30}px"><div onmousemove="pidaPieTip(event,this,'${id}')" onmouseleave="pidaPopTip()" style="cursor:pointer;width:${sz}px;height:${sz}px;border-radius:50%;background:conic-gradient(${seg});box-shadow:0 2px 6px rgba(0,0,0,.15)"></div>
-    <div style="font-size:11.5px;line-height:1.6;width:100%">${segs.map((x,i)=>`<div onmousemove="pidaPieTip(event,null,'${id}',${i})" onmouseleave="pidaPopTip()" style="display:flex;gap:6px;align-items:center;cursor:default"><span style="width:10px;height:10px;border-radius:50%;background:${x.c};flex:none"></span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.n)}</span><b>${x.p.toFixed(1)}%</b></div>`).join("")}</div></div>`;}
+    <div style="font-size:11.5px;line-height:1.6;width:100%">${segs.map((x,i)=>`<div onmousemove="pidaPieTip(event,null,'${id}',${i})" onmouseleave="pidaPopTip()" style="display:flex;gap:6px;align-items:center;cursor:default"><span style="width:10px;height:10px;border-radius:50%;background:${x.c};flex:none"></span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.n)}</span><b>${x.p.toFixed(1)}%</b></div>`).join("")}${topN?`<div style="font-size:11px;color:#64748b;text-align:center;margin-top:2px">상위 ${topN}개끼리 비율</div>`:""}</div></div>`;}
 window.pidaPieTip=function(e,el,id,idx){const S=(window.__pidaPies||{})[id];if(!S)return;let x=null;
   if(idx!=null)x=S[idx];else{const r=el.getBoundingClientRect();const dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);let ang=Math.atan2(dx,-dy)*180/Math.PI;if(ang<0)ang+=360;x=S.find(s=>ang>=s.f&&ang<s.t)||S[S.length-1];}
   if(!x)return;let tp=document.getElementById("pida-pop-tip");
