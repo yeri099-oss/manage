@@ -483,7 +483,7 @@ window.FIREBASE_CONFIG = {
       <span class="brand-sub">경영관리</span>
     </div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v654</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v655</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -21013,7 +21013,7 @@ async function renderPida(){
   const CX=PCTX[window.__pidaCtx],mkx=window.__pidaCtx!=="pida";
   if(!P.loaded){el.innerHTML='<div class="loading"><span class="spin"></span><br>'+CX.name+' 포스 자료를 불러오는 중…</div>';await pidaLoad();if(window.__pida!==P&&mkx)return renderPida();if(!P.loaded){el.innerHTML=`<div class="card">불러오기 실패: ${esc(P.err||"")} <button class="btn btn-sm" onclick="window.__pida.err='';renderPida()">다시 시도</button></div>`;return;}}
   const isAd=S.user&&S.user.role==="admin";const U=P.ui;
-  const views=[["dash","대시보드"],["trend","매출 추이"],["month","일별 매출"],["item","상품판매별"],["time","판매시간별"],["report","월간 보고서"]].concat(mkx?[["up",isAd?"파일 넣기 · 구분":"자료 · 구분"]]:isAd?[["catset","분류 설정"],["up","파일 넣기 · 빠진 날"]]:[]);
+  const views=[["dash","대시보드"],["trend","매출 추이"],["month","일별 매출"],["item","상품판매별"],["time","판매시간별"],["report","월간 보고서"]].concat(mkx?[["up",isAd?"파일 넣기 · 빠진 날":"자료 · 빠진 날"]]:isAd?[["catset","분류 설정"],["up","파일 넣기 · 빠진 날"]]:[]);
   if(U.view==="cat")U.view="item"; /* v520: 분류 탭은 상품판매별(분류별 소계)과 겹쳐서 뺌 */
   if(U.view==="cmp")U.view="trend";
   if(U.view==="day"||U.view==="gap")U.view=U.view==="gap"&&isAd?"up":"month"; /* v519: 일별은 기간별 매출(일 단위)로, 빠진 날 확인은 파일 넣기로 합침 */
@@ -21038,7 +21038,7 @@ async function renderPida(){
   else{pidaRangeInit();const L=pidaRangeDays();
     body=pidaRangeBar(U.view==="item",U.view==="month"||U.view==="trend",U.view==="time")+(!L.length?'<div class="card"><div class="hint" style="padding:14px">고른 기간에 포스 자료가 없어요. 날짜를 바꿔보세요.</div></div>':
       U.view==="day"?pidaDayHtml(L):U.view==="month"?pidaPeriodHtml(L):U.view==="trend"?pidaTrendHtml(L):U.view==="time"?pidaTimeHtml(L):U.view==="item"?pidaItemHtml(L):pidaCatHtml(L));}
-  el.innerHTML=tabs+`<div class="card" style="padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b style="font-size:16px">${CX.title}</b><span class="unit">${CX.sub}</span>${perSel}</div>`+body;
+  el.innerHTML=tabs+`<div class="card" style="padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b style="font-size:16px">${CX.title}</b><span class="unit">${CX.sub}</span>${mkx?mkposLastTag():""}${perSel}</div>`+body;
   if(mkx){el.innerHTML=el.innerHTML.replace(/꽃밥에피다/g,CX.name);el.querySelectorAll(".pida-mk-hide").forEach(x=>x.remove());}
   pidaApplySorts();
   if(U.view==="dash")pidaDashCharts(pidaSel(U.per));
@@ -21048,16 +21048,20 @@ const POS_BIZ=[["pida","🍽 꽃밥에피다"],["mk","🛒 꽃밥마켓"],["bj",
 function posBizCur(){let k=S.ui.posBiz;if(!k){try{k=localStorage.getItem("posBiz");}catch(e){}}return POS_BIZ.some(x=>x[0]===k)?k:"pida";}
 function posBizBar(views){const el=document.getElementById("posBiz");if(!el)return;const cur=window.__pidaCtx;
   if(!document.getElementById("posBarCss")){const st=document.createElement("style");st.id="posBarCss";st.textContent=`
-    #posBiz{position:sticky;top:49px;z-index:25;background:var(--surface-1,#faf9f5);margin:-4px -4px 12px;padding:8px 4px 10px;border-bottom:1px solid var(--grid,#e5e2d5)}
-    #posBiz .pos-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-    #posBiz .pos-b{font:inherit;font-size:14px;font-weight:700;padding:7px 15px;border-radius:999px;cursor:pointer;border:1.5px solid #d6d3c4;background:#fff;white-space:nowrap}
-    #posBiz .pos-b.on{border-color:#2F6B3F;background:#2F6B3F;color:#fff}
-    #posBiz .pos-sep{width:1px;height:24px;background:#d6d3c4;margin:0 8px}
-    #posBiz .pos-v{font:inherit;font-size:13.5px;padding:6px 11px;border-radius:8px;cursor:pointer;border:0;background:none;color:#4b5563;white-space:nowrap}
-    #posBiz .pos-v:hover{background:rgba(0,0,0,.05)}#posBiz .pos-v.on{background:rgba(47,107,63,.13);color:#2F6B3F;font-weight:700}
-    @media (max-width:760px){#posBiz .pos-row{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}#posBiz .pos-sep{flex:0 0 1px}}`;document.head.appendChild(st);}
+    #posBiz{position:sticky;top:49px;z-index:25;margin:-4px -4px 14px;padding:8px 4px 10px;background:var(--surface-1,#faf9f5)}
+    #posBiz .pos-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fff;border:1px solid #e5e2d5;border-radius:16px;padding:8px 10px;box-shadow:0 2px 8px rgba(15,23,42,.06)}
+    #posBiz .pos-bz{display:flex;gap:6px}
+    #posBiz .pos-b{font:inherit;font-size:14px;font-weight:800;padding:8px 16px;border-radius:12px;cursor:pointer;border:2px solid var(--bc);background:var(--bt);color:var(--bc);white-space:nowrap;transition:.12s}
+    #posBiz .pos-b:hover{transform:translateY(-1px);box-shadow:0 3px 8px rgba(0,0,0,.12)}
+    #posBiz .pos-b.on{background:var(--bc);color:#fff;box-shadow:0 3px 10px rgba(0,0,0,.18)}
+    #posBiz .pos-vs{display:flex;gap:2px;background:#eef0ec;border-radius:12px;padding:4px;flex-wrap:wrap}
+    #posBiz .pos-v{font:inherit;font-size:13.5px;font-weight:600;padding:7px 13px;border-radius:9px;cursor:pointer;border:0;background:none;color:#475569;white-space:nowrap;transition:.12s}
+    #posBiz .pos-v:hover{background:#fff;color:#111827}
+    #posBiz .pos-v.on{background:#fff;color:#111827;font-weight:800;box-shadow:0 1px 4px rgba(15,23,42,.15)}
+    @media (max-width:760px){#posBiz .pos-row,#posBiz .pos-vs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}}`;document.head.appendChild(st);}
   if(views==null&&el.__views)views=el.__views;el.__views=views||"";
-  el.innerHTML=`<div class="pos-row">${POS_BIZ.map(([k,n])=>`<button type="button" class="pos-b${k===cur?" on":""}" onclick="posBizSet('${k}')">${n}</button>`).join("")}${views?`<span class="pos-sep"></span>${views}`:""}</div>`;
+  const BC={pida:["#C2410C","#FFF7ED"],mk:["#1D4ED8","#EFF6FF"],bj:["#15803D","#F0FDF4"]};
+  el.innerHTML=`<div class="pos-row"><div class="pos-bz">${POS_BIZ.map(([k,n])=>`<button type="button" class="pos-b${k===cur?" on":""}" style="--bc:${BC[k][0]};--bt:${BC[k][1]}" onclick="posBizSet('${k}')">${n}</button>`).join("")}</div>${views?`<div class="pos-vs">${views}</div>`:""}</div>`;
   try{const tb=document.querySelector(".topbar");if(tb)el.style.top=tb.offsetHeight+"px";}catch(e){}}
 window.posBizSet=function(k){S.ui.posBiz=k;try{localStorage.setItem("posBiz",k);}catch(e){}window.__pidaCtx=k;const pb=document.getElementById("posBiz");if(pb)pb.__views="";const b=document.getElementById("posBody");if(b)b.innerHTML="";renderPida();try{window.scrollTo({top:0});}catch(e){}};
 RENDERERS.pos=()=>{window.__pidaCtx=posBizCur();return renderPida();};
@@ -21213,19 +21217,32 @@ window.mkposPick=async function(inp){const fs=[...(inp.files||[])];inp.value="";
   alert((msg?"꽃밥마켓·보자기꽃밥 탭에 넣었어요\n\n"+msg.join("\n"):"넣은 파일이 없어요")+(bad.length?"\n\n읽지 못한 것:\n"+bad.join("\n"):""));
   if(S.ui.tab==="pos")renderPida();else if(typeof rerenderCurrent==="function")rerenderCurrent();};
 window.mkposBjSet=async function(code,name,on){const X=window.__mkpos;X.cfg.bj=X.cfg.bj||{};X.cfg.bj[code||("NM:"+name)]=on?1:0;await mkposSaveCfg();mkposBuild();renderPida();};
+/* v655: 머리줄에 자료가 어디까지 들어왔는지 (누르면 빠진 날 화면) */
+function mkposLastTag(){const X=window.__mkpos;const cx=window.__pidaCtx;const L=cx==="bj"?[["kio","키오스크"],["raw","마켓포스"],["cpe","쿠팡이츠"]]:[["raw","포스"]];
+  const t=L.map(([k,nm])=>{const ys=Object.keys(X[k]||{}).filter(ym=>Object.keys((X[k][ym]||{}).days||{}).length).sort();if(!ys.length)return `${nm} 없음`;const ym=ys[ys.length-1];const ds=Object.keys(X[k][ym].days).sort();return `${nm} ~${+ym.slice(2)}/${+ds[ds.length-1]}`;}).join(" · ");
+  return `<span onclick="pidaSet('view','up')" title="눌러서 빠진 날 보기" style="cursor:pointer;font-size:12.5px;font-weight:700;color:#1d4ed8;background:#EFF6FF;border:1px solid #bfdbfe;border-radius:999px;padding:3px 10px">📅 자료 ${t}</span>`;}
 /* 파일 넣기 · 구분 화면 */
 function mkposUpHtml(){const X=window.__mkpos;const isAd=S.user&&S.user.role==="admin";
   const yms=[...new Set(Object.keys(X.raw).concat(Object.keys(X.kio),Object.keys(X.cpe),Object.keys(X.card),Object.keys(X.mem)))].sort().reverse();
-  const cov=yms.length?`<div class="table-wrap" style="margin-top:8px"><table class="rpt" style="font-size:12.5px;width:auto"><thead><tr><th class="l">달</th><th>영수증별상세 (날 수)</th><th>카드승인현황</th><th>회원구매현황</th><th>키오스크 (날 수)</th><th>쿠팡이츠 (날 수)</th></tr></thead><tbody>${yms.map(ym=>{const y=2000+(+ym.slice(0,2)),m=+ym.slice(2),nd=new Date(y,m,0).getDate();const dd=Object.keys((X.raw[ym]||{}).days||{}).sort();
-      const gap=[];for(let i=1;i<=nd;i++){const k=String(i).padStart(2,"0");if(dd.length&&!dd.includes(k)&&k<dd[dd.length-1])gap.push(i);}
-      return `<tr><td class="l">${y}년 ${m}월</td><td style="text-align:center">${dd.length?`${+dd[0]}일~${+dd[dd.length-1]}일 (${dd.length}일)${gap.length?` <span style="color:#c2410c">빠진 날 ${gap.join(", ")}일</span>`:""}`:'<span style="color:#ccc">–</span>'}</td><td style="text-align:center">${X.card[ym]?'<span style="color:#16a34a">✓</span>':'<span style="color:#c2410c">없음</span>'}</td><td style="text-align:center">${X.mem[ym]?'<span style="color:#16a34a">✓</span>':'<span style="color:#c2410c">없음</span>'}</td><td style="text-align:center">${(()=>{const k=Object.keys((X.kio[ym]||{}).days||{}).sort();return k.length?`${+k[0]}일~${+k[k.length-1]}일 (${k.length}일)`:'<span style="color:#ccc">–</span>';})()}</td><td style="text-align:center">${(()=>{const k=Object.keys((X.cpe[ym]||{}).days||{}).sort();return k.length?`${+k[0]}일~${+k[k.length-1]}일 (${k.length}일)`:'<span style="color:#ccc">–</span>';})()}</td></tr>`;}).join("")}</tbody></table></div>`:"";
+  /* v655: 사업장별로 어떤 자료가 어느 날까지 들어왔는지 + 날짜 칸 (초록 = 있음 · 빨강 = 빠짐 · 회색 = 쉰 날/주문 없음) */
+  const cx=window.__pidaCtx;const SRC=cx==="bj"?[["kio","키오스크 주문관리",1],["raw","마켓포스 식당분 (영수증별상세)",1],["cpe","쿠팡이츠",0]]:[["raw","오케이포스 영수증별상세현황",1]];
+  const ymsC=[...new Set(SRC.flatMap(([k])=>Object.keys(X[k]||{})).concat(Object.keys(X.card)))].sort().reverse();
+  const lastOf=k=>{const ys=Object.keys(X[k]||{}).filter(ym=>Object.keys((X[k][ym]||{}).days||{}).length).sort();if(!ys.length)return null;const ym=ys[ys.length-1];const ds=Object.keys(X[k][ym].days).sort();return {ym,d:+ds[ds.length-1],first:ys[0]};};
+  const lab=o=>o?`${2000+(+o.ym.slice(0,2))}년 ${+o.ym.slice(2)}월 ${o.d}일까지`:"아직 없음";
+  const sumLine=`<div style="display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 10px">${SRC.map(([k,nm])=>{const o=lastOf(k);return `<div style="border:1px solid #e5e7eb;border-radius:10px;padding:8px 12px;background:#fff;min-width:200px"><div class="unit">${nm}</div><b style="font-size:15px;color:${o?"#111827":"#b45309"}">${lab(o)}</b>${o?`<div class="unit">${2000+(+o.first.slice(0,2))}년 ${+o.first.slice(2)}월부터</div>`:""}</div>`;}).join("")}${cx==="mk"?["card","mem"].map(k=>{const ys=Object.keys(X[k]).sort();return `<div style="border:1px solid #e5e7eb;border-radius:10px;padding:8px 12px;background:#fff;min-width:160px"><div class="unit">${k==="card"?"카드승인현황":"회원구매현황"}</div><b style="font-size:15px;color:${ys.length?"#111827":"#b45309"}">${ys.length?`${2000+(+ys[ys.length-1].slice(0,2))}년 ${+ys[ys.length-1].slice(2)}월까지`:"아직 없음"}</b></div>`;}).join(""):""}</div>`;
+  const grid=(k,ym,strict)=>{const y=2000+(+ym.slice(0,2)),m=+ym.slice(2),nd=new Date(y,m,0).getDate();const has=new Set(Object.keys(((X[k]||{})[ym]||{}).days||{}).map(Number));const cd=(X.card[ym]||{}).d;const open=cd?new Set(Object.keys(cd).map(Number)):null;
+    let miss=0;const cells=[];for(let d=1;d<=nd;d++){const wd=new Date(y,m-1,d).getDay();let c,t;if(has.has(d)){c="#22c55e";t="있음";}else if(strict&&(open?open.has(d):has.size&&d<Math.max(...has))){c="#ef4444";t="빠짐";miss++;}else{c="#e5e7eb";t=open&&!open.has(d)?"쉰 날":"없음";}
+      cells.push(`<span title="${m}/${d} ${t}" style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:5px;background:${c};color:${c==="#e5e7eb"?(wd===0?"#dc2626":"#6b7280"):"#fff"};font-size:10.5px;font-weight:700">${d}</span>`);}
+    return {html:`<div style="display:flex;gap:2px;flex-wrap:wrap">${cells.join("")}</div>`,miss,n:has.size};};
+  const cov=ymsC.length?`${sumLine}<div class="table-wrap"><table class="rpt" data-nosort style="font-size:12.5px;width:auto"><thead><tr><th class="l">달</th><th class="l">자료</th><th class="l">날짜 <span class="unit" style="font-weight:400">초록 = 있음 · 빨강 = 빠짐 · 회색 = 쉰 날·주문 없음</span></th><th>빠진 날</th></tr></thead><tbody>
+    ${ymsC.map(ym=>SRC.map(([k,nm,strict],i)=>{const G=grid(k,ym,strict);return `<tr>${i===0?`<td class="l" rowspan="${SRC.length}" style="font-weight:700;vertical-align:top">${2000+(+ym.slice(0,2))}년 ${+ym.slice(2)}월${X.card[ym]?"":`<div class="unit" style="font-weight:400">카드승인현황 없음 — 쉰 날 구분 못 함</div>`}</td>`:""}<td class="l">${nm}</td><td class="l">${G.html}</td><td style="text-align:center">${!G.n?'<span style="color:#9ca3af">–</span>':!strict?'<span class="unit">주문 있는 날만</span>':G.miss?`<b style="color:#dc2626">${G.miss}일</b>`:'<span style="color:#16a34a;font-weight:700">✓ 없음</span>'}</td></tr>`;}).join("")).join("")}</tbody></table></div>`:"";
   const up=isAd?`<div class="card"><div class="card-title">📂 마켓 오케이포스 파일 넣기 <span class="unit">여러 파일 한꺼번에 · 종류는 알아서 구분 · 같은 날은 새 파일로 바뀌어요 (겹쳐 받아도 두 번 안 더해짐)</span></div>
     <input type="file" multiple accept=".xlsx,.xls" onchange="mkposPick(this)" style="margin-top:6px">
     <div class="footnote" style="margin-top:6px;line-height:1.7"><b>오케이포스 영수증별상세현황</b> (매출관리 › 영수증별상세현황, 7일씩 여러 개) = 마켓·보자기 일별 매출·품목·시간대<br>
       <b>오케이포스 카드승인현황</b> (매출관리 › 승인현황 › 카드승인현황, 한 달) = 카드<br>
       <b>오케이포스 회원구매현황</b> (회원관리 › 회원분석 › 일자별회원구매내역, 전체 회원 한 달) = 외상·포인트 같은 기타 결제 · 현금 = 매출 − 카드 − 기타<br>
       <b>키오스크 주문관리</b> (셀버스 › 주문정산관리-주문관리, 2주씩 여러 개) = 보자기 키오스크 (신용카드 = 카드, 간편결제 = 기타)<br>
-      <b>쿠팡이츠 주문내역</b> (쿠팡이츠 스토어 › 매출관리, 한 달 · 다음 달 5일부터 받을 수 있음) = 보자기 배달 (주문금액 기준 · 기타로 · 메뉴 금액은 주문금액을 수량대로 나눈 값)<br>매출현황 › 마켓·보자기, 매출확정(카드승인현황·회원구매현황)에 넣어도 여기에 같이 들어가요.</div>${cov}</div>`:`<div class="card">${cov||'<div class="hint">아직 자료가 없어요.</div>'}</div>`;
+      <b>쿠팡이츠 주문내역</b> (쿠팡이츠 스토어 › 매출관리, 한 달 · 다음 달 5일부터 받을 수 있음) = 보자기 배달 (주문금액 기준 · 기타로 · 메뉴 금액은 주문금액을 수량대로 나눈 값)<br>매출현황 › 마켓·보자기, 매출확정(카드승인현황·회원구매현황)에 넣어도 여기에 같이 들어가요.</div></div>`:"";
   /* 보자기로 구분된 품목 */
   const seen={};for(const ym of Object.keys(X.raw))for(const dd of Object.keys(X.raw[ym].days||{}))for(const r of mkposDayRows(ym,dd))for(const [c,n,q,a] of r[3]){const k=c||("NM:"+n);const o=seen[k]=seen[k]||{c,n,q:0,a:0};o.q+=q;o.a+=a;}
   const all=Object.values(seen);const bj=all.filter(o=>mkposIsBj(o.c,o.n)).sort((a,b)=>b.a-a.a);
@@ -21235,7 +21252,7 @@ function mkposUpHtml(){const X=window.__mkpos;const isAd=S.user&&S.user.role==="
     <div class="table-wrap" style="margin-top:8px"><table class="rpt" data-nosort style="font-size:12.5px;width:auto"><thead><tr><th class="l">품목</th><th>상품코드</th><th>수량</th><th>매출액</th><th></th></tr></thead><tbody>${bj.map(o=>row(o,0)).join("")||'<tr><td colspan="5" class="hint">없음</td></tr>'}</tbody></table></div>
     ${isAd?`<div style="margin-top:10px"><input type="search" class="ctl" placeholder="🔍 보자기로 옮길 품목 찾기 (이름·코드)" value="${esc(q)}" onchange="window.__pida.ui.bjq=this.value;renderPida()" style="min-width:260px"></div>
     ${found.length?`<div class="table-wrap" style="margin-top:6px"><table class="rpt" data-nosort style="font-size:12.5px;width:auto"><tbody>${found.map(o=>row(o,1)).join("")}</tbody></table></div>`:q?'<div class="hint">찾는 품목이 없어요.</div>':""}`:""}</div>`;
-  return up+cls;}
+  return `<div class="card"><div class="card-title">📅 자료가 어디까지 들어왔나 · 빠진 날</div>${cov||'<div class="hint">아직 자료가 없어요.</div>'}</div>`+up+cls;}
 
 /* ===== v638: 파일 입력 탭 — 매달 넣을 파일 목록 · 받는 경로 · 넣은 상태 · 자동 계산 · 직접 넣을 값
    여기 한 번 넣으면 매출확정 · 매출현황 · 꽃밥마켓/보자기꽃밥/꽃밥에피다 탭에 다 들어감 ===== */
@@ -22211,7 +22228,7 @@ function pidaRangeBar(withSearch,withUnit,withTime){const U=window.__pida.ui;con
     <button class="btn btn-sm" title="다음 ${stepN}" onclick="pidaStep(1,'${un}')">▶</button></span>
     ${withSearch?`<span style="display:flex;align-items:center;gap:4px;margin-left:6px">품목명 <input id="pida-iq" type="search" class="ctl" placeholder="비우면 전체" value="${esc(U.q||"")}" onkeydown="if(event.key==='Enter')pidaItemSearch()" style="width:180px"><button class="btn btn-sm" style="background:#111;color:#fff;border-color:#111" onclick="pidaItemSearch()">🔍 검색</button></span>
     <span style="margin-left:6px">${pidaSeg([["item","🏆 상품별"],["cat","📂 분류별"]],U.imode||"item","pidaIMode")}</span>
-    <span style="margin-left:6px">${pidaSeg([["all","전체"],["food","🍽 식사"],["drink","🍶 주류"],["etc","🥤 음료·기타"]],U.igrp||"all","pidaIGrp")}</span>`:""}
+    <span style="margin-left:6px">${pidaSeg([["all","전체"]].concat(window.__pidaCtx==="mk"?MK_GRP.map(g=>[g[0],g[1]]):[["food","🍽 식사"],["drink","🍶 주류"],["etc","🥤 음료·기타"]]),U.igrp||"all","pidaIGrp")}</span>`:""}
     ${withTime?`<span style="margin-left:6px">${pidaSeg([["hour","🕒 판매시간별"],["wd","📆 요일별"]],U.tmode||"hour","pidaTMode")}</span>`:""}
     ${withUnit?`<span style="margin-left:6px;display:flex;align-items:center;gap:6px">묶기 ${pidaSeg([["d","일"],["m","월"],["y","연"]],U.unit||"d","pidaUnit")}</span>`:""}
     <span class="unit" style="margin-left:auto">자료: ${mn} ~ ${mx}</span></div></div>`;}
@@ -22529,13 +22546,23 @@ function pidaCmpHtml(){pidaCmpInit();const P=window.__pida;const A=P.cmp.A,B=P.c
    진행 중인 달이면 전월·전년도 같은 날짜(1일~N일)까지만 비교 ===== */
 /* v548: 월간 보고서 분류 — 식사·주류·음료/기타 묶음마다 따로(막대 기준도 따로), 분류 아래 메뉴까지 */
 const PIDA_GRP=[["food","🍽 식사","#6366f1","#a5b4fc"],["drink","🍶 주류","#b45309","#fcd34d"],["etc","🥤 음료 · 포장 · 기타","#0e7490","#67e8f9"]];
-function pidaGrpOf(cat){cat=String(cat||"");if(/주|맥주|와인|막걸리|탁주|소주|청주|약주|사케|하이볼|테이스팅|위스키/.test(cat)&&!/주스|쥬스/.test(cat))return "drink";if(/음료|쿠키|아이스크림|디저트|커피|차$|포장|기타|추가/.test(cat))return /추가/.test(cat)?"food":"etc";return "food";}
+/* v655: 꽃밥마켓은 식사·주류가 아니라 장보기 상품 — 오케이포스 대분류로 묶음 */
+const MK_GRP=[["fresh","🥬 신선식품","#15803d","#86efac"],["staple","🍚 장보기·가공식품","#b45309","#fcd34d"],["snack","🍪 간식·음료","#be185d","#f9a8d4"],["drink","🍶 주류","#6d28d9","#c4b5fd"],["goods","🛍 생활·기념품","#0e7490","#67e8f9"]];
+function mkGrpOf(cat){cat=String(cat||"");
+  if(/주류/.test(cat))return "drink";
+  if(/수저|그릇|기념품|가방|봉투|생활|매장관리|판촉|포장/.test(cat))return "goods";
+  if(/가공|간편|반찬|김치|절임|만두|튀김|떡갈비|적전|두부|콩|묵|장류|된장|고추장|간장|기름|식초|조미|향신|젓갈|소금|설탕|감미|꿀|가루|믹스|잼|소스|라면|건면|쌀|잡곡|건어물|해조|밥|죽|스프|빵|떡/.test(cat))return "staple";
+  if(/부각|스낵|과자|초콜릿|캔디|젤리|견과|건과|원물|시리얼|그래놀라|유제품|음료|주스|차|청|원액|커피|물|탄산|두유/.test(cat))return "snack";
+  if(/채소|버섯|과일|정육|수산|해산|계란|메추리|나물/.test(cat))return "fresh";
+  return "staple";}
+function pidaGrps(){return window.__pidaCtx==="mk"?MK_GRP:PIDA_GRP;}
+function pidaGrpOf(cat){if(window.__pidaCtx==="mk")return mkGrpOf(cat);cat=String(cat||"");if(/주|맥주|와인|막걸리|탁주|소주|청주|약주|사케|하이볼|테이스팅|위스키/.test(cat)&&!/주스|쥬스/.test(cat))return "drink";if(/음료|쿠키|아이스크림|디저트|커피|차$|포장|기타|추가/.test(cat))return /추가/.test(cat)?"food":"etc";return "food";}
 function pidaRpGroups(it,ip,itot,man,ps,pcol,pc){
   const G={};it.forEach(x=>{const c=pidaCat(x.n);const g=pidaGrpOf(c);const gg=G[g]=G[g]||{a:0,pa:0,C:{}};const cc=gg.C[c]=gg.C[c]||{a:0,pa:0,q:0,L:[]};cc.a+=x.a;cc.q+=x.q;cc.L.push(x);gg.a+=x.a;});
   Object.values(ip).forEach(x=>{const c=pidaCat(x.n);const g=pidaGrpOf(c);const gg=G[g]=G[g]||{a:0,pa:0,C:{}};gg.pa+=x.a;const cc=gg.C[c]=gg.C[c]||{a:0,pa:0,q:0,L:[]};cc.pa+=x.a;});
   const bar=(v,mx,c)=>`<div style="height:11px;width:${Math.max(2,Math.round(Math.max(0,v)/(mx||1)*100))}%;background:${c};border-radius:3px"></div>`;
   const pct=v=>`<span style="font-weight:700;color:${pcol(v)}">${ps(v)}</span>`;
-  return PIDA_GRP.filter(([k])=>G[k]&&G[k].a>0).map(([k,nm,c1,c2])=>{const g=G[k];const cats=Object.keys(g.C).filter(c=>g.C[c].a>0).sort((a,b)=>g.C[b].a-g.C[a].a);
+  return pidaGrps().filter(([k])=>G[k]&&G[k].a>0).map(([k,nm,c1,c2])=>{const g=G[k];const cats=Object.keys(g.C).filter(c=>g.C[c].a>0).sort((a,b)=>g.C[b].a-g.C[a].a);
     const mxC=Math.max(...cats.map(c=>g.C[c].a),1);const mxI=Math.max(...cats.flatMap(c=>g.C[c].L.map(x=>x.a)),1);
     const rows=cats.map(c=>{const cc=g.C[c];const L=cc.L.slice().sort((a,b)=>b.a-a.a);const v=pc(cc.a,cc.pa);
       const irow=x=>{const p=ip[x.n];const vv=p?pc(x.a,p.a):null;return `<tr><td class="l" style="padding-left:26px;color:#334155">${esc(x.n)}</td><td class="l">${bar(x.a,mxI,c2)}</td><td>${fmt(x.q)}개</td><td>${man(x.a)}원</td><td>${p?pct(vv):'<span style="color:#16a34a;font-weight:700">새로</span>'}</td></tr>`;};
@@ -22651,13 +22678,13 @@ window.pidaIMode=function(v){window.__pida.ui.imode=v;renderPida();};
 window.pidaIGrp=function(k){window.__pida.ui.igrp=k;renderPida();};
 function pidaItemHtml(L){const U=window.__pida.ui;const q=(U.q||"").trim();const md=U.imode||"item";const gr=U.igrp||"all";
   let it=pidaItems(L);const allT=it.reduce((a,x)=>a+x.a,0);
-  /* v549: 식사·주류·음료/기타 묶음 */
+  /* v549: 식사·주류·음료/기타 묶음 (마켓은 대분류 묶음) */
   const GS={};it.forEach(x=>{const g=pidaGrpOf(pidaCat(x.n));const o=GS[g]=GS[g]||{a:0,q:0,n:0};o.a+=x.a;o.q+=x.q;o.n++;});
   if(gr!=="all")it=it.filter(x=>pidaGrpOf(pidaCat(x.n))===gr);
   if(q)it=it.filter(x=>x.n.indexOf(q)>=0);
   const gt=([k,nm,c1])=>{const o=GS[k]||{a:0,q:0,n:0};const on=gr===k;return `<div onclick="pidaIGrp('${on?"all":k}')" title="${on?"다시 누르면 전체":"이 묶음만 보기"}" style="flex:1;min-width:190px;cursor:pointer;border-radius:10px;padding:10px 14px;border:2px solid ${on?c1:"#e5e7eb"};background:${on?"#fff":"#f8fafc"}"><div style="font-size:13.5px;font-weight:800;color:${c1}">${nm}</div><div style="font-size:21px;font-weight:800;margin:2px 0">${fmt(o.a)}원</div><div style="font-size:12px;color:#64748b">${o.n}개 메뉴 · 수량 ${fmt(o.q)} · 전체의 ${(o.a/(allT||1)*100).toFixed(1)}%</div></div>`;};
-  const grpBox=`<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">${PIDA_GRP.map(gt).join("")}</div>`;
-  const grN=gr==="all"?"":(PIDA_GRP.find(x=>x[0]===gr)||[])[1];const gT=gr==="all"?allT:(GS[gr]||{a:0}).a;
+  const grpBox=`<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">${pidaGrps().map(gt).join("")}</div>`;
+  const grN=gr==="all"?"":(pidaGrps().find(x=>x[0]===gr)||[])[1];const gT=gr==="all"?allT:(GS[gr]||{a:0}).a;
   return pidaNewStopHtml()+grpBox+`<div class="card"><div class="card-head"><div class="card-title">상품판매별${grN?` · <span style="color:#0f172a">${grN}</span> <button class="btn btn-sm" onclick="pidaIGrp('all')">전체 보기</button>`:""} <span class="unit">${U.from} ~ ${U.to}${q?` · "${esc(q)}" ${it.length}개`:` · 전체 ${it.length}개`} · 품목을 누르면 판매 추이 창이 떠요 · 칸 이름(⇅)을 누르면 정렬, 한 번 더 누르면 반대로</span></div>
     ${pidaXlsBtn("꽃밥에피다_상품판매별_"+pidaRangeName())}</div>
     <div class="table-wrap">${it.length?pidaItemTable(it,true,gT,md).replace(/매장점유율/g,gr==="all"?"매장점유율":"묶음 안 비중"):'<div class="hint" style="padding:12px">찾는 품목이 없어요.</div>'}</div>
