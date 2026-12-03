@@ -529,7 +529,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v678</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v679</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -6419,16 +6419,17 @@ function renderJagum(){
   const all=jgPeriods();
   const now=new Date();
   const yrsOpt=[];for(let y=now.getFullYear()+1;y>=now.getFullYear()-1;y--)yrsOpt.push(y);
-  const ctl=isAd?`<div class="card"><div class="card-title">반월 선택 <span class="unit">매월 1일(전월 후반)·16일(당월 전반) 보고</span></div>
+  const JS=jgSelCur();if(!yrsOpt.includes(JS.y))yrsOpt.push(JS.y);
+  /* v679: 연·월은 위쪽 📅에서 (이 연·월 고르기는 숨겨져 📅와 연결) · 여기선 전반/후반만 */
+  const ctl=`<div class="card"><div class="card-title">반월 선택 <span class="unit">매월 1일(전월 후반)·16일(당월 전반) 보고 · 연·월은 위쪽 📅에서 골라요</span></div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:4px 2px">
-      <select id="jgY" class="ctl" onchange="if(S.ui.jagumEdit)jgOpenForm()">${(()=>{const d=now.getDate();const defY=(d<16&&now.getMonth()===0)?now.getFullYear()-1:now.getFullYear();return yrsOpt.map(y=>`<option ${y===defY?"selected":""}>${y}</option>`).join("");})()}</select>년
-      <select id="jgM" class="ctl" onchange="if(S.ui.jagumEdit)jgOpenForm()">${(()=>{const d=now.getDate();const defM=d>=16?now.getMonth()+1:(now.getMonth()===0?12:now.getMonth());return MONTHS.map(m=>`<option value="${m}" ${Number(m)===defM?"selected":""}>${m}</option>`).join("");})()}</select>월
-      <select id="jgH" class="ctl" onchange="if(S.ui.jagumEdit)jgOpenForm()"><option value="15" ${now.getDate()>=16?"selected":""}>전반 (1~15일)</option><option value="end" ${now.getDate()<16?"selected":""}>후반 (16~말일)</option></select>
-      <button class="btn btn-sm btn-primary" onclick="jgOpenForm()">✏️ 입력 · 수정</button>
-      ${(Object.keys(JG_SEED).some(k=>!jgGet(k))||Object.keys(JG_BS_SEED).some(ym=>!jgBsGet(ym)))?`<button class="btn btn-sm" onclick="jgImportSeed()">📚 엑셀 과거 자료 불러오기</button>`:""}
-
+      <span><select id="jgY" class="ctl" onchange="jgSelSet()">${yrsOpt.map(y=>`<option value="${y}" ${y===JS.y?"selected":""}>${y}</option>`).join("")}</select>년
+      <select id="jgM" class="ctl" onchange="jgSelSet()">${MONTHS.map(m=>`<option value="${m}" ${Number(m)===JS.m?"selected":""}>${m}</option>`).join("")}</select>월</span>
+      <select id="jgH" data-noper="1" class="ctl" onchange="jgSelSet()"><option value="15" ${JS.h==="15"?"selected":""}>전반 (1~15일)</option><option value="end" ${JS.h!=="15"?"selected":""}>후반 (16~말일)</option></select>
+      ${isAd?`<button class="btn btn-sm btn-primary" onclick="jgOpenForm()">✏️ 입력 · 수정</button>
+      ${(Object.keys(JG_SEED).some(k=>!jgGet(k))||Object.keys(JG_BS_SEED).some(ym=>!jgBsGet(ym)))?`<button class="btn btn-sm" onclick="jgImportSeed()">📚 엑셀 과거 자료 불러오기</button>`:""}`:""}
       <span style="flex:1"></span>
-    </div></div>`:"";
+    </div></div>`;
   const sub=["flow","bs","nenia","pullo"].includes(S.ui.jagumSub)?S.ui.jagumSub:"flow";
   S.ui.jagumSub=sub;
   const subtabs=`<div class="subtabs" style="flex-wrap:wrap">
@@ -6456,13 +6457,17 @@ function renderJagum(){
 }
 /* ===== v402: 📸 보고용 자금현황 — 엑셀 양식(1. 자금 현황 / 2. 증감 내역) 그대로 한 반월을 이미지·표로 복사 ===== */
 window.jgRepSet=function(v){S.ui.jgRep=v;renderJagum();};
+/* v679: 자금일보 반월 — 위쪽 📅(연·월) + 전반/후반 하나로 */
+function jgSelDef(){const now=new Date(),d=now.getDate();return {y:(d<16&&now.getMonth()===0)?now.getFullYear()-1:now.getFullYear(),m:d>=16?now.getMonth()+1:(now.getMonth()===0?12:now.getMonth()),h:d>=16?"15":"end"};}
+function jgSelCur(){const v=S.ui.jgSel;return v&&v.y&&v.m?v:jgSelDef();}
+function jgSelKey(){const v=jgSelCur();return `${v.y}-${String(v.m).padStart(2,"0")}-${v.h==="15"?"15":String(jgLastDay(v.y,v.m)).padStart(2,"0")}`;}
+window.jgSelSet=function(){const g=id=>document.getElementById(id);if(!g("jgY")||!g("jgM")||!g("jgH"))return;S.ui.jgSel={y:+g("jgY").value,m:+g("jgM").value,h:g("jgH").value};if(S.ui.jagumEdit)jgOpenForm();else renderJagum();};
 function jgRepCard(){
   const all=jgPeriods();if(!all.length)return "";
-  const f=all.includes(S.ui.jgRep)?S.ui.jgRep:all[all.length-1];
-  const opts=[...all].reverse().map(k=>`<option value="${k}" ${k===f?"selected":""}>${jgLabel(k)} (${jgRange(k)})</option>`).join("");
-  return `<div class="card"><div class="card-title">📸 보고용 자금현황 <span class="unit">엑셀에서 복사해 올리던 요약 그대로 — 이미지로 붙이거나 표로 붙여넣어요</span></div>
+  const f=jgSelKey();
+  if(!all.includes(f))return `<div class="card"><div class="card-title">📸 보고용 자금현황</div><div class="hint" style="padding:8px 2px">${jgLabel(f)} (${jgRange(f)}) 반월은 아직 입력 전이에요.${S.user&&S.user.role==="admin"?" 위의 ✏️ 입력 · 수정으로 넣어 주세요.":""}</div></div>`;
+  return `<div class="card"><div class="card-title">📸 보고용 자금현황 <span class="unit">${jgLabel(f)} (${jgRange(f)}) · 엑셀에서 복사해 올리던 요약 그대로 — 이미지로 붙이거나 표로 붙여넣어요</span></div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:4px 2px">
-      <select class="ctl" onchange="jgRepSet(this.value)">${opts}</select>
       <button class="btn btn-sm btn-primary adm-rpt" onclick="jgRepCopy('${f}')">🖼 이미지 복사</button>
       <button class="btn btn-sm adm-rpt" onclick="jgRepCopy('${f}','dl')">💾 이미지 저장</button>
       <button class="btn btn-sm adm-rpt" onclick="jgRepCopy('${f}','table')">📋 표로 복사</button>
@@ -14009,7 +14014,7 @@ async function renderWithdraw() {
   const adm = S.user.role === "admin";
   const ed = true; // 일반 계정도 입력·수정·삭제·입금확인·넘기기 가능 / 가져오기·백업은 관리자만 (Firestore 규칙과 맞춤)
   const W = window.__wd;
-  if (!W.date) W.date = wdToday();
+  W.date = wdToday(); /* v679: 날짜별 총금액은 늘 오늘 */
   if (!W.month) W.month = W.date.slice(0, 7);
   if (!W.loaded) {
     el.innerHTML = W.err ? (W.errPerm ? wdRuleHelp() : `<div class="card">${esc(W.err)} <button class="btn btn-sm" onclick="window.__wd.err='';renderWithdraw()">다시 시도</button></div>`)
@@ -14018,7 +14023,7 @@ async function renderWithdraw() {
     return;
   }
   const recs = W.recs.filter((r) => r.company === W.co);
-  const ym = W.date.slice(0, 7);
+  const ym = W.month;
   const dayTot = recs.filter((r) => r.date === W.date).reduce((s, r) => s + r.amount, 0);
   const dayOpen = recs.filter((r) => r.date === W.date && !r.confirmed);
   W.dayOpenIds = dayOpen.map((r) => r.id);
@@ -14063,7 +14068,7 @@ async function renderWithdraw() {
         ${ed ? `<button onclick="wdForm()" style="font-family:inherit;font-size:16px;font-weight:700;padding:11px 26px;border-radius:10px;cursor:pointer;border:2px solid #c0392b;background:#c0392b;color:#fff;box-shadow:0 2px 8px #c0392b55">+ ${esc(W.co)} 내역 추가</button>` : ""}
       </div>
       <div class="stat-tiles" style="margin-bottom:4px">
-        <div class="stat-tile"><div class="k">날짜별 총금액 <input type="date" value="${W.date}" onchange="window.__wd.date=this.value||wdToday();renderWithdraw()" style="font-family:inherit;font-size:14px;border:1px solid var(--grid);border-radius:6px;padding:2px 6px;margin-left:4px"></div><div class="v" style="color:#0F6E56">${wdWon(dayTot)}</div>
+        <div class="stat-tile"><div class="k">오늘 총금액 <span style="font-weight:500;color:#6b7280">${Number(W.date.slice(5,7))}/${Number(W.date.slice(8))}</span></div><div class="v" style="color:#0F6E56">${wdWon(dayTot)}</div>
           <div style="margin-top:6px;display:flex;gap:4px;flex-wrap:wrap"><button class="btn btn-sm" onclick="wdImage()" title="${esc(W.co)} ${W.date} 출금 내역을 보고용 이미지로 복사">📋 이미지 복사</button><button class="btn btn-sm btn-ghost" onclick="wdImage('dl')" title="이미지 파일로 저장">⬇</button>${ed && dayOpen.length ? `<button class="btn btn-sm" onclick="wdMove(window.__wd.dayOpenIds)" title="이 날짜의 미확인 내역을 모두 다음 영업일로">⏭ 미확인 ${dayOpen.length}건 다음날로</button>` : ""}</div></div>
         <div class="stat-tile"><div class="k">${Number(ym.slice(5))}월 건수</div><div class="v">${monRecs.length}건</div></div>
         <div class="stat-tile"><div class="k">${Number(ym.slice(5))}월 총 출금액</div><div class="v" style="color:#0F6E56">${wdWon(monRecs.reduce((s, r) => s + r.amount, 0))}</div></div>
@@ -14397,9 +14402,11 @@ function curPeriodLabel(panel){try{if(!panel)return "";const id=panel.id.replace
   if(id==="pos"){const U=window.__pida&&window.__pida.ui;if(!U)return "";if(U.view==="dash"&&U.per){const o=(typeof pidaPeriods==="function"?pidaPeriods():[]).find(x=>x[0]===U.per);if(o)return o[1];}
     if(U.view==="report"&&U.rpYm)return ymL(U.rpYm);if(U.from&&U.to){const a=U.from,b=U.to;if(a.slice(0,7)===b.slice(0,7)&&a.slice(8)==="01")return `${a.slice(0,4)}년 ${+a.slice(5,7)}월${b.slice(8)===String(new Date(+b.slice(0,4),+b.slice(5,7),0).getDate())?"":" ~"+(+b.slice(8))+"일"}`;return `${a.slice(2).replace(/-/g,".")} ~ ${b.slice(2).replace(/-/g,".")}`;}return "";}
   /* 화면에서 읽기: 보이는 고르기(연·월·반월) 중 첫 묶음 */
-  const vis=e=>e.offsetParent!==null&&!e.closest("#subBar")&&!e.closest(".modal")&&!/^jg[YMH]$/.test(e.id||""); /* v677: 자금일보 '입력·수정' 고르기는 보는 기간이 아님 */
+  const vis=e=>e.offsetParent!==null&&!e.closest("#subBar")&&!e.closest(".modal")&&!e.hasAttribute("data-noper"); /* v679: data-noper = 화면에 남겨 두는 고르기 (자금일보 전반·후반 등) */
   const sels=[...panel.querySelectorAll("select")].filter(vis);
-  for(let i=0;i<sels.length;i++){const t=(sels[i].selectedOptions[0]||{}).textContent||"";if(!/20\d\d|\d{2}\.\d{1,2}|\d+\s*월/.test(t))continue;
+  const ybEl=[...panel.querySelectorAll("button.active,button.on,.seg .on,.year-btn.active")].filter(vis).find(b=>/^20\d\d년?$/.test(b.textContent.trim()));
+  const hasY=sels.some(x=>/20\d\d|\d{2}\.\d{1,2}/.test((x.selectedOptions[0]||{}).textContent||""));
+  for(let i=0;i<sels.length;i++){const t=(sels[i].selectedOptions[0]||{}).textContent||"";if(!/20\d\d|\d{2}\.\d{1,2}|\d+\s*월/.test(t))continue;if(!hasY&&ybEl)break;
     let L=t.trim();const par=sels[i].parentElement;for(const o of sels.slice(i+1)){if(o.parentElement!==par)break;const t2=((o.selectedOptions[0]||{}).textContent||"").trim();if(/^\d{1,2}$/.test(t2))L+=" "+t2+"월";else if(/월|반|전반|후반|분기/.test(t2))L+=" "+t2.replace(/\s*\(.*\)/,"");}
     L=L.replace(/^[^\d]+/,"").replace(/\s*\([^)]*\)\s*$/,"").trim();if(/^20\d\d$/.test(L))L+="년";return L.replace(/(20\d\d)\s(\d)/,"$1년 $2");}
   const yb=[...panel.querySelectorAll("button.active,button.on,.seg .on,.year-btn.active")].filter(vis).map(b=>b.textContent.trim()).find(t=>/^20\d\d년?$/.test(t));if(yb)return /년$/.test(yb)?yb:yb+"년";
@@ -14407,13 +14414,20 @@ function curPeriodLabel(panel){try{if(!panel)return "";const id=panel.id.replace
 function perChip(panel){const t=curPeriodLabel(panel);window.__perSrc=t?perSrcEl(panel):null;const can=!!window.__perSrc;
   /* v678: 파란 칸 자체가 드롭다운 — 화면 안 연·월 고르기(select)나 연도 버튼과 연결 */
   const src=window.__perSrc;
-  if(t&&src&&src.tagName==="SELECT"){const grp=[...src.parentElement.querySelectorAll("select")].filter(e=>e.offsetParent!==null&&!/^jg[YMH]$/.test(e.id||""));window.__perGrp=grp;
+  if(t&&src&&src.tagName==="SELECT"){const grp=[...src.parentElement.querySelectorAll("select")].filter(e=>e.offsetParent!==null&&!e.hasAttribute("data-noper"));window.__perGrp=grp;perHide(grp);
     return `<span class="sb-per sb-per-dd">📅${grp.map((o,i)=>`<select onchange="perGrpSet(${i},this.value)" title="기간 바꾸기">${o.innerHTML}</select>`).join("")}</span>`;}
-  if(t&&src&&src.tagName==="BUTTON"){const bs=[...src.parentElement.querySelectorAll("button")];window.__perGrp=bs;const cur=bs.indexOf(src);
+  if(t&&src&&src.tagName==="BUTTON"){const bs=[...src.parentElement.querySelectorAll("button")].filter(b=>/^20\d\d년?$/.test(b.textContent.trim()));window.__perGrp=bs;const cur=bs.indexOf(src);perHide(bs);
     return `<span class="sb-per sb-per-dd">📅<select onchange="perBtnSet(this.value)" title="기간 바꾸기">${bs.map((b,i)=>`<option value="${i}" ${i===cur?"selected":""}>${esc(b.textContent.trim())}${/^20\d\d$/.test(b.textContent.trim())?"년":""}</option>`).join("")}</select></span>`;}
   return t?`<button type="button" class="sb-per" ${can?'onclick="perPop(this)" title="눌러서 기간 바꾸기"':'title="지금 보고 있는 기간"'} style="font:inherit;font-size:13.5px;font-weight:700;cursor:${can?"pointer":"default"}">📅 ${esc(t)}${can?' <span style="font-size:10px">▾</span>':""}</button>`:"";}
 /* v677: 위쪽 📅를 누르면 그 자리에서 기간 고르기 — 화면 안 고르기(연·월 select · 연도 버튼 · 날짜 칸)와 연결 */
-window.perGrpSet=function(i,v){const o=(window.__perGrp||[])[i];if(!o||!o.isConnected)return;o.value=v;o.dispatchEvent(new Event("input",{bubbles:true}));o.dispatchEvent(new Event("change",{bubbles:true}));};
+window.perGrpSet=function(i,v){const o=(window.__perGrp||[])[i];if(!o||!o.isConnected)return;o.value=v;o.dispatchEvent(new Event("input",{bubbles:true}));o.dispatchEvent(new Event("change",{bubbles:true}));setTimeout(perDdSync,30);};
+/* v679: 위 📅와 겹치는 화면 안 기간 고르기는 숨김 ('년'·'월' 글자, 비게 된 묶음까지) — 다시 그릴 때 relocateSubtabs가 되살렸다가 다시 숨김 */
+function perHide(els){const hide=e=>{e.style.display="none";e.setAttribute("data-sidehid","1");};
+  const pars=new Set();
+  els.forEach(e=>{hide(e);pars.add(e.parentElement);let n=e.nextSibling;
+    if(n&&n.nodeType===3&&/^\s*(년|월)\s*$/.test(n.textContent)){const sp=document.createElement("span");sp.textContent=n.textContent;n.replaceWith(sp);hide(sp);}
+    else if(n&&n.nodeType===1&&n.tagName==="SPAN"&&/^\s*(년|월)\s*$/.test(n.textContent))hide(n);});
+  pars.forEach(par=>{if(!par||par.id&&/^tab-/.test(par.id))return;const empty=[...par.childNodes].every(n=>n.nodeType===3?!n.textContent.trim():n.nodeType!==1||n.hasAttribute("data-sidehid")||n.tagName==="STYLE");if(empty)hide(par);});}
 window.perBtnSet=function(i){const b=(window.__perGrp||[])[+i];if(b&&b.isConnected)b.click();};
 /* 위쪽 파란 칸 드롭다운 값을 화면 안 고르기 값과 맞춤 (그려진 뒤) */
 function perDdSync(){const G=window.__perGrp||[];document.querySelectorAll(".sb-per-dd").forEach(w=>{const S2=w.querySelectorAll("select");if(G[0]&&G[0].tagName==="SELECT")S2.forEach((x,i)=>{if(G[i])x.value=G[i].value;});});}
@@ -14430,10 +14444,12 @@ window.perPop=function(btn){const old=document.getElementById("perPop");if(old){
   document.body.appendChild(box);const r=btn.getBoundingClientRect();box.style.top=(r.bottom+6)+"px";box.style.left=Math.max(8,Math.min(r.left,innerWidth-box.offsetWidth-8))+"px";
   setTimeout(()=>document.addEventListener("mousedown",outside,true),0);};
 /* v676: 화면 안에서 날짜를 고르는 곳 (연·월 고르기 · 눌린 연도 버튼 · 매출확정 달 고르기) */
-function perSrcEl(panel){if(!panel)return null;const vis=e=>e.offsetParent!==null&&!e.closest("#subBar")&&!e.closest("#posBiz")&&!/^jg[YMH]$/.test(e.id||"");
+function perSrcEl(panel){if(!panel)return null;const vis=e=>e.offsetParent!==null&&!e.closest("#subBar")&&!e.closest("#posBiz")&&!e.hasAttribute("data-noper");
   if(panel.id==="tab-confirmapp"){const y=document.getElementById("ymSel");if(y&&vis(y))return y;}
-  const sel=[...panel.querySelectorAll("select")].filter(vis).find(x=>/20\d\d|\d{2}\.\d{1,2}|\d+\s*월|최근|전체/.test((x.selectedOptions[0]||{}).textContent||""));if(sel)return sel;
+  const sels=[...panel.querySelectorAll("select")].filter(vis);const tx=x=>(x.selectedOptions[0]||{}).textContent||"";
+  const sel=sels.find(x=>/20\d\d|\d{2}\.\d{1,2}|최근|전체/.test(tx(x)));if(sel)return sel;
   const yb=[...panel.querySelectorAll("button.active,button.on")].filter(vis).find(b=>/^20\d\d년?$/.test(b.textContent.trim()));if(yb)return yb;
+  const sm=sels.find(x=>/\d+\s*월/.test(tx(x)));if(sm)return sm;
   const dt=[...panel.querySelectorAll('input[type="date"]')].filter(vis)[0];return dt||null;}
 /* 날짜 고르기가 화면에 보이면 위쪽 📅는 숨김 — 겹치지 않게 */
 function perChipSync(){const el=window.__perSrc;const top=(()=>{let b=0;for(const id of ["subBar","posBiz"]){const x=document.getElementById(id);if(x&&x.offsetParent){b=Math.max(b,x.getBoundingClientRect().bottom);}}const t=document.querySelector(".topbar");return Math.max(b,t?t.getBoundingClientRect().bottom:0);})();
@@ -14466,6 +14482,7 @@ function relocateSubtabs(){
   box.innerHTML="";
   document.body.classList.remove("has-subrail");
   {const sb=document.getElementById("subBar");if(sb)sb.innerHTML="";document.body.classList.remove("has-subbar");}
+  if(panel&&panel.id==="tab-pos"){const sp=document.querySelector("#posBiz .pos-per");if(sp){sp.innerHTML=perChip(panel);setTimeout(perDdSync,0);}} /* v679 */
   if(document.body.classList.contains("menu-top")){subBarBuild(panel);return;} /* v661: 메뉴가 위에 있을 땐 하위탭을 맨 위 메뉴 아래 줄로 */
   if(panel)[...panel.querySelectorAll(".subtabs")].forEach(bar=>{
     const lb=[...bar.children].find(el=>el.tagName==="SPAN"&&el.textContent.indexOf("▸")>=0);
@@ -15453,8 +15470,7 @@ function renderBuyClose(){
   let unAmt=0;doc.groups.forEach(g=>g.rows.forEach(r=>{if(!r.ok){unconf++;unAmt+=r.amt||0;}else total+=r.amt||0;}));
   const dateIso=/^\d{4}-\d{2}-\d{2}$/.test(doc.payDate||"");
   let html=`<div class="card"><div class="card-title" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">월마감결제
-      <select onchange="buyCloseSel(this.value)">${ks.map(k=>`<option value="${k}" ${k===key?"selected":""}>${buyKeyLabel(k)}</option>`).join("")}</select>
-      <button class="btn btn-sm" onclick="buyNewMonth()">➕ 새 달 만들기</button>
+      <select onchange="if(this.value==='__new'){this.value='${key}';buyNewMonth();}else buyCloseSel(this.value)">${ks.length&&!D.close[buyNextKey(ks[0])]?`<option value="__new">➕ ${buyKeyLabel(buyNextKey(ks[0]))} 새로 만들기</option>`:""}${ks.map(k=>`<option value="${k}" ${k===key?"selected":""}>${buyKeyLabel(k)}</option>`).join("")}</select>
       <span id="buyCloudSt" class="footnote" style="margin-left:auto"></span></div>
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:6px 0">
       <label>결제예정일자 ${dateIso?`<input type="date" value="${doc.payDate}" onchange="buyCloseDate(this.value)">`:`<input type="text" value="${esc(doc.payDate||"")}" style="width:110px" onchange="buyCloseDate(this.value)">`}</label>
