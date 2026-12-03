@@ -529,7 +529,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v686</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v687</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -22366,7 +22366,9 @@ function pidaDashHtml(L){
   const tiles=`<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
     ${(()=>{const c=pidaCatchFor(L);return pidaTileCalm("기간 매출",fmt(t[5])+"원",L.length+"일 · "+fmt(t[0])+"건"+(c&&c.ok.length?"<br>포스+캐치테이블 "+fmt(t[5]+c.sum)+"원":""),"#3b6fd4");})()}
     ${pidaTileCalm("일 평균 매출",fmt(Math.round(t[5]/n))+"원","객수 "+fmt(Math.round(t[1]/n))+"명/일","#16a34a")}
-    ${pidaTileCalm("마지막 날 매출",last?fmt(last.v[5])+"원":"—",last?last.date+" ("+pidaWd(last.date)+")":"","#f59e0b")}
+    ${(()=>{/* v687: 마지막 날 매출 → 최고·최저 매출을 위아래로 */const P2=L.filter(d=>d.v[5]>0);const hi=P2.reduce((a,d)=>!a||d.v[5]>a.v[5]?d:a,null),lo=P2.reduce((a,d)=>!a||d.v[5]<a.v[5]?d:a,null);
+      const [bg,dk]=PIDA_SOFT["#f59e0b"];const half=(lb,d,bt)=>`<div style="flex:1;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;${bt?"border-top:1px dashed #f59e0b66;":""}"><div><div style="font-size:13px;font-weight:700;color:${dk}">${lb}</div><div style="font-size:12px;color:#475569">${d?(+d.date.slice(5,7))+"/"+(+d.date.slice(8))+" ("+pidaWd(d.date)+")":""}</div></div><div style="font-size:19px;font-weight:800;color:${dk}">${d?fmt(d.v[5])+"원":"—"}</div></div>`;
+      return `<div class="pida-tile" style="flex:1;min-width:200px;background:${bg};border:1px solid #f59e0b33;border-radius:10px;padding:6px 16px;display:flex;flex-direction:column">${half("최고 매출",hi)}${half("최저 매출",lo,1)}</div>`;})()}
     ${pidaTileCalm("객단가",t[1]?fmt(Math.round(t[5]/t[1]))+"원":"—","영수증당 "+(t[0]?fmt(Math.round(t[5]/t[0])):"—")+"원","#e0492f")}
     ${(()=>{const c=pidaCatchFor(L);if(!c)return "";return pidaTileCalm("캐치테이블",c.ok.length?fmt(c.sum)+"원":"—",c.ok.length?"예약금 정산":c.part.length&&!c.ok.length&&L.length&&c.part.length===new Set(L.map(d=>d.ym)).size?"한 달 단위 금액이라 그 달 전체를 볼 때만 더해요":"매출확정 입력탭에 아직 안 적었어요","#9333ea");})()}</div>`; /* v533: 대시보드도 연하게 채우기 */
   const byMonth=L.length>62;
