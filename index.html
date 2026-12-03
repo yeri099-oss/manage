@@ -194,6 +194,7 @@ body.menu-top.has-subbar:not(.pos-on) #subBar { display: flex; position: sticky;
 #subBar .sb-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; row-gap: 6px; max-width: 100%; }
 #subBar .sb-trk { display: flex; gap: 2px; background: #eef0ec; border-radius: 12px; padding: 3px; flex-wrap: wrap; }
 #subBar .sb-lb { font-size: 12.5px; color: #6b7280; padding: 0 4px 0 8px; align-self: center; }
+#subBar .sb-per, #posBiz .sb-per { display: inline-flex; align-items: center; gap: 4px; font-size: 13.5px; font-weight: 700; color: #1d4ed8; background: #EFF6FF; border: 1px solid #bfdbfe; border-radius: 999px; padding: 5px 12px; white-space: nowrap; }
 #subBar .subtab { font: inherit; font-size: 14px; font-weight: 400; padding: 6px 13px; border-radius: 9px; cursor: pointer; border: 0; background: none; color: #475569; white-space: nowrap; box-shadow: none; }
 #subBar .subtab:hover { background: #fff; color: #111827; }
 #subBar .subtab.active, #subBar .subtab.on { background: #fff; color: #111827; font-weight: 700; box-shadow: 0 1px 4px rgba(15,23,42,.15); }
@@ -526,7 +527,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v674</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v675</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -13487,7 +13488,8 @@ function renderVat(){
   if(typeof S==="undefined"||!S.user||S.user.role!=="admin"){el.innerHTML='<div class="card">관리자만 볼 수 있어요.</div>';return;}
   const st=window.__vat;
   if(!st.ui.top){try{st.ui.top=localStorage.getItem("salesApp_vatTop")==="hg"?"hg":"sum";}catch(e){st.ui.top="sum";}}
-  const topBar=`<div style="display:flex;gap:0;margin:0 0 12px;border-bottom:2px solid #e2e8f0">${[["sum","📋 전체요약"],["hg","🧾 한가람세무회계"]].map(([k,n])=>`<button onclick="vatTop('${k}')" style="border:0;background:none;padding:9px 18px;font-size:15px;font-weight:${st.ui.top===k?800:500};color:${st.ui.top===k?"var(--accent,#2F6B3F)":"#64748b"};border-bottom:3px solid ${st.ui.top===k?"var(--accent,#2F6B3F)":"transparent"};margin-bottom:-2px;cursor:pointer">${n}</button>`).join("")}</div>`;
+  /* v675: 위쪽 고정 줄엔 짧은 것만 — [전체요약 | 한가람세무회계] [꽃밥이야기 | 꽃밥에피다] · 시트 탭은 본문에서 매출/매입으로 묶음 */
+  const topBar=`<div class="subtabs" style="margin:0 0 10px">${[["sum","📋 부가세 신고"],["hg","🧾 한가람세무회계"]].map(([k,n])=>`<button class="subtab ${st.ui.top===k?"active":""}" onclick="vatTop('${k}')">${n}</button>`).join("")}</div>`;
   if(st.ui.top==="hg"){el.innerHTML=vatCss()+topBar+vhgHtml();return;}
   if(!st.rep&&!st.loaded){st.loaded=true;vatLoad();}
   const sub=st.ui.sub||"전체요약";
@@ -13499,14 +13501,17 @@ function renderVat(){
   const ep=st.ui.co==="epida";
   const tpl=VAT_TPL[st.ui.co]||VAT_TPL.kkotbap;
   const vis=[VAT_SUBS[0],VAT_SUBS[1]].concat(tpl.filter(k=>k!=="전체요약").map(k=>VAT_SUBS.find(d=>d[0]===k)).filter(Boolean)).concat(VAT_SUBS.filter(d=>!tpl.includes(d[0])&&d[0]!=="검증"&&count(d)));
-  const bar=`<div class="subtabs" style="flex-wrap:wrap;margin-bottom:10px">${vis.map(d=>{const c=count(d);return `<button class="subtab ${d[0]===sub?"active":""} ${c===""&&d[0]!=="전체요약"?"empty":""}" onclick="vatSub('${d[0]}')">${vatSN(d[0])}${c!==""?`<span class="cn">${c}</span>`:""}</button>`;}).join("")}</div>`;
+  const vbtn=d=>{const c=count(d);const nm=vatSN(d[0]).replace(/^(매출|매입)\((.*)\)$/,"$2").replace(/^(매출|매입)/,"");return `<button class="vs-b ${d[0]===sub?"on":""} ${c===""&&d[0]!=="전체요약"&&d[0]!=="검증"?"empty":""}" onclick="vatSub('${d[0]}')" title="${esc(vatSN(d[0]))}">${esc(nm||vatSN(d[0]))}${c!==""?`<span class="cn">${c}</span>`:""}</button>`;};
+  const gOf=d=>/^매출/.test(vatSN(d[0]))?"sale":/^매입/.test(vatSN(d[0]))?"buy":"top";
+  const bar=`<style>.vat-sheets{display:flex;flex-direction:column;gap:6px;margin:0 0 12px;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:8px 10px}.vat-sheets .vs-r{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.vat-sheets .vs-l{font-size:12.5px;font-weight:800;color:#475569;min-width:44px}.vat-sheets .vs-b{font:inherit;font-size:13px;padding:4px 10px;border-radius:8px;border:1px solid transparent;background:none;cursor:pointer;color:#334155;white-space:nowrap}.vat-sheets .vs-b:hover{background:#f1f5f9}.vat-sheets .vs-b.on{background:#2F6B3F;color:#fff;font-weight:700}.vat-sheets .vs-b.empty{color:#a3a3a3}.vat-sheets .vs-b .cn{display:inline-block;margin-left:4px;font-size:11px;font-weight:700;background:rgba(0,0,0,.07);border-radius:99px;padding:0 6px}.vat-sheets .vs-b.on .cn{background:rgba(255,255,255,.25)}</style>
+    <div class="vat-sheets">${[["top",""],["sale","매출"],["buy","매입"]].map(([g,lb])=>{const L=vis.filter(d=>gOf(d)===g);return L.length?`<div class="vs-r">${lb?`<span class="vs-l">${lb}</span>`:""}${L.map(vbtn).join("")}</div>`:"";}).join("")}</div>`;
 
   vatIndexLoad(st.ui.co);
   const idx=(st.idx&&st.idx[st.ui.co])||{};
   const pks=new Set(Object.keys(idx));{const d=vatPkParts(vatPkDefault());for(let y=d.y-1;y<=d.y+1;y++)for(const hk of Object.keys(VAT_PK_M))pks.add(y+"-"+hk);}pks.add(st.ui.pk);
   const ord=pk=>{const p=vatPkParts(pk);return p?p.y*10+(p.h-1)*2+(p.k==="확정"?1:0):0;};
   const opts=[...pks].filter(vatPkParts).sort((a,b)=>ord(b)-ord(a)).map(pk=>`<option value="${pk}" ${pk===st.ui.pk?"selected":""}>${idx[pk]?"💾 ":"　 "}${vatPkLabel(pk)}${pk===vatPkDefault()?" (이번 신고)":""}</option>`).join("");
-  const coBar=`<div style="display:flex;gap:6px;align-items:center;margin:2px 0 8px;flex-wrap:wrap">${Object.entries(VAT_CO).map(([k,n])=>`<button class="btn ${k===st.ui.co?"btn-primary":""}" style="min-width:110px" onclick="vatCo('${k}')">${k===st.ui.co?"● ":""}${n}</button>`).join("")}
+  const coBar=`<div class="subtabs" style="margin:0 0 6px">${Object.entries(VAT_CO).map(([k,n])=>`<button class="subtab ${k===st.ui.co?"active":""}" onclick="vatCo('${k}')">${n}</button>`).join("")}</div><div style="display:flex;gap:6px;align-items:center;margin:2px 0 8px;flex-wrap:wrap">
     <select class="ctl" style="font-weight:600" onchange="vatPk(this.value)">${opts}</select>
     <span id="vatCloud" style="font-size:12px">${vatCloudBadge()}</span></div>`;
   el.innerHTML=vatCss()+topBar+coBar+bar+body;
@@ -14382,6 +14387,22 @@ function subBarPlace(){if(!document.body.classList.contains("menu-top"))return;c
     let left=tr.left-12; /* 탭 왼쪽 끝에 맞춤 */
     left=Math.max(br.left+pl,Math.min(left,br.right-pl-w));row.style.marginLeft=Math.max(0,left-br.left-pl)+"px";}}
 try{window.addEventListener("resize",()=>setTimeout(subBarPlace,50));}catch(e){}
+/* v675: 지금 보고 있는 달(기간)을 위쪽 고정 줄에 — 탭마다 기억한 값, 없으면 화면의 연·월 고르기에서 읽음 */
+function curPeriodLabel(panel){try{if(!panel)return "";const id=panel.id.replace("tab-","");const ymL=k=>{k=String(k||"");const m=k.match(/^(\d{2})(\d{2})$/)||k.match(/^20(\d{2})-?(\d{2})/);return m?`20${m[1]}년 ${+m[2]}월`:"";};
+  if(id==="confirmapp"){const A=window.__cfmApp;const pg=document.querySelector("#cfm-root .page.on");const ym=pg&&pg.id==="pg-files"&&window.__files&&window.__files.ym?window.__files.ym:A&&A.CUR;return ymL(ym);}
+  if(id==="pnl"&&S.ui.pnlKey)return ymL(S.ui.pnlKey);
+  if(id==="settle"||id==="compare")return ""; /* 여러 해를 한꺼번에 보는 탭 */
+  if(id==="pos"){const U=window.__pida&&window.__pida.ui;if(!U)return "";if(U.view==="dash"&&U.per){const o=(typeof pidaPeriods==="function"?pidaPeriods():[]).find(x=>x[0]===U.per);if(o)return o[1];}
+    if(U.view==="report"&&U.rpYm)return ymL(U.rpYm);if(U.from&&U.to){const a=U.from,b=U.to;if(a.slice(0,7)===b.slice(0,7)&&a.slice(8)==="01")return `${a.slice(0,4)}년 ${+a.slice(5,7)}월${b.slice(8)===String(new Date(+b.slice(0,4),+b.slice(5,7),0).getDate())?"":" ~"+(+b.slice(8))+"일"}`;return `${a.slice(2).replace(/-/g,".")} ~ ${b.slice(2).replace(/-/g,".")}`;}return "";}
+  /* 화면에서 읽기: 보이는 고르기(연·월·반월) 중 첫 묶음 */
+  const vis=e=>e.offsetParent!==null&&!e.closest("#subBar")&&!e.closest(".modal");
+  const sels=[...panel.querySelectorAll("select")].filter(vis);
+  for(let i=0;i<sels.length;i++){const t=(sels[i].selectedOptions[0]||{}).textContent||"";if(!/20\d\d|\d{2}\.\d{1,2}|\d+\s*월/.test(t))continue;
+    let L=t.trim();const par=sels[i].parentElement;for(const o of sels.slice(i+1)){if(o.parentElement!==par)break;const t2=((o.selectedOptions[0]||{}).textContent||"").trim();if(/^\d{1,2}$/.test(t2))L+=" "+t2+"월";else if(/월|반|전반|후반|분기/.test(t2))L+=" "+t2.replace(/\s*\(.*\)/,"");}
+    L=L.replace(/^[^\d]+/,"").replace(/\s*\([^)]*\)\s*$/,"").trim();if(/^20\d\d$/.test(L))L+="년";return L.replace(/(20\d\d)\s(\d)/,"$1년 $2");}
+  const yb=[...panel.querySelectorAll("button.active,button.on,.seg .on,.year-btn.active")].filter(vis).map(b=>b.textContent.trim()).find(t=>/^20\d\d년?$/.test(t));if(yb)return /년$/.test(yb)?yb:yb+"년";
+  return "";}catch(e){return "";}}
+function perChip(panel){const t=curPeriodLabel(panel);return t?`<span class="sb-per" title="지금 보고 있는 기간">📅 ${esc(t)}</span>`:"";}
 function subBarBuild(panel){const sb=document.getElementById("subBar");if(!sb||!panel||panel.id==="tab-pos")return;
   const trks=[];
   for(const bar of [...panel.querySelectorAll(".subtabs")]){
@@ -14395,8 +14416,9 @@ function subBarBuild(panel){const sb=document.getElementById("subBar");if(!sb||!
     trks.push(t);
     if(!kids.some(el=>!el.hasAttribute("data-sidehid")&&(el.tagName==="BUTTON"||el.tagName==="SELECT"||el.tagName==="LABEL"||el.tagName==="INPUT"))){bar.style.display="none";bar.setAttribute("data-sidehid","1");}
   }
-  if(!trks.length)return;
-  const row=document.createElement("div");row.className="sb-row";trks.forEach(t=>row.appendChild(t));sb.appendChild(row);
+  const chip=perChip(panel);
+  if(!trks.length&&!chip)return;
+  const row=document.createElement("div");row.className="sb-row";trks.forEach(t=>row.appendChild(t));if(chip)row.insertAdjacentHTML("beforeend",chip);sb.appendChild(row);
   document.body.classList.add("has-subbar");requestAnimationFrame(subBarPlace);}
 function relocateSubtabs(){
   const box=document.getElementById("sideSubs");
@@ -21219,7 +21241,8 @@ function posBizBar(views){const el=document.getElementById("posBiz");if(!el)retu
   if(views==null&&el.__views)views=el.__views;el.__views=views||"";
   const BC={pida:["#C2410C","#FFF7ED"],mk:["#1D4ED8","#EFF6FF"],bj:["#15803D","#F0FDF4"]};
   setTimeout(()=>{try{subBarPlace();}catch(e){}},0);
-  el.innerHTML=`<div class="pos-row"><div class="pos-bz">${POS_BIZ.map(([k,n])=>`<button type="button" class="pos-b${k===cur?" on":""}" onclick="posBizSet('${k}')">${n}</button>`).join("")}</div>${views?`<div class="pos-vs">${views}</div>`:""}</div>`;
+  el.innerHTML=`<div class="pos-row"><div class="pos-bz">${POS_BIZ.map(([k,n])=>`<button type="button" class="pos-b${k===cur?" on":""}" onclick="posBizSet('${k}')">${n}</button>`).join("")}</div>${views?`<div class="pos-vs">${views}</div>`:""}<span class="pos-per"></span></div>`;
+  setTimeout(()=>{const sp=el.querySelector(".pos-per");if(sp)sp.innerHTML=perChip(document.getElementById("tab-pos"));},0);
 }
 window.posBizSet=function(k){const prev=window.__pida&&window.__pida.ui;S.ui.posBiz=k;try{localStorage.setItem("posBiz",k);}catch(e){}window.__pidaCtx=k;
   /* v656: 사업장을 바꿔도 보던 화면(일별 매출 등)과 기간은 그대로 */
