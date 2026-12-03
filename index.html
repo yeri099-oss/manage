@@ -526,7 +526,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v670</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v671</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -1567,11 +1567,30 @@ function homeChecklist(){
       items.push({name:`판매대행 ${q.yy}년 ${ms[0]}~${ms[2]}월 국세청 검증`,ok:ms.every(m=>!!ver[m]),go:`switchTab('sales');setSalesSub('agency');setAgencyYear(${q.yy})`});
     }
     let bk=false;try{bk=localStorage.getItem("kb_lastBackup")===`${Y}-${M}`;}catch(e){}
+    if(S.autoBk&&(S.autoBk.list||[]).some(x=>x.ym===String(Y).slice(2)+pad(M)))bk=true; /* v671: 자동 백업도 쳐 줌 */
     items.push({name:"이달 데이터 백업",ok:bk,go:`switchTab('settings')`});
+    /* v671: 월마감 — 매출확정 파일 입력 · 임의결제 대조 · 포스 빠진 날 · 쿠팡이츠 (필요하면 자료를 뒤에서 불러와서 다시 그림) */
+    const lym=String(ly).slice(2)+pad(lm),A=window.__cfmApp;const goFiles=`(function(){window.__files&&(window.__files.ym='${lym}');switchTab('confirmapp');setTimeout(function(){try{__cfmShowTab('files');}catch(e){}},300);})()`;
+    const alerts=[];
+    if(A&&A.ready){const mm=A.MONTHS[lym];const UP=(mm&&mm.uploads)||{};
+      const fl=[["월별 매출현황",UP.msales||(mm&&mm.market.total>0)],["카드승인현황",UP.corner||(mm&&mm.corner.cardTotal>0)],["회원구매현황",UP.members||(mm&&mm.members.insadongGye>0)],["키오스크",UP.kiosk||UP.kioOrd||(mm&&mm.bpos.kioskGye>0)],["피다 POPS",UP.pops||(mm&&mm.kkotbap.card>0)],["제로페이",UP.ntszp||(mm&&mm.nts.zeropay>0)]];
+      const fd=fl.filter(x=>x[1]).length;items.splice(1,0,{name:`${lm}월 파일 입력 ${fd}/${fl.length}`,ok:fd===fl.length,go:goFiles});
+      /* 쿠팡이츠: 다음 달 5일부터 받을 수 있음 */
+      const cpOpen=new Date(ly,lm,5);if(now>=cpOpen&&!(UP.coupang)){items.push({name:`${lm}월 쿠팡이츠 파일`,ok:false,go:goFiles});alerts.push(`🛵 ${lm}월 쿠팡이츠 주문내역을 이제 받을 수 있어요${mm&&mm.bpos.coupangGye?` (지금은 직접 적은 ${fmt(mm.bpos.coupangGye)}원)`:""}`);}
+    }else if(window.__cfmInit&&!window.__homeCfmTried){window.__homeCfmTried=1;Promise.resolve(window.__cfmInit()).then(()=>{if(S.ui.tab==="home")renderHome();}).catch(()=>{});}
+    try{const fd=typeof freeStore==="function"?freeStore()[lym]:null;items.push({name:`${lm}월 임의결제 대조`,ok:!!(fd&&fd.pos&&(fd.zp||fd.nice)),go:`switchTab('free')`});}catch(e){}
+    /* 포스 빠진 날 (카드 승인이 있는데 포스 자료가 없는 날) */
+    const X=window.__mkpos;
+    if(X&&X.loaded){const T=window.mkposMonthSums?window.mkposMonthSums(lym):null;
+      if(T&&T.dDays.length){const miss=(T.missDays||[]).length;items.push({name:`${lm}월 마켓 포스 자료${miss?` (빠진 날 ${miss}일)`:""}`,ok:T.full,go:`switchTab('pos');posBizSet('mk');pidaSet('view','up')`});if(miss)alerts.push(`📅 ${lm}월 오케이포스 영수증별상세에 빠진 날이 ${miss}일 있어요 (${T.missDays.slice(0,6).join(", ")}${miss>6?"…":""}일)`);}
+      if(T&&T.kDays.length&&!T.kioFull)alerts.push(`📅 ${lm}월 키오스크 주문관리가 ${T.kDays.length}일 치만 있어요 (빠진 날 ${T.kioMiss}일)`);}
+    else if(typeof mkposLoad==="function"&&!window.__homeMkTried){window.__homeMkTried=1;mkposLoad().then(()=>{if(S.ui.tab==="home")renderHome();}).catch(()=>{});}
     const done=items.filter(x=>x.ok).length;
-    return `<div class="card"><div class="card-title">이달의 할 일 <span class="unit">${done}/${items.length} 완료 · 데이터에서 자동 감지</span></div>
+    return `<div class="card"><div class="card-title">${lm}월 마감 · 이달의 할 일 <span class="unit">${done}/${items.length} 완료 · 데이터에서 자동 감지 · 누르면 그 화면으로</span></div>
+      <div style="height:6px;border-radius:99px;background:#e5e7eb;margin:8px 2px 4px;overflow:hidden"><i style="display:block;height:100%;width:${items.length?Math.round(done/items.length*100):0}%;background:#2F6B3F"></i></div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;padding:6px 2px 2px">${items.map(x=>
-        `<button class="btn btn-sm" style="border-radius:20px;${x.ok?"background:#E2EFDA;border-color:#b5cba7":"background:#FFF7E6;border-color:#e8d49a"}" onclick="${x.go.replace(/"/g,"&quot;")}">${x.ok?"✅":"⏳"} ${x.name}</button>`).join("")}</div></div>`;
+        `<button class="btn btn-sm" style="border-radius:20px;${x.ok?"background:#E2EFDA;border-color:#b5cba7":"background:#FFF7E6;border-color:#e8d49a"}" onclick="${x.go.replace(/"/g,"&quot;")}">${x.ok?"✅":"⏳"} ${x.name}</button>`).join("")}</div>
+      ${alerts.length?`<div style="margin-top:10px;display:flex;flex-direction:column;gap:6px">${alerts.map(t=>`<div style="background:#FFF7ED;border:1px solid #fed7aa;border-radius:10px;padding:8px 12px;font-size:13.5px">${esc(t)}</div>`).join("")}</div>`:""}</div>`;
   }catch(e){console.error(e);return "";}
 }
 function renderHome() {
