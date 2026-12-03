@@ -529,7 +529,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v682</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v683</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -6426,8 +6426,8 @@ function renderJagum(){
       <span><select id="jgY" class="ctl" onchange="jgSelSet()">${yrsOpt.map(y=>`<option value="${y}" ${y===JS.y?"selected":""}>${y}</option>`).join("")}</select>년
       <select id="jgM" class="ctl" onchange="jgSelSet()">${MONTHS.map(m=>`<option value="${m}" ${Number(m)===JS.m?"selected":""}>${m}</option>`).join("")}</select>월</span>
       <select id="jgH" data-noper="1" class="ctl" onchange="jgSelSet()"><option value="15" ${JS.h==="15"?"selected":""}>전반 (1~15일)</option><option value="end" ${JS.h!=="15"?"selected":""}>후반 (16~말일)</option></select>
-      ${isAd?`<button class="btn btn-sm btn-primary" onclick="jgOpenForm()">✏️ 입력 · 수정</button>
-      ${(Object.keys(JG_SEED).some(k=>!jgGet(k))||Object.keys(JG_BS_SEED).some(ym=>!jgBsGet(ym)))?`<button class="btn btn-sm" onclick="jgImportSeed()">📚 엑셀 과거 자료 불러오기</button>`:""}`:""}
+      <button class="btn btn-sm btn-primary" onclick="jgOpenForm()">✏️ 입력 · 수정</button>
+      ${isAd?`${(Object.keys(JG_SEED).some(k=>!jgGet(k))||Object.keys(JG_BS_SEED).some(ym=>!jgBsGet(ym)))?`<button class="btn btn-sm" onclick="jgImportSeed()">📚 엑셀 과거 자료 불러오기</button>`:""}`:""}
       <span style="flex:1"></span>
     </div></div>`;
   const sub=["flow","bs","nenia","pullo"].includes(S.ui.jagumSub)?S.ui.jagumSub:"flow";
@@ -6450,8 +6450,8 @@ function renderJagum(){
     el.innerHTML=subtabs+bsCtl+(S.ui.jgBsEdit&&isAd?jgBsFormHtml(S.ui.jgBsEdit):"")+jgBsViewHtml();
     return;
   }
-  const form=(S.ui.jagumEdit&&isAd?jgFormHtml(S.ui.jagumEdit):"");
-  if(!all.length){el.innerHTML=subtabs+ctl+form+`<div class="card"><div class="hint" style="padding:14px">아직 입력된 반월이 없어요.${isAd?" 위에서 반월을 골라 입력해주세요.":""}</div></div>`;return;}
+  const form=(S.ui.jagumEdit?jgFormHtml(S.ui.jagumEdit):""); /* v683: 현금흐름(반월) 입력은 일반 계정도 */
+  if(!all.length){el.innerHTML=subtabs+ctl+form+`<div class="card"><div class="hint" style="padding:14px">아직 입력된 반월이 없어요. 위에서 반월을 골라 입력해주세요.</div></div>`;return;}
   el.innerHTML=subtabs+ctl+form+jgRepCard()+jgCmpHtml();
   return;
 }
@@ -6465,7 +6465,7 @@ window.jgSelSet=function(){const g=id=>document.getElementById(id);if(!g("jgY")|
 function jgRepCard(){
   const all=jgPeriods();if(!all.length)return "";
   const f=jgSelKey();
-  if(!all.includes(f))return `<div class="card"><div class="card-title">📸 보고용 자금현황</div><div class="hint" style="padding:8px 2px">${jgLabel(f)} (${jgRange(f)}) 반월은 아직 입력 전이에요.${S.user&&S.user.role==="admin"?" 위의 ✏️ 입력 · 수정으로 넣어 주세요.":""}</div></div>`;
+  if(!all.includes(f))return `<div class="card"><div class="card-title">📸 보고용 자금현황</div><div class="hint" style="padding:8px 2px">${jgLabel(f)} (${jgRange(f)}) 반월은 아직 입력 전이에요. 위의 ✏️ 입력 · 수정으로 넣어 주세요.</div></div>`;
   return `<div class="card"><div class="card-title">📸 보고용 자금현황 <span class="unit">${jgLabel(f)} (${jgRange(f)}) · 엑셀에서 복사해 올리던 요약 그대로 — 이미지로 붙이거나 표로 붙여넣어요</span></div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:4px 2px">
       <button class="btn btn-sm btn-primary adm-rpt" onclick="jgRepCopy('${f}')">🖼 이미지 복사</button>
