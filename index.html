@@ -526,8 +526,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <button type="button" class="menu-pos-btn" id="menuPosBtn" onclick="menuPosToggle()" title="메뉴를 위쪽 가로 / 왼쪽 세로로 바꿔요">☰<span class="mp-tx"> 메뉴 왼쪽으로</span></button>
-      <span style="font-size:11px;color:#999;margin-right:6px">v663</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v664</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -14314,7 +14313,7 @@ try{window.addEventListener("resize",fitPanelSoon);document.addEventListener("DO
 function rerenderCurrent() { RENDERERS[S.ui.tab]?.(); }
 /* ── 넓은 화면: 서브탭을 왼쪽 사이드바로 복제 이동 ── */
 /* v657: 메뉴 위치 (위쪽 가로 = 기본 / 왼쪽 세로) — 이 브라우저에 기억 */
-function menuPosApply(){let top=true;try{top=localStorage.getItem("menuPos")!=="left";}catch(e){}document.body.classList.toggle("menu-top",top);
+function menuPosApply(){const top=true; /* v664: 메뉴는 위쪽 가로로 고정 (왼쪽 버튼 뺌) */document.body.classList.toggle("menu-top",top);
   /* v658: 위쪽 = 맨 위 줄에 메뉴(요약·출금기록부…), 포스매출 버튼은 그 아래 줄 / 왼쪽 = 예전처럼 */
   try{const hd=document.querySelector(".topbar"),tb=document.getElementById("tabbar"),pb=document.getElementById("posBiz"),rt=hd&&hd.querySelector(".topbar-right"),tt=hd&&hd.querySelector(".topbar-title");
     if(hd&&tb&&pb&&rt&&tt){if(top){if(tb.parentElement!==hd)hd.insertBefore(tb,rt);if(pb.parentElement===hd)hd.after(pb);}
@@ -14326,7 +14325,7 @@ function tbhSync(){const t=document.querySelector(".topbar");if(t)document.docum
 try{window.addEventListener("resize",tbhSync);document.addEventListener("DOMContentLoaded",()=>{menuPosApply();try{const t=document.querySelector(".topbar");if(t&&window.ResizeObserver)new ResizeObserver(tbhSync).observe(t);}catch(e){}});}catch(e){}
 /* v663: 하위탭 줄을 가운데 대신 지금 고른 위쪽 탭 바로 아래에 (넘치면 안쪽으로) */
 function subBarPlace(){if(!document.body.classList.contains("menu-top"))return;const tab=document.querySelector("#tabbar .tab.active");if(!tab)return;
-  for(const [id,sel] of [["subBar",".sb-row"],["posBiz",".pos-row"]]){const box=document.getElementById(id);const row=box&&box.querySelector(sel);if(!row||!box.offsetParent)continue;
+  for(const [id,sel] of [["subBar",".sb-row"]]){ /* v664: 포스매출은 가운데 정렬 그대로 */const box=document.getElementById(id);const row=box&&box.querySelector(sel);if(!row||!box.offsetParent)continue;
     row.style.marginLeft="0px";const br=box.getBoundingClientRect(),pl=parseFloat(getComputedStyle(box).paddingLeft)||0,tr=tab.getBoundingClientRect(),w=row.getBoundingClientRect().width;
     let left=tr.left-12; /* 탭 왼쪽 끝에 맞춤 */
     left=Math.max(br.left+pl,Math.min(left,br.right-pl-w));row.style.marginLeft=Math.max(0,left-br.left-pl)+"px";}}
@@ -21145,7 +21144,7 @@ function posBizBar(views){const el=document.getElementById("posBiz");if(!el)retu
   if(!document.getElementById("posBarCss")){const st=document.createElement("style");st.id="posBarCss";st.textContent=`
     #posBiz{display:none;flex:1;min-width:0;margin:0 16px;justify-content:center}
     body.pos-on #posBiz{display:flex}
-    body.menu-top #posBiz{position:sticky;top:var(--tbh,49px);z-index:28;margin:0;padding:8px max(16px,calc((100% - 1760px)/2 + 16px));background:var(--surface-1,#faf9f5);border-bottom:1px solid var(--grid,#e5e2d5);justify-content:flex-start}
+    body.menu-top #posBiz{position:sticky;top:var(--tbh,49px);z-index:28;margin:0;padding:8px max(16px,calc((100% - 1760px)/2 + 16px));background:var(--surface-1,#faf9f5);border-bottom:1px solid var(--grid,#e5e2d5);justify-content:center}
     #posBiz .pos-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;row-gap:6px;max-width:100%;min-width:0}
     #posBiz .pos-bz{display:flex;gap:2px;background:#eef0ec;border-radius:12px;padding:3px}
     #posBiz .pos-b{font:inherit;font-size:14px;font-weight:500;padding:6px 13px;border-radius:9px;cursor:pointer;border:0;background:none;color:#475569;white-space:nowrap;transition:.12s}
