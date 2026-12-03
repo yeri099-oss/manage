@@ -179,7 +179,7 @@ body {
 body { overflow-x: clip; }
 body.menu-top .topbar { gap: 12px; }
 .topbar-title, .topbar-right, .user-badge, .brand, .brand-sub { white-space: nowrap; flex-shrink: 0; }
-body.menu-top .topbar .tab:first-child { margin-left: auto; } body.menu-top .topbar .tab:last-child { margin-right: auto; } /* 가운데 정렬하되 넘치면 왼쪽부터 보이게 */
+body.menu-top .topbar .tab:first-child { margin-left: auto; } body.menu-top .topbar .tabbar::after { content: ""; flex: 0 0 0; margin-left: auto; } /* v666: 숨긴 관리자 메뉴가 끝에 있어도 가운데로 */ /* 가운데 정렬하되 넘치면 왼쪽부터 보이게 */
 @media (max-width: 1500px) { .menu-pos-btn .mp-tx { display: none; } }
 body.menu-top .topbar .tabbar { position: static; top: auto; flex: 1 1 auto; min-width: 0; width: auto; flex-direction: row; gap: 0; padding: 0; border: none; background: none; justify-content: flex-start; overflow-x: auto; overflow-y: hidden; z-index: auto; }
 /* v660: 네이버처럼 — 보통 굵기 글자 + 메뉴 사이 가는 세로줄 + 넉넉한 간격 */
@@ -526,7 +526,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v665</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v666</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -21133,7 +21133,7 @@ async function renderPida(){
     body=pidaRangeBar(U.view==="item",U.view==="month"||U.view==="trend",U.view==="time")+(!L.length?'<div class="card"><div class="hint" style="padding:14px">고른 기간에 포스 자료가 없어요. 날짜를 바꿔보세요.</div></div>':
       U.view==="day"?pidaDayHtml(L):U.view==="month"?pidaPeriodHtml(L):U.view==="trend"?pidaTrendHtml(L):U.view==="time"?pidaTimeHtml(L):U.view==="item"?pidaItemHtml(L):pidaCatHtml(L));}
   el.innerHTML=tabs+`<div class="card" style="padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b style="font-size:16px">${CX.title}</b><span class="unit">${CX.sub}</span>${mkx?mkposLastTag():""}${perSel}</div>`+body;
-  if(mkx){el.innerHTML=el.innerHTML.replace(/꽃밥에피다/g,CX.name);el.querySelectorAll(".pida-mk-hide").forEach(x=>x.remove());}
+  if(mkx){el.querySelectorAll(".pida-mk-hide").forEach(x=>x.remove());} /* v666: 화면 전체 글자를 바꾸던 것 없앰 — 상품 이름 안의 '꽃밥에피다'(예: …_꽃밥에피다)까지 바뀌어서 품목을 못 찾았음 */
   pidaApplySorts();
   if(U.view==="dash")pidaDashCharts(pidaSel(U.per));
 }
@@ -22335,7 +22335,7 @@ function pidaRangeBar(withSearch,withUnit,withTime){const U=window.__pida.ui;con
 window.pidaXls=async function(btn,name){const card=btn.closest(".card");const tb=card&&card.querySelector("table");if(!tb)return;
   await loadScript("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js");
   const wb=XLSX.utils.table_to_book(tb,{raw:false});XLSX.writeFile(wb,name+".xlsx");};
-const pidaXlsBtn=name=>`<button class="btn btn-sm" onclick="pidaXls(this,'${name}')">📥 엑셀</button>`;
+const pidaXlsBtn=name=>{name=String(name).replace(/^꽃밥에피다/,(PCTX[window.__pidaCtx]||PCTX.pida).name);return `<button class="btn btn-sm" onclick="pidaXls(this,'${name}')">📥 엑셀</button>`;}; /* v666: 엑셀 이름은 보고 있는 사업장으로 */
 const pidaRangeName=()=>{const U=window.__pida.ui;return U.from.replace(/-/g,"")+"_"+U.to.replace(/-/g,"");};
 /* 시간대 모으기 — 날짜별(dh)이 있으면 그걸로, 없으면(예전 자료) 한 달을 통째로 고른 경우만 */
 function pidaHours(L){const P=window.__pida;const H={},miss=[];
@@ -22708,7 +22708,7 @@ function pidaRpHtml(){const P=window.__pida,U=P.ui;const yms=pidaYms();if(!yms.l
   const H2=t=>`<div style="font-weight:800;font-size:14px;margin:18px 0 8px;color:#0f172a">${t}</div>`;
   const mxW=Math.max(...wdL.map(x=>x.v),1),mxH=Math.max(...hs.map(x=>x.v),1),mxC=Math.max(...cl.map(c=>C[c]),1);
   const body=`<div id="pida-rp" style="background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:22px 26px;max-width:980px;margin:0 auto">
-    <div style="border-bottom:2px solid #0f172a;padding-bottom:8px"><h2 style="margin:0;font-size:20px">${y}년 ${m}월 꽃밥에피다 매출 보고서</h2><div style="color:#64748b;font-size:12px;margin-top:2px">포스 기준 · 부가세 포함${st.part?` · <b style="color:#c2410c">진행 중인 달 — ${cut}일까지, 비교도 1~${cut}일끼리</b>`:""}</div></div>
+    <div style="border-bottom:2px solid #0f172a;padding-bottom:8px"><h2 style="margin:0;font-size:20px">${y}년 ${m}월 ${(PCTX[window.__pidaCtx]||PCTX.pida).name} 매출 보고서</h2><div style="color:#64748b;font-size:12px;margin-top:2px">포스 기준 · 부가세 포함${st.part?` · <b style="color:#c2410c">진행 중인 달 — ${cut}일까지, 비교도 1~${cut}일끼리</b>`:""}</div></div>
     <ul style="margin:14px 0 4px;padding-left:18px;line-height:1.9;font-size:14px">${say.map(x=>`<li>${x}</li>`).join("")}</ul>
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
       ${tile("매출",man(t[5])+"원",pc(t[5],tp[5]),pc(t[5],ty[5]),"#1e40af","#e8effc")}
