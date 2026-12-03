@@ -483,7 +483,7 @@ window.FIREBASE_CONFIG = {
       <span class="brand-sub">경영관리</span>
     </div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v650</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v651</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -21207,7 +21207,7 @@ function mkposUpHtml(){const X=window.__mkpos;const isAd=S.user&&S.user.role==="
     <div class="footnote" style="margin-top:6px;line-height:1.7"><b>오케이포스 영수증별상세현황</b> (매출관리 › 영수증별상세현황, 7일씩 여러 개) = 마켓·보자기 일별 매출·품목·시간대<br>
       <b>오케이포스 카드승인현황</b> (매출관리 › 승인현황 › 카드승인현황, 한 달) = 카드<br>
       <b>오케이포스 회원구매현황</b> (회원관리 › 회원분석 › 일자별회원구매내역, 전체 회원 한 달) = 외상·포인트 같은 기타 결제 · 현금 = 매출 − 카드 − 기타<br>
-      <b>키오스크 주문관리</b> (셀버스 › 주문정산관리-주문관리, 한 달) = 보자기 키오스크 (신용카드 = 카드, 간편결제 = 기타)<br>
+      <b>키오스크 주문관리</b> (셀버스 › 주문정산관리-주문관리, 2주씩 여러 개) = 보자기 키오스크 (신용카드 = 카드, 간편결제 = 기타)<br>
       <b>쿠팡이츠 주문내역</b> (쿠팡이츠 스토어 › 매출관리, 한 달 · 다음 달 5일부터 받을 수 있음) = 보자기 배달 (주문금액 기준 · 기타로 · 메뉴 금액은 주문금액을 수량대로 나눈 값)<br>매출현황 › 마켓·보자기, 매출확정(카드승인현황·회원구매현황)에 넣어도 여기에 같이 들어가요.</div>${cov}</div>`:`<div class="card">${cov||'<div class="hint">아직 자료가 없어요.</div>'}</div>`;
   /* 보자기로 구분된 품목 */
   const seen={};for(const ym of Object.keys(X.raw))for(const dd of Object.keys(X.raw[ym].days||{}))for(const r of mkposDayRows(ym,dd))for(const [c,n,q,a] of r[3]){const k=c||("NM:"+n);const o=seen[k]=seen[k]||{c,n,q:0,a:0};o.q+=q;o.a+=a;}
@@ -21239,7 +21239,7 @@ window.mkposMonthSums=function(ym){const X=window.__mkpos;if(!X||!X.loaded)retur
   o.prodBj=null;o.prodMk=null;o.jyU=0;o.jyD=0;o.prodFiles=((X.prod[ym]||{}).files||[]);
   for(const f of o.prodFiles){let its=[];try{its=JSON.parse(f.its);}catch(e){}for(const [c,n,q,a,cat] of its){if(f.c==="bj")o.prodBj=(o.prodBj||0)+a;else{o.prodMk=(o.prodMk||0)+a;if(/정육\(우육\)/.test(cat))o.jyU+=a;if(/정육\(돈육\)/.test(cat))o.jyD+=a;}}}
   o.cornerKnown=!!(X.cfg&&X.cfg.prodMapAt); /* v648: 코너별 상품매출내역을 한 번이라도 넣었어야 식당/마켓 나눔이 정확 */
-  o.kioFull=kDays.length>0;["posTotal","bjPos","bjPosCard","mkMyeon","mkTotal","kioGye","kioCard","kioOther","cpeGye"].forEach(k=>o[k]=Math.round(o[k]));
+  {const cS=cDays.length?new Set(cDays.map(Number)):null,kS=new Set(kDays.map(Number));let miss=0;for(let d=1;d<=nd;d++){if((cS?cS.has(d):true)&&!kS.has(d))miss++;}o.kioMiss=miss;o.kioFull=kDays.length>0&&miss===0;} /* v651: 2주씩 넣으니 한 달 다 들어왔을 때만 */["posTotal","bjPos","bjPosCard","mkMyeon","mkTotal","kioGye","kioCard","kioOther","cpeGye"].forEach(k=>o[k]=Math.round(o[k]));
   return o;};
 function filesDefYm(){const A=window.__cfmApp;if(A&&A.CUR)return A.CUR;const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);return String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,"0");}
 window.filesYm=function(n){const F=window.__files;const y=2000+(+F.ym.slice(0,2)),m=+F.ym.slice(2)+n;const d=new Date(y,m-1,1);F.ym=String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,"0");F.log=[];renderFiles();};
@@ -21271,10 +21271,12 @@ async function renderFiles(){
   const won=v=>fmt(Math.round(v))+"원";
   const dInfo=T.dDays.length?(T.full?`${rng(T.dDays)} 다 들어옴`:`${rng(T.dDays)} (${T.dDays.length}/${T.cDays.length||T.nd}일)${T.missDays&&T.missDays.length?` · 빠진 날 ${T.missDays.slice(0,8).join(", ")}${T.missDays.length>8?"…":""}일`:""}`):"";
   /* v639: 영수증별상세 7일씩 — 1~7 · 8~14 · 15~21 · 22~28 · 29~말일 칸마다 들어왔는지 (카드승인현황에 없는 날 = 쉰 날로 봄) */
-  const wk=(()=>{if(!T.dDays.length&&!T.cDays.length)return "";const dS=new Set(T.dDays.map(Number)),cS=T.cDays.length?new Set(T.cDays.map(Number)):null;const L=[];
+  /* v639·v651: 7일 칸마다 들어왔는지 (카드승인현황에 없는 날 = 쉰 날로 봄) — 영수증별상세·키오스크 주문관리 */
+  const wkOf=(days)=>{if(!days.length)return "";const dS=new Set(days.map(Number)),cS=T.cDays.length?new Set(T.cDays.map(Number)):null;const L=[];
     for(let a=1;a<=T.nd;a+=7){const b=Math.min(a+6,T.nd);let has=0,need=0;for(let d=a;d<=b;d++){const on=cS?cS.has(d):true;if(dS.has(d))has++;else if(on)need++;}
       const st=need===0&&has?"ok":has?"part":"no";L.push(`<span class="fi-wk ${st}" title="${st==="ok"?"다 들어옴":st==="part"?"빠진 날 "+need+"일":"아직"}">${a}~${b}${st==="ok"?" ✓":""}</span>`);}
-    return `<div class="fi-wks">${L.join("")}</div>`;})();
+    return `<div class="fi-wks">${L.join("")}</div>`;};
+  const wk=wkOf(T.dDays.length?T.dDays:[]),wkK=wkOf(T.kDays||[]);
   const groups=[
     ["🛒 오케이포스 — 꽃밥마켓 · 보자기(식당)",[
       R(ST(UP.msales,g("market.total")>0),"월별 매출현황",src("msales")||"오케이포스 › 매출관리 › 월별 매출현황 [월별 종합]","매출확정 ① 포스 전체 계 · 카드·현금 전체 · 외상·포인트",MT(UP.msales,g("market.total")?`결제합계 ${won(g("market.total"))}`:"")),
@@ -21283,7 +21285,7 @@ async function renderFiles(){
       R(T.prodBj!=null&&T.prodMk!=null?"ok":T.prodBj!=null||T.prodMk!=null?"part":"no","상품매출내역 (코너마다 1개: 식당 · 마트 · 기본)",src("in_jy")?src("in_jy").replace(/-/g," › ").replace(/ › 실매출액$/,"")+" (코너 선택)":"오케이포스 › 매출관리 › 매출현황 › 매장상품별 (코너 선택)","마켓포스 보자기 결제분(식당 코너) · 정육 우육·돈육 · 마켓/보자기 구분 · 마켓 분류",[T.prodBj!=null?`식당 ${won(T.prodBj)}`:"식당 아직",T.prodMk!=null?`마켓 ${(T.prodFiles||[]).filter(f=>f.c==="mk").length}개 파일 ${won(T.prodMk)}`:"마트·기본 아직"].join(" · ")),
       R(ST(UP.members,g("members.insadongGye")>0),"회원구매현황 (전체 회원, 한 달)",src("members")||"오케이포스 › 회원관리 › 회원분석 › 일자별회원구매내역","매출확정 ② 피다·보자기 세금계산서 · 판공·사내 · 탭의 외상·포인트",MT(UP.members,g("members.insadongGye")||g("members.bojagiGye")?`피다 ${won(g("members.insadongGye"))} · 보자기 ${won(g("members.bojagiGye"))}`:""))]],
     ["🍱 보자기 — 키오스크 · 배달",[
-      R(T.kDays.length||UP.kiosk?"ok":g("bpos.kioskGye")>0?"man":"no","키오스크 주문관리 (한 달)","셀버스 › 주문정산관리-주문관리","매출확정 ③ 키오스크 계·공급가·부가세 · 메뉴별 수량 · 보자기 탭",T.kDays.length?`${rng(T.kDays)} · ${fmt(T.kioN)}건 · ${won(T.kioGye)}`:UP.kiosk?`키오스크 매출분석으로 넣음 · ${won(g("bpos.kioskGye"))}`:g("bpos.kioskGye")?`직접 적은 값 · ${won(g("bpos.kioskGye"))}`:""),
+      R(T.kioFull||UP.kiosk?"ok":T.kDays.length?"part":g("bpos.kioskGye")>0?"man":"no","키오스크 주문관리 (2주씩 여러 개)","셀버스 › 주문정산관리-주문관리","매출확정 ③ 키오스크 계·공급가·부가세 · 메뉴별 수량 · 보자기 탭",T.kDays.length?`${rng(T.kDays)} (${T.kDays.length}일) · ${fmt(T.kioN)}건 · ${won(T.kioGye)}${T.kioFull?"":" · 한 달 다 넣으면 키오스크 계에 들어가요"}`:UP.kiosk?`키오스크 매출분석으로 넣음 · ${won(g("bpos.kioskGye"))}`:g("bpos.kioskGye")?`직접 적은 값 · ${won(g("bpos.kioskGye"))}`:"",wkK),
       R(UP.coupang?(m&&m.bpos&&m.bpos.coupangTemp?"part":"ok"):!cpReady?"wait":g("bpos.coupangGye")>0?"man":"no","쿠팡이츠 주문내역 (한 달)",src("coupang")||"쿠팡이츠 사장님 › 주문내역","매출확정 ③ 쿠팡이츠 · 메뉴별 수량 · 보자기 탭",[UP.coupang?`${won(g("bpos.coupangGye"))}${m.bpos.coupangTemp?" · 임시값":""}`:g("bpos.coupangGye")?`직접 적은 값 ${won(g("bpos.coupangGye"))}${m.bpos.coupangTemp?" (임시값)":""}`:"",cpReady?"":`파일은 ${mo===12?1:mo+1}월 5일부터`].filter(Boolean).join(" · "))]],
     ["🍽 꽃밥에피다",[
       R(ST(UP.pops,g("kkotbap.card")>0||g("kkotbap.cash")>0),"피다 일일매출상세내역",src("pops")||"POPS CLOUD › 영업속보 › 일일매출상세내역","매출확정 ⑦ 카드·현금·고객수 · 꽃밥에피다 탭 · 매출현황 피다",MT(UP.pops,g("kkotbap.card")||g("kkotbap.cash")?`카드 ${won(g("kkotbap.card"))} · 현금 ${won(g("kkotbap.cash"))}`:""))]],
@@ -21303,7 +21305,7 @@ async function renderFiles(){
     ${AR("정육 면세 (우육)","market.jeongyukMyeon",T.jyU||0,T.prodMk!=null,"상품매출내역(마트)을 넣으면 들어가요")}
     ${AR("정육 과세 (돈육)","market.jeongyukGwase",T.jyD||0,T.prodMk!=null,"상품매출내역(마트)을 넣으면 들어가요")}
     ${AR("마켓 면세","market.myeon",T.mkMyeon||0,T.full&&T.hasVat,T.full?"영수증별상세현황을 다시 넣어주세요 (부가세 칸 읽기)":"영수증별상세현황을 한 달 다 넣으면 계산돼요")}
-    ${AR("키오스크 계","bpos.kioskGye",T.kioGye||0,T.kioFull,"키오스크 주문관리를 넣으면 들어가요")}</tbody></table>
+    ${AR("키오스크 계","bpos.kioskGye",T.kioGye||0,T.kioFull,T.kDays&&T.kDays.length?`키오스크 주문관리를 한 달 다 넣으면 들어가요 (빠진 날 ${T.kioMiss}일)`:"키오스크 주문관리를 넣으면 들어가요")}</tbody></table>
     ${T.full&&g("market.total")?(()=>{const sil=g("market.total")+g("market.eunuri");const d=T.posTotal-sil;return `<div class="fi-note">검산: 영수증별상세 합계 ${fmt(T.posTotal)}원 · 실매출 ${fmt(sil)}원 <span class="fi-mu">(월별 매출현황 결제합계 ${fmt(g("market.total"))}${g("market.eunuri")?" + 에누리 "+fmt(g("market.eunuri")):""})</span> ${!d?'<span class="fi-ok">✓ 같음</span>':`<span style="color:#b45309">차이 ${fmt(d)}원</span>${!g("market.eunuri")?' <span class="fi-mu">— 결제합계와 실매출의 차이(에누리)일 수 있어요</span>':""}`}</div>`;})():""}`;
   /* v640: 직접 넣을 값 — 여기서 바로 입력 (매출확정 칸과 같은 곳에 저장) */
   const MAN=[["🛒 꽃밥마켓",[["정육 면세","market.jeongyukMyeon","in_jy"],["정육 과세","market.jeongyukGwase","in_jy"],["포인트 적립","market.pointAccum","in_pt"],["고객수","market.guest","in_guest"],["국세청 카드 (계)","nts.card","",0,"홈택스 › 신용카드 매출자료 조회"],["국세청 현금영수증 공급가","nts.hyeonGong","",0,"홈택스 › 현금영수증 매출내역"],["국세청 현금영수증 부가세","nts.hyeonBuga"],["국세청 현금영수증 면세","nts.hyeonMyeon"]]],
