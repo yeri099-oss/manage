@@ -529,7 +529,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v687</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v688</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -21114,7 +21114,9 @@ function pidaCat(nm){if(window.__pidaCtx==="mk"&&!(window.__pida.cats||{})[nm])r
 function pidaCatSrc(nm){if(window.__pidaCtx==="mk"&&!(window.__pida.cats||{})[nm]&&((window.__mkpos.cfg||{}).pcat||{})[nm])return "포스"; /* v672: 마켓은 상품매출내역 대분류 = 포스 분류 */const p=pidaPos()[nm];return (window.__pida.cats||{})[nm]?"직접":(p&&p[0])?"포스":"짐작";}
 async function pidaLoad(){
   if(window.__pidaCtx!=="pida"){await mkposLoad();return;}
-  const P=window.__pida;if(P.loaded||P.loading)return;P.loading=true;
+  const P=window.__pida;if(P.loaded)return;if(P.loading&&P._lp)return P._lp; /* v688: 미리 불러오는 중이면 그걸 기다림 */
+  return (P._lp=pidaLoad0(P));}
+async function pidaLoad0(P){P.loading=true;
   try{
     if(!IS_DEMO){
       const FP=(firebase.firestore&&firebase.firestore.FieldPath)?firebase.firestore.FieldPath.documentId():null;
@@ -21378,7 +21380,8 @@ async function mkposAoa(f){const buf=await f.arrayBuffer();const t0=new TextDeco
     return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:"",raw:true});}
   return pidaAoa(f);}
 window.mkposAoa=mkposAoa;
-async function mkposLoad(force){const X=window.__mkpos;if((X.loaded&&!force)||X.loading)return;X.loading=true;
+async function mkposLoad(force){const X=window.__mkpos;if(X.loaded&&!force)return;if(X.loading)return X._lp;return (X._lp=mkposLoad0(X));}
+async function mkposLoad0(X){X.loading=true;
   try{if(!IS_DEMO){const snap=await fsCol("mkposDetail").get();X.raw={};X.card={};X.mem={};
       X.kio={};X.cpe={};X.prod={};snap.forEach(d=>{const v=d.data()||{};const id=d.id;if(id==="cfg"){X.cfg=Object.assign({bj:{}},v);}else if(/^raw_/.test(id))X.raw[id.slice(4)]=v;else if(/^card_/.test(id))X.card[id.slice(5)]=v;else if(/^kio_/.test(id))X.kio[id.slice(4)]=v;else if(/^prod_/.test(id))X.prod[id.slice(5)]=v;else if(/^cpe_/.test(id))X.cpe[id.slice(4)]=v;else if(/^mem_/.test(id))X.mem[id.slice(4)]=v;});}
     X.loaded=true;X.pc={};mkposBuild();}catch(e){console.error(e);X.err=e.message||String(e);}
@@ -22366,11 +22369,11 @@ function pidaDashHtml(L){
   const tiles=`<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
     ${(()=>{const c=pidaCatchFor(L);return pidaTileCalm("기간 매출",fmt(t[5])+"원",L.length+"일 · "+fmt(t[0])+"건"+(c&&c.ok.length?"<br>포스+캐치테이블 "+fmt(t[5]+c.sum)+"원":""),"#3b6fd4");})()}
     ${pidaTileCalm("일 평균 매출",fmt(Math.round(t[5]/n))+"원","객수 "+fmt(Math.round(t[1]/n))+"명/일","#16a34a")}
+    ${pidaTileCalm("객단가",t[1]?fmt(Math.round(t[5]/t[1]))+"원":"—","영수증당 "+(t[0]?fmt(Math.round(t[5]/t[0])):"—")+"원","#e0492f")}
+    ${(()=>{const c=pidaCatchFor(L);if(!c)return "";return pidaTileCalm("캐치테이블",c.ok.length?fmt(c.sum)+"원":"—",c.ok.length?"예약금 정산":c.part.length&&!c.ok.length&&L.length&&c.part.length===new Set(L.map(d=>d.ym)).size?"한 달 단위 금액이라 그 달 전체를 볼 때만 더해요":"매출확정 입력탭에 아직 안 적었어요","#9333ea");})()}
     ${(()=>{/* v687: 마지막 날 매출 → 최고·최저 매출을 위아래로 */const P2=L.filter(d=>d.v[5]>0);const hi=P2.reduce((a,d)=>!a||d.v[5]>a.v[5]?d:a,null),lo=P2.reduce((a,d)=>!a||d.v[5]<a.v[5]?d:a,null);
       const [bg,dk]=PIDA_SOFT["#f59e0b"];const half=(lb,d,bt)=>`<div style="flex:1;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;${bt?"border-top:1px dashed #f59e0b66;":""}"><div><div style="font-size:13px;font-weight:700;color:${dk}">${lb}</div><div style="font-size:12px;color:#475569">${d?(+d.date.slice(5,7))+"/"+(+d.date.slice(8))+" ("+pidaWd(d.date)+")":""}</div></div><div style="font-size:19px;font-weight:800;color:${dk}">${d?fmt(d.v[5])+"원":"—"}</div></div>`;
-      return `<div class="pida-tile" style="flex:1;min-width:200px;background:${bg};border:1px solid #f59e0b33;border-radius:10px;padding:6px 16px;display:flex;flex-direction:column">${half("최고 매출",hi)}${half("최저 매출",lo,1)}</div>`;})()}
-    ${pidaTileCalm("객단가",t[1]?fmt(Math.round(t[5]/t[1]))+"원":"—","영수증당 "+(t[0]?fmt(Math.round(t[5]/t[0])):"—")+"원","#e0492f")}
-    ${(()=>{const c=pidaCatchFor(L);if(!c)return "";return pidaTileCalm("캐치테이블",c.ok.length?fmt(c.sum)+"원":"—",c.ok.length?"예약금 정산":c.part.length&&!c.ok.length&&L.length&&c.part.length===new Set(L.map(d=>d.ym)).size?"한 달 단위 금액이라 그 달 전체를 볼 때만 더해요":"매출확정 입력탭에 아직 안 적었어요","#9333ea");})()}</div>`; /* v533: 대시보드도 연하게 채우기 */
+      return `<div class="pida-tile" style="flex:1;min-width:200px;background:${bg};border:1px solid #f59e0b33;border-radius:10px;padding:6px 16px;display:flex;flex-direction:column">${half("최고 매출",hi)}${half("최저 매출",lo,1)}</div>`;})()}</div>`; /* v688: 최고·최저는 맨 오른쪽 */ /* v533: 대시보드도 연하게 채우기 */
   const byMonth=L.length>62;
   const rowsSrc=byMonth?pidaGroupMonth(L):L.map(d=>({lb:d.date.slice(5).replace("-","/")+" ("+pidaWd(d.date)+")",v:d.v}));
   const tbl=`<div class="table-wrap"><table class="rpt" style="font-size:12.5px"><thead><tr><th class="l">${byMonth?"월":"날짜"}</th><th>매출건수</th><th>객수</th><th>현금매출</th><th>카드매출</th><th>기타매출</th><th>총매출액</th></tr></thead><tbody>
@@ -23257,6 +23260,8 @@ async function showApp() {
   }
   if (S.ui.pwWarn && S.user.role === "admin") document.getElementById("pw-warn").classList.remove("hidden");
   switchTab(deepLinkTab() || S.ui.tab || "home");
+  /* v688: 꽃밥에피다 포스 자료(몇 년치)를 로그인 뒤 뒤에서 미리 불러옴 — 처음 포스매출 › 피다 들어갈 때 기다리지 않게 (마켓·보자기는 요약 탭에서 이미 미리 불러옴) */
+  setTimeout(()=>{try{const P=window.__pidaS&&window.__pidaS.pida;if(!P||P.loaded||P.loading||typeof pidaLoad0!=="function")return;const tb=document.querySelector('#tabbar .tab[data-tab="pos"]');if(!tb||tb.classList.contains("hidden"))return;P._lp=pidaLoad0(P);}catch(e){}},1500);
 }
 function deepLinkTab(){
   try{
