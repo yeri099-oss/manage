@@ -208,6 +208,8 @@ body.menu-top .topbar .tab.active { background: rgba(47,107,63,0.12); color: var
 #sideSubs .subtab.active { background: rgba(47,107,63,0.13); color: var(--brand); font-weight: 700; }
 /* ===== 본문 ===== */
 .main { max-width: 1760px; margin: 0 auto; padding: 18px 14px 60px; }
+/* v659: 모든 탭 본문을 내용(표) 폭에 맞춰 가운데로 — 화면을 꽉 채우지 않고, 표가 넓으면 그만큼 넓힘 (표 안 가로 스크롤 없게) */
+.main > .tab-panel { margin-left: auto; margin-right: auto; }
 .card {
   background: var(--surface-1);
   border: 1px solid var(--border);
@@ -514,7 +516,7 @@ window.FIREBASE_CONFIG = {
     <div id="posBiz"></div>
     <div class="topbar-right">
       <button type="button" class="menu-pos-btn" id="menuPosBtn" onclick="menuPosToggle()" title="메뉴를 위쪽 가로 / 왼쪽 세로로 바꿔요">☰<span class="mp-tx"> 메뉴 왼쪽으로</span></button>
-      <span style="font-size:11px;color:#999;margin-right:6px">v658</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v659</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -14273,6 +14275,7 @@ function switchTab(tab) {
   document.body.classList.toggle("pos-on", tab === "pos"); /* v656: 포스매출일 때만 맨 위 줄에 사업장·보기 버튼 */
   document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("hidden", p.id !== "tab-" + tab));
   RENDERERS[tab]?.();
+  fitPanelSoon();
   window.scrollTo({ top: 0 });
 }
 // 출금기록부 탭이 열려 있으면 브라우저 탭 이름·아이콘을 바꿔서 즐겨찾기를 매출현황과 따로 구분
@@ -14284,6 +14287,17 @@ function pageIdentity(tab) {
 }
 // 로그인 전에도 주소(#withdraw)만 보고 이름·아이콘을 맞춤 → 로그인 화면에서 즐겨찾기해도 구분됨
 try { pageIdentity(/^#(withdraw|출금)/.test(decodeURIComponent(location.hash)) ? "withdraw" : "home"); } catch (e) {}
+/* v659: 지금 보이는 탭 본문 폭 = 960px에서 시작해서 넘치는 표·내용이 있으면 그만큼 넓힘 (화면 폭까지) */
+let __fitT=null;
+function fitPanel(){const el=document.querySelector(".main > .tab-panel:not(.hidden)");if(!el)return;
+  if(el.id==="tab-jagum"){el.style.maxWidth="";return;} /* 자금일보는 원래 폭 그대로 */
+  const BASE=960;el.style.maxWidth=BASE+"px";
+  let need=0;const R=el.getBoundingClientRect().right;
+  el.querySelectorAll("table").forEach(t=>{if(!t.offsetParent)return;const p=t.parentElement;const over=Math.max(t.scrollWidth-(p?p.clientWidth:0),t.getBoundingClientRect().right-R);if(over>need)need=over;});
+  /* 차트(canvas)는 본문 폭에 맞춰 다시 그려지니 표만 봄 */
+  if(need>0)el.style.maxWidth=(BASE+Math.ceil(need)+24)+"px";}
+function fitPanelSoon(){clearTimeout(__fitT);__fitT=setTimeout(()=>{try{fitPanel();}catch(e){}},120);}
+try{window.addEventListener("resize",fitPanelSoon);document.addEventListener("DOMContentLoaded",()=>{const mn=document.getElementById("main");if(mn&&window.MutationObserver)new MutationObserver(fitPanelSoon).observe(mn,{childList:true,subtree:true});});}catch(e){}
 function rerenderCurrent() { RENDERERS[S.ui.tab]?.(); }
 /* ── 넓은 화면: 서브탭을 왼쪽 사이드바로 복제 이동 ── */
 /* v657: 메뉴 위치 (위쪽 가로 = 기본 / 왼쪽 세로) — 이 브라우저에 기억 */
