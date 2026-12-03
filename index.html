@@ -529,7 +529,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v685</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v686</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -22364,11 +22364,11 @@ const pidaYmLb=ym=>(+ym.slice(2))+"월";
 function pidaDashHtml(L){
   const t=pidaSum(L),n=L.length||1,last=L[L.length-1];
   const tiles=`<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
-    ${pidaTileCalm("기간 매출",fmt(t[5])+"원",L.length+"일 · "+fmt(t[0])+"건","#3b6fd4")}
+    ${(()=>{const c=pidaCatchFor(L);return pidaTileCalm("기간 매출",fmt(t[5])+"원",L.length+"일 · "+fmt(t[0])+"건"+(c&&c.ok.length?"<br>포스+캐치테이블 "+fmt(t[5]+c.sum)+"원":""),"#3b6fd4");})()}
     ${pidaTileCalm("일 평균 매출",fmt(Math.round(t[5]/n))+"원","객수 "+fmt(Math.round(t[1]/n))+"명/일","#16a34a")}
     ${pidaTileCalm("마지막 날 매출",last?fmt(last.v[5])+"원":"—",last?last.date+" ("+pidaWd(last.date)+")":"","#f59e0b")}
     ${pidaTileCalm("객단가",t[1]?fmt(Math.round(t[5]/t[1]))+"원":"—","영수증당 "+(t[0]?fmt(Math.round(t[5]/t[0])):"—")+"원","#e0492f")}
-    ${(()=>{const c=pidaCatchFor(L);if(!c)return "";return pidaTileCalm("캐치테이블",c.ok.length?fmt(c.sum)+"원":"—",c.ok.length?`매출확정 입력 · ${c.ok.map(pidaYmLb).join("·")} · 포스 포함 ${fmt(t[5]+c.sum)}원`:c.part.length&&!c.ok.length&&L.length&&c.part.length===new Set(L.map(d=>d.ym)).size?"한 달 단위 금액이라 그 달 전체를 볼 때만 더해요":"매출확정 입력탭에 아직 안 적었어요","#9333ea");})()}</div>`; /* v533: 대시보드도 연하게 채우기 */
+    ${(()=>{const c=pidaCatchFor(L);if(!c)return "";return pidaTileCalm("캐치테이블",c.ok.length?fmt(c.sum)+"원":"—",c.ok.length?"예약금 정산":c.part.length&&!c.ok.length&&L.length&&c.part.length===new Set(L.map(d=>d.ym)).size?"한 달 단위 금액이라 그 달 전체를 볼 때만 더해요":"매출확정 입력탭에 아직 안 적었어요","#9333ea");})()}</div>`; /* v533: 대시보드도 연하게 채우기 */
   const byMonth=L.length>62;
   const rowsSrc=byMonth?pidaGroupMonth(L):L.map(d=>({lb:d.date.slice(5).replace("-","/")+" ("+pidaWd(d.date)+")",v:d.v}));
   const tbl=`<div class="table-wrap"><table class="rpt" style="font-size:12.5px"><thead><tr><th class="l">${byMonth?"월":"날짜"}</th><th>매출건수</th><th>객수</th><th>현금매출</th><th>카드매출</th><th>기타매출</th><th>총매출액</th></tr></thead><tbody>
