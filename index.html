@@ -483,7 +483,7 @@ window.FIREBASE_CONFIG = {
       <span class="brand-sub">경영관리</span>
     </div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v652</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v653</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -495,9 +495,7 @@ window.FIREBASE_CONFIG = {
     <button class="tab" data-tab="compare">매출비교</button>
     <button class="tab" data-tab="pnl">월별손익</button>
     <button class="tab" data-tab="settle">결산</button>
-    <button class="tab" data-tab="pida">꽃밥에피다</button>
-    <button class="tab" data-tab="mkpos">꽃밥마켓</button>
-    <button class="tab" data-tab="bjpos">보자기꽃밥</button>
+    <button class="tab" data-tab="pos">포스매출</button>
     <button class="tab admin-only" data-tab="buy">매입</button>
     <button class="tab admin-only" data-tab="pay">급여</button>
     <button class="tab admin-only" data-tab="expense">비용정리</button>
@@ -521,9 +519,7 @@ window.FIREBASE_CONFIG = {
       <div id="tab-manage" class="hidden"></div>
     </section>
     <section id="tab-pnl" class="tab-panel hidden"></section>
-    <section id="tab-pida" class="tab-panel hidden pida-host"></section>
-    <section id="tab-mkpos" class="tab-panel hidden pida-host"></section>
-    <section id="tab-bjpos" class="tab-panel hidden pida-host"></section>
+    <section id="tab-pos" class="tab-panel hidden"><div id="posBiz"></div><div id="posBody" class="pida-host"></div></section>
     <section id="tab-settle" class="tab-panel hidden"></section>
     <section id="tab-buy" class="tab-panel hidden"></section>
     <section id="tab-pay" class="tab-panel hidden"></section>
@@ -20864,9 +20860,9 @@ function renderFree(){
 window.__pidaS=window.__pidaS||{pida:{loaded:false,loading:false,M:{},cats:{},ui:{view:"dash",per:"",q:"",item:""}}};
 window.__pidaCtx=window.__pidaCtx||"pida";
 Object.defineProperty(window,"__pida",{configurable:true,get(){return window.__pidaS[window.__pidaCtx]||window.__pidaS.pida;}});
-const PCTX={pida:{el:"tab-pida",name:"꽃밥에피다",title:"🍽 꽃밥에피다 (인사동)",sub:"포스 일일매출상세내역 기준 · 부가세 포함"},
-  mk:{el:"tab-mkpos",name:"꽃밥마켓",title:"🛒 꽃밥마켓",sub:"오케이포스 영수증별상세현황 기준 · 부가세 포함 · 손님 = 영수증 수"},
-  bj:{el:"tab-bjpos",name:"보자기꽃밥",title:"🍱 보자기꽃밥",sub:"키오스크 + 마켓포스 식당분 + 쿠팡이츠 · 부가세 포함 · 손님 = 주문·영수증 수"}};
+const PCTX={pida:{el:"posBody",name:"꽃밥에피다",title:"🍽 꽃밥에피다 (인사동)",sub:"포스 일일매출상세내역 기준 · 부가세 포함"},
+  mk:{el:"posBody",name:"꽃밥마켓",title:"🛒 꽃밥마켓",sub:"오케이포스 영수증별상세현황 기준 · 부가세 포함 · 손님 = 영수증 수"},
+  bj:{el:"posBody",name:"보자기꽃밥",title:"🍱 보자기꽃밥",sub:"키오스크 + 마켓포스 식당분 + 쿠팡이츠 · 부가세 포함 · 손님 = 주문·영수증 수"}};
 function pidaEl(){return document.getElementById(PCTX[window.__pidaCtx].el);}
 for(const c of ["mk","bj"])window.__pidaS[c]=window.__pidaS[c]||{loaded:false,loading:false,M:{},cats:{},ui:{view:"dash",per:"",q:"",item:""}};
 const PIDA_CATS=["코스 메뉴","식사 메뉴","일품 메뉴","추가메뉴","수제맥주·와인","음료","기타"];
@@ -21012,7 +21008,7 @@ const pidaWd=(date)=>"일월화수목금토"[new Date(date+"T00:00:00").getDay()
 window.pidaSet=function(k,v){window.__pida.ui[k]=v;if(k==="per")window.__pida.ui.item="";renderPida();};
 async function renderPida(){
   const el=pidaEl();if(!el)return;
-  for(const c in PCTX){if(c!==window.__pidaCtx){const o=document.getElementById(PCTX[c].el);if(o&&o.innerHTML)o.innerHTML="";}} /* v637: 같은 id가 겹치지 않게 다른 탭 화면은 비움 */
+  posBizBar();
   const P=window.__pida;
   const CX=PCTX[window.__pidaCtx],mkx=window.__pidaCtx!=="pida";
   if(!P.loaded){el.innerHTML='<div class="loading"><span class="spin"></span><br>'+CX.name+' 포스 자료를 불러오는 중…</div>';await pidaLoad();if(window.__pida!==P&&mkx)return renderPida();if(!P.loaded){el.innerHTML=`<div class="card">불러오기 실패: ${esc(P.err||"")} <button class="btn btn-sm" onclick="window.__pida.err='';renderPida()">다시 시도</button></div>`;return;}}
@@ -21046,9 +21042,16 @@ async function renderPida(){
   pidaApplySorts();
   if(U.view==="dash")pidaDashCharts(pidaSel(U.per));
 }
-RENDERERS.pida=()=>{window.__pidaCtx="pida";return renderPida();};
-RENDERERS.mkpos=()=>{window.__pidaCtx="mk";return renderPida();};
-RENDERERS.bjpos=()=>{window.__pidaCtx="bj";return renderPida();};
+/* v653: 포스매출 탭 하나 — 위에서 사업장(꽃밥에피다 · 꽃밥마켓 · 보자기꽃밥)을 고름 */
+const POS_BIZ=[["pida","🍽 꽃밥에피다"],["mk","🛒 꽃밥마켓"],["bj","🍱 보자기꽃밥"]];
+function posBizCur(){let k=S.ui.posBiz;if(!k){try{k=localStorage.getItem("posBiz");}catch(e){}}return POS_BIZ.some(x=>x[0]===k)?k:"pida";}
+function posBizBar(){const el=document.getElementById("posBiz");if(!el)return;const cur=window.__pidaCtx;
+  el.innerHTML=`<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px">${POS_BIZ.map(([k,n])=>`<button type="button" onclick="posBizSet('${k}')" style="font:inherit;font-size:14.5px;font-weight:700;padding:8px 18px;border-radius:999px;cursor:pointer;border:1.5px solid ${k===cur?"#2F6B3F":"#d6d3c4"};background:${k===cur?"#2F6B3F":"#fff"};color:${k===cur?"#fff":"inherit"}">${n}</button>`).join("")}</div>`;}
+window.posBizSet=function(k){S.ui.posBiz=k;try{localStorage.setItem("posBiz",k);}catch(e){}window.__pidaCtx=k;const b=document.getElementById("posBody");if(b)b.innerHTML="";renderPida();try{window.scrollTo({top:0});}catch(e){}};
+RENDERERS.pos=()=>{window.__pidaCtx=posBizCur();return renderPida();};
+/* 예전 탭 주소·버튼(꽃밥에피다/꽃밥마켓/보자기꽃밥)은 포스매출 › 그 사업장으로 */
+const posGo=k=>()=>{S.ui.posBiz=k;try{localStorage.setItem("posBiz",k);}catch(e){}setTimeout(()=>switchTab("pos"),0);};
+RENDERERS.pida=posGo("pida");RENDERERS.mkpos=posGo("mk");RENDERERS.bjpos=posGo("bj");
 /* ===== v637: 꽃밥마켓 · 보자기꽃밥 탭 — 꽃밥에피다 탭과 같은 화면 (마켓 오케이포스 자료)
    영수증별상세현황(7일씩 여러 개) = 일별·품목·시간대 · 카드승인현황(한 달) = 카드 · 회원구매현황(한 달, 전체 회원) = 기타(외상·포인트)
    품목으로 마켓 / 보자기(식당) 구분: 상품코드 0021xx · 이름이 '보자기)'로 시작 · 구분 설정에서 직접 바꾼 것 ===== */
@@ -21163,7 +21166,10 @@ async function mkposIngest(parsed,quiet,ymHint){const X=window.__mkpos;await mkp
   for(const P of parsed){if(!P)continue;
     if(P.skip){msg.push("⚠ "+P.skip);continue;}
     if(P.kind==="prod"){ /* 날짜 없는 파일 → 지금 보고 있는 달 */
-      const ym=ymHint||(window.__files&&window.__files.ym)||(window.__cfmApp&&window.__cfmApp.CUR);if(!ym||!P.items.length)continue;
+      let ym=ymHint;if(!ym){ /* v653: 날짜 없는 파일을 매출확정 밖(포스매출 탭 등)에서 넣으면 몇 월인지 물어봄 */
+        const ks=Object.keys(X.raw).concat(Object.keys(X.card)).sort();const d0=ks[ks.length-1]||(window.__cfmApp&&window.__cfmApp.CUR)||"";
+        const a=prompt("상품매출내역("+(P.corner==="bj"?"식당 코너":"마켓 코너")+")은 날짜가 없는 파일이에요.\n몇 월 자료인가요? (예: 2611 = 2026년 11월)",d0);if(a==null)continue;ym=String(a).replace(/\D/g,"");if(!/^\d{4}$/.test(ym)){msg.push("⚠ 달을 4자리(예: 2611)로 적어주세요");continue;}}
+      if(!P.items.length)continue;
       /* 파일(코너)마다 따로 — 같은 상품이 마트·기본 코너에 둘 다 있을 수 있음. 같은 코너를 다시 받은 파일(상품이 대부분 겹침)은 바꿔치기 */
       const o=X.prod[ym]=X.prod[ym]&&X.prod[ym].files?X.prod[ym]:{ym,files:[]};const ks=new Set(P.items.map(x=>x[0]||("NM:"+x[1])));
       o.files=o.files.filter(f=>{if(f.c!==P.corner)return true;if(f.c==="bj")return false;const fk=JSON.parse(f.its).map(x=>x[0]||("NM:"+x[1]));const inter=fk.filter(k=>ks.has(k)).length;return inter/(fk.length+ks.size-inter)<0.5;});
@@ -21193,7 +21199,7 @@ window.mkposPick=async function(inp){const fs=[...(inp.files||[])];inp.value="";
   for(let i=0;i<fs.length;i++){const f=fs[i];try{toast(`${f.name} 읽는 중… (${i+1}/${fs.length})`);const p=mkposParse(await mkposAoa(f));if(p)P.push(p);else bad.push(f.name+" — 영수증별상세현황·상품매출내역·카드승인현황·회원구매현황·키오스크 주문관리·쿠팡이츠 주문내역이 아니에요");}catch(e){console.error(e);bad.push(f.name+" — "+(e.message||e));}}
   const msg=await mkposIngest(P,true);
   alert((msg?"꽃밥마켓·보자기꽃밥 탭에 넣었어요\n\n"+msg.join("\n"):"넣은 파일이 없어요")+(bad.length?"\n\n읽지 못한 것:\n"+bad.join("\n"):""));
-  if(S.ui.tab==="mkpos"||S.ui.tab==="bjpos")renderPida();else if(typeof rerenderCurrent==="function")rerenderCurrent();};
+  if(S.ui.tab==="pos")renderPida();else if(typeof rerenderCurrent==="function")rerenderCurrent();};
 window.mkposBjSet=async function(code,name,on){const X=window.__mkpos;X.cfg.bj=X.cfg.bj||{};X.cfg.bj[code||("NM:"+name)]=on?1:0;await mkposSaveCfg();mkposBuild();renderPida();};
 /* 파일 넣기 · 구분 화면 */
 function mkposUpHtml(){const X=window.__mkpos;const isAd=S.user&&S.user.role==="admin";
@@ -22663,7 +22669,7 @@ function pidaCatSetHtml(){const P=window.__pida;const names=new Set();for(const 
   const stSel=n=>{const off=pidaStopped(n);return `<span style="display:inline-flex;border:1px solid #cbd5e1;border-radius:6px;overflow:hidden"><button data-n="${esc(n)}" onclick="pidaStopPut(this.dataset.n,0)" style="border:0;padding:3px 9px;font-size:12px;cursor:pointer;${!off?"background:#16a34a;color:#fff;font-weight:700":"background:#fff;color:#64748b"}">판매 중</button><button data-n="${esc(n)}" onclick="pidaStopPut(this.dataset.n,1)" style="border:0;border-left:1px solid #cbd5e1;padding:3px 9px;font-size:12px;cursor:pointer;${off?"background:#64748b;color:#fff;font-weight:700":"background:#fff;color:#64748b"}">단종</button></span>`;};
   return `<div class="card"><div class="card-head" style="flex-wrap:wrap;gap:8px"><div class="card-title">분류 설정 <span class="unit">분류·판매 상태를 고르면 바로 저장 · 처음엔 포스 품목현황 기준 · 최근에 판 메뉴부터</span></div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="display:inline-flex;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden">${seg("all","전체")}${seg("on","판매 중")}${seg("off","단종")}${seg("chk","분류 확인 필요")}</span>
-    <input type="search" class="ctl" placeholder="🔍 품목 찾기" value="${esc(q)}" oninput="window.__pida.ui.cq=this.value;clearTimeout(window.__pida.qt);window.__pida.qt=setTimeout(()=>{renderPida();const i=document.querySelector('#tab-pida input[type=search]');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length);}},350)"></div></div>
+    <input type="search" class="ctl" placeholder="🔍 품목 찾기" value="${esc(q)}" oninput="window.__pida.ui.cq=this.value;clearTimeout(window.__pida.qt);window.__pida.qt=setTimeout(()=>{renderPida();const i=document.querySelector('#posBody input[type=search]');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length);}},350)"></div></div>
     <div class="table-wrap"><table class="rpt" style="font-size:12.5px"><thead><tr><th class="l">품목명</th><th class="l">분류</th><th class="l">판매 상태</th><th class="l">처음 판매</th><th class="l">마지막 판매</th></tr></thead><tbody>${F.map(n=>{const o=ix[n]||{};const src=pidaCatSrc(n);return `<tr${pidaStopped(n)?' style="color:#94a3b8"':""}><td class="l">${esc(n)}${o.f&&o.f>=pidaAdd(pidaLastDate(),-90)?' <span style="font-size:10.5px;font-weight:800;color:#fff;background:#16a34a;border-radius:4px;padding:0 4px">NEW</span>':""}</td><td class="l"><select class="ctl" data-n="${esc(n)}" onchange="pidaCatPut(this.dataset.n,this.value)" style="${src==="짐작"?"border-color:#f59e0b;background:#fffbeb":""}">${pidaCatList().map(c=>`<option ${pidaCat(n)===c?"selected":""}>${c}</option>`).join("")}</select>${src==="짐작"?' <span style="font-size:11px;color:#c2410c">확인 필요</span>':""}</td><td class="l">${stSel(n)}</td><td class="l">${o.f||""}</td><td class="l">${o.l||""}</td></tr>`;}).join("")}</tbody></table></div>
     <div class="footnote" style="margin-top:6px">「분류 확인 필요」 = 포스 품목현황에 없어서 이름으로 짐작한 메뉴 · 단종으로 바꾸면 상품판매별에 「단종」 표시 · <span class="addrow" onclick="pidaCatReset()">직접 고른 분류 지우고 포스 분류로 맞추기</span></div></div>`;}
 window.pidaCatPut=function(n,c){const P=window.__pida;P.cats[n]=c;pidaCatSave();};
@@ -22900,9 +22906,7 @@ async function showApp() {
       <div id="tab-manage" class="hidden"></div>
     </section>
     <section id="tab-pnl" class="tab-panel hidden"></section>
-    <section id="tab-pida" class="tab-panel hidden pida-host"></section>
-    <section id="tab-mkpos" class="tab-panel hidden pida-host"></section>
-    <section id="tab-bjpos" class="tab-panel hidden pida-host"></section>
+    <section id="tab-pos" class="tab-panel hidden"><div id="posBiz"></div><div id="posBody" class="pida-host"></div></section>
     <section id="tab-settle" class="tab-panel hidden"></section>
     <section id="tab-buy" class="tab-panel hidden"></section>
     <section id="tab-pay" class="tab-panel hidden"></section>
@@ -22930,7 +22934,7 @@ function deepLinkTab(){
     if(!h)return null;
     const KO={"출금기록부":"withdraw","출금":"withdraw","요약":"home","자금일보":"jagum","자금":"jagum","매출비교":"compare","매출현황":"sales","매출":"sales","월별손익":"pnl","손익":"pnl","매입":"buy","급여":"pay","비용정리":"expense","부가세":"vat","비용":"expense","임의결제":"free","설정":"settings","매출확정":"confirmapp"};
     if(KO[h])h=KO[h];
-    const OK=["home","withdraw","jagum","compare","sales","pnl","pida","mkpos","bjpos","files","settle","buy","pay","expense","free","vat","settings","confirmapp","monthly","daily","market","bojagi","agency"];
+    const OK=["home","withdraw","jagum","compare","sales","pnl","pos","pida","mkpos","bjpos","files","settle","buy","pay","expense","free","vat","settings","confirmapp","monthly","daily","market","bojagi","agency"];
     if(OK.indexOf(h)<0)return null;
     const ADMIN=["buy","pay","expense","free","vat","settings","confirmapp","files"];
     if(ADMIN.indexOf(h)>=0&&(!S.user||S.user.role!=="admin"))return null;
