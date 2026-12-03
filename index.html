@@ -483,7 +483,7 @@ window.FIREBASE_CONFIG = {
       <span class="brand-sub">경영관리</span>
     </div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v648</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v649</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -21112,6 +21112,8 @@ function mkposParse(aoa){const K=mkposKind(aoa);if(!K)return null;const H=K.H,C=
       const qn=its.reduce((a,x)=>a+Math.abs(x[1]),0)||1;let rest=amt;its.forEach((x,j)=>{const a=j===its.length-1?rest:Math.round(amt*Math.abs(x[1])/qn);x[2]=a;rest-=a;});
       (out.days[d]=out.days[d]||[]).push([String(row[cO]||"").trim(),t,"o",amt,its]);}
   }else if(K.kind==="card"){const cD=C("영업일자"),cP=C("포스번호"),cR=C("영수증번호"),cA=C("승인금액");
+    /* v649: 코너를 하나만 골라 조회한 파일(예: 식당)은 전체 카드 자료를 덮어쓰지 않게 건너뜀 */
+    {let hd="";for(let i=0;i<K.hi;i++)hd+=" "+(aoa[i]||[]).join(" ");const cm=hd.match(/코너\s*:?\s*([^,]*)/);if(cm&&cm[1].trim()&&!/전체/.test(cm[1])){out.days={};out.skip="코너 '"+cm[1].trim()+"'만 조회한 카드승인현황이라 꽃밥마켓·보자기 탭엔 안 넣었어요 (코너 전체로 받은 파일을 넣어주세요)";return out;}}
     for(let i=K.hi+1;i<aoa.length;i++){const row=aoa[i]||[];if(!/^\d+$/.test(String(row[0]||"").trim()))continue;const d=mkposYmd(row[cD]);if(!d)continue;
       const k=String(row[cP]||"").trim()+"|"+String(row[cR]||"").trim();const o=out.days[d]=out.days[d]||{};o[k]=(o[k]||0)+mkNum(row[cA]);}
   }else{const cD=C("매출일자"),cE=C("기타");
@@ -21160,6 +21162,7 @@ async function mkposSaveCfg(){if(IS_DEMO)return;try{await fsCol("mkposDetail").d
 /* 파일 넣기 — 매출현황 › 마켓·보자기, 꽃밥마켓·보자기꽃밥 탭, 매출확정(카드승인현황·회원구매현황) 어디서 넣어도 같은 곳에 */
 async function mkposIngest(parsed,quiet,ymHint){const X=window.__mkpos;await mkposLoad();const tch={raw:new Set(),kio:new Set(),cpe:new Set(),card:new Set(),mem:new Set(),prod:new Set()};const msg=[];
   for(const P of parsed){if(!P)continue;
+    if(P.skip){msg.push("⚠ "+P.skip);continue;}
     if(P.kind==="prod"){ /* 날짜 없는 파일 → 지금 보고 있는 달 */
       const ym=ymHint||(window.__files&&window.__files.ym)||(window.__cfmApp&&window.__cfmApp.CUR);if(!ym||!P.items.length)continue;
       /* 파일(코너)마다 따로 — 같은 상품이 마트·기본 코너에 둘 다 있을 수 있음. 같은 코너를 다시 받은 파일(상품이 대부분 겹침)은 바꿔치기 */
@@ -21177,7 +21180,7 @@ async function mkposIngest(parsed,quiet,ymHint){const X=window.__mkpos;await mkp
       if(P.kind==="detail"||P.kind==="kiosk"||P.kind==="cpe"){const src=P.kind==="kiosk"?"kio":P.kind==="cpe"?"cpe":"raw";const o=X[src][ym]=X[src][ym]||{ym,days:{}};o.days[dd]=JSON.stringify(P.days[d]);delete X.pc[src+ym+dd];tch[src].add(ym);}
       else{const key=P.kind;const o=X[key][ym]=X[key][ym]||{ym,d:{}};o.d[dd]=P.days[d];tch[key].add(ym);}}
     const ds=Object.keys(P.days).sort();msg.push(({detail:"영수증별상세",kiosk:"키오스크 주문관리",cpe:"쿠팡이츠 주문내역",card:"카드승인현황",mem:"회원구매현황"})[P.kind]+" "+ds[0].slice(5).replace("-","/")+"~"+ds[ds.length-1].slice(5).replace("-","/")+" ("+n+"일)");}
-  if(!msg.length)return null;
+  if(!msg.length||msg.every(t=>/^⚠/.test(t))){if(msg.length&&!quiet)toast(msg.join(" · "),true);return msg.length?msg:null;}
   if(X.__cfgDirty){delete X.__cfgDirty;await mkposSaveCfg();}
   for(const k of ["raw","kio","cpe","card","mem","prod"])for(const ym of tch[k]){if(IS_DEMO)continue;try{const o=X[k][ym];o.ym=ym;o.at=new Date().toISOString();await fsCol("mkposDetail").doc(k+"_"+ym).set(o);}catch(e){console.error(e);msg.push("⚠ "+k+"_"+ym+" 저장 실패: "+(e.message||e));}}
   mkposBuild();
