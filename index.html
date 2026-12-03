@@ -526,7 +526,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v672</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v673</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -2141,7 +2141,7 @@ async function exportSalesAll(){
       MONTHS.forEach((m,i)=>{
         const r=5+i,c=monthlyCalc(yearM,m);
         sh.setN("B"+r,c.insadong);sh.setN("C"+r,c.market);sh.setN("D"+r,c.online);sh.setN("E"+r,c.bojagi);
-        const nt=[c.note,monthlyDetailText(c)].filter(Boolean).join(" / ");
+        const nt=String(c.note||"").trim(); /* v673: 앱처럼 메모만 (따로 보여줄 매출 상세는 빼서 비고 칸이 길어지지 않게) */
         if(nt){sh.setT("H"+r,nt);XW.monthlyNote=Math.max(XW.monthlyNote||0,xlsTextW(nt));}
         if(c.has){const lm=Number(m);if(!XW.lastM||lm>XW.lastM)XW.lastM=lm;}
       });
@@ -2558,7 +2558,7 @@ async function expMonthly() {
     if (c.has) { sum.i += c.insadong || 0; sum.m += c.market || 0; sum.o += c.online || 0; sum.b += c.bojagi || 0; sum.bk += c.bukchon || 0; sum.t += c.total || 0; }
     rows.push([xh(m + "월"), xc(c.insadong, { fmt: "n", fill: XF.G }), xc(c.market, { fmt: "n", fill: XF.Y }),
       xc(c.online, { fmt: "n" }), xc(c.bojagi, { fmt: "n", fill: XF.P }), xc(c.has ? c.bukchon : "", { fmt: "n" }),
-      xc(c.has ? c.total : "", { fmt: "n", bold: true, fill: XF.B }), xc([c.note, monthlyDetailText(c)].filter(Boolean).join(" / "), { align: "left" })]);
+      xc(c.has ? c.total : "", { fmt: "n", bold: true, fill: XF.B }), xc(String(c.note || "").trim(), { align: "left" })]); /* v673: 비고는 메모만 */
   }
   rows.push([xh("합계", XF.GRAY), xc(sum.i, { fmt: "n", bold: true, fill: XF.G }), xc(sum.m, { fmt: "n", bold: true, fill: XF.Y }),
     xc(sum.o, { fmt: "n", bold: true }), xc(sum.b, { fmt: "n", bold: true, fill: XF.P }), xc(sum.bk, { fmt: "n", bold: true }),
