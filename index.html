@@ -527,7 +527,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v676</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v677</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -14395,16 +14395,30 @@ function curPeriodLabel(panel){try{if(!panel)return "";const id=panel.id.replace
   if(id==="pos"){const U=window.__pida&&window.__pida.ui;if(!U)return "";if(U.view==="dash"&&U.per){const o=(typeof pidaPeriods==="function"?pidaPeriods():[]).find(x=>x[0]===U.per);if(o)return o[1];}
     if(U.view==="report"&&U.rpYm)return ymL(U.rpYm);if(U.from&&U.to){const a=U.from,b=U.to;if(a.slice(0,7)===b.slice(0,7)&&a.slice(8)==="01")return `${a.slice(0,4)}년 ${+a.slice(5,7)}월${b.slice(8)===String(new Date(+b.slice(0,4),+b.slice(5,7),0).getDate())?"":" ~"+(+b.slice(8))+"일"}`;return `${a.slice(2).replace(/-/g,".")} ~ ${b.slice(2).replace(/-/g,".")}`;}return "";}
   /* 화면에서 읽기: 보이는 고르기(연·월·반월) 중 첫 묶음 */
-  const vis=e=>e.offsetParent!==null&&!e.closest("#subBar")&&!e.closest(".modal");
+  const vis=e=>e.offsetParent!==null&&!e.closest("#subBar")&&!e.closest(".modal")&&!/^jg[YMH]$/.test(e.id||""); /* v677: 자금일보 '입력·수정' 고르기는 보는 기간이 아님 */
   const sels=[...panel.querySelectorAll("select")].filter(vis);
   for(let i=0;i<sels.length;i++){const t=(sels[i].selectedOptions[0]||{}).textContent||"";if(!/20\d\d|\d{2}\.\d{1,2}|\d+\s*월/.test(t))continue;
     let L=t.trim();const par=sels[i].parentElement;for(const o of sels.slice(i+1)){if(o.parentElement!==par)break;const t2=((o.selectedOptions[0]||{}).textContent||"").trim();if(/^\d{1,2}$/.test(t2))L+=" "+t2+"월";else if(/월|반|전반|후반|분기/.test(t2))L+=" "+t2.replace(/\s*\(.*\)/,"");}
     L=L.replace(/^[^\d]+/,"").replace(/\s*\([^)]*\)\s*$/,"").trim();if(/^20\d\d$/.test(L))L+="년";return L.replace(/(20\d\d)\s(\d)/,"$1년 $2");}
   const yb=[...panel.querySelectorAll("button.active,button.on,.seg .on,.year-btn.active")].filter(vis).map(b=>b.textContent.trim()).find(t=>/^20\d\d년?$/.test(t));if(yb)return /년$/.test(yb)?yb:yb+"년";
   return "";}catch(e){return "";}}
-function perChip(panel){const t=curPeriodLabel(panel);window.__perSrc=t?perSrcEl(panel):null;setTimeout(perChipSync,0);return t?`<span class="sb-per" title="지금 보고 있는 기간">📅 ${esc(t)}</span>`:"";}
+function perChip(panel){const t=curPeriodLabel(panel);window.__perSrc=t?perSrcEl(panel):null;const can=!!window.__perSrc;
+  return t?`<button type="button" class="sb-per" ${can?'onclick="perPop(this)" title="눌러서 기간 바꾸기"':'title="지금 보고 있는 기간"'} style="font:inherit;font-size:13.5px;font-weight:700;cursor:${can?"pointer":"default"}">📅 ${esc(t)}${can?' <span style="font-size:10px">▾</span>':""}</button>`:"";}
+/* v677: 위쪽 📅를 누르면 그 자리에서 기간 고르기 — 화면 안 고르기(연·월 select · 연도 버튼 · 날짜 칸)와 연결 */
+window.perPop=function(btn){const old=document.getElementById("perPop");if(old){old.remove();if(old.__for===btn)return;}
+  const src=window.__perSrc;if(!src||!src.isConnected)return;
+  const box=document.createElement("div");box.id="perPop";box.__for=btn;
+  box.style.cssText="position:fixed;z-index:60;background:#fff;border:1px solid #e5e7eb;border-radius:12px;box-shadow:0 10px 30px rgba(15,23,42,.18);padding:10px 12px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;max-width:min(560px,92vw)";
+  const close=()=>{box.remove();document.removeEventListener("mousedown",outside,true);};
+  const outside=e=>{if(!box.contains(e.target)&&e.target!==btn&&!btn.contains(e.target))close();};
+  if(src.tagName==="SELECT"||src.tagName==="INPUT"){const par=src.parentElement;const grp=[...par.querySelectorAll(src.tagName==="SELECT"?"select":'input[type="date"]')].filter(e=>e.offsetParent!==null);
+    grp.forEach(o=>{const c=o.cloneNode(true);c.removeAttribute("id");c.removeAttribute("onchange");c.removeAttribute("oninput");c.value=o.value;c.style.fontSize="14px";
+      c.addEventListener("change",()=>{o.value=c.value;o.dispatchEvent(new Event("input",{bubbles:true}));o.dispatchEvent(new Event("change",{bubbles:true}));if(grp.length===1)close();});box.appendChild(c);});}
+  else{const par=src.parentElement;[...par.querySelectorAll("button")].forEach(o=>{const c=document.createElement("button");c.type="button";c.textContent=o.textContent.trim();c.className="btn btn-sm"+(o.classList.contains("active")||o.classList.contains("on")?" btn-primary":"");c.onclick=()=>{o.click();close();};box.appendChild(c);});}
+  document.body.appendChild(box);const r=btn.getBoundingClientRect();box.style.top=(r.bottom+6)+"px";box.style.left=Math.max(8,Math.min(r.left,innerWidth-box.offsetWidth-8))+"px";
+  setTimeout(()=>document.addEventListener("mousedown",outside,true),0);};
 /* v676: 화면 안에서 날짜를 고르는 곳 (연·월 고르기 · 눌린 연도 버튼 · 매출확정 달 고르기) */
-function perSrcEl(panel){if(!panel)return null;const vis=e=>e.offsetParent!==null&&!e.closest("#subBar")&&!e.closest("#posBiz");
+function perSrcEl(panel){if(!panel)return null;const vis=e=>e.offsetParent!==null&&!e.closest("#subBar")&&!e.closest("#posBiz")&&!/^jg[YMH]$/.test(e.id||"");
   if(panel.id==="tab-confirmapp"){const y=document.getElementById("ymSel");if(y&&vis(y))return y;}
   const sel=[...panel.querySelectorAll("select")].filter(vis).find(x=>/20\d\d|\d{2}\.\d{1,2}|\d+\s*월|최근|전체/.test((x.selectedOptions[0]||{}).textContent||""));if(sel)return sel;
   const yb=[...panel.querySelectorAll("button.active,button.on")].filter(vis).find(b=>/^20\d\d년?$/.test(b.textContent.trim()));if(yb)return yb;
@@ -14412,7 +14426,7 @@ function perSrcEl(panel){if(!panel)return null;const vis=e=>e.offsetParent!==nul
 /* 날짜 고르기가 화면에 보이면 위쪽 📅는 숨김 — 겹치지 않게 */
 function perChipSync(){const el=window.__perSrc;const top=(()=>{let b=0;for(const id of ["subBar","posBiz"]){const x=document.getElementById(id);if(x&&x.offsetParent){b=Math.max(b,x.getBoundingClientRect().bottom);}}const t=document.querySelector(".topbar");return Math.max(b,t?t.getBoundingClientRect().bottom:0);})();
   let show=true;if(el&&el.isConnected&&el.offsetParent!==null){const r=el.getBoundingClientRect();if(r.bottom>top&&r.top<innerHeight)show=false;}
-  document.querySelectorAll("#subBar .sb-per, #posBiz .sb-per").forEach(c=>{c.style.display=show?"":"none";});}
+  /* v677: 위쪽 📅는 늘 보임 (누르면 고르기) */}
 try{window.addEventListener("scroll",()=>{if(!window.__perRaf)window.__perRaf=requestAnimationFrame(()=>{window.__perRaf=0;perChipSync();});},{passive:true});}catch(e){}
 function subBarBuild(panel){const sb=document.getElementById("subBar");if(!sb||!panel||panel.id==="tab-pos")return;
   const trks=[];
