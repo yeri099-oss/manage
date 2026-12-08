@@ -529,7 +529,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v703</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v704</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -9112,6 +9112,7 @@ function payColsNeed(){
   try{
     if(!P.wb.__gb&&(paySheetByName("휴일근무수당")||paySheetByName("상여금")))return true;
     if(typeof payBjLate==="function"&&payBjLate().length)return true;
+    {const B9=payBjCols();if(B9&&B9.ym&&!B9.monthCol)return true;} /* v704: 이번 달 열이 없으면 다시 만듦 */
     return paySbNeed();
   }catch(e){return false;}
 }
@@ -9122,6 +9123,7 @@ async function payColsSync(){
   let ch=false;
   try{
     try{payAutoFill();}catch(e){}
+    try{const B9=payBjCols();if(B9&&B9.ym&&!B9.monthCol){await payBjNewFront(B9.ym.m+"월",false);ch=true;}}catch(e){console.warn("상여금 이번 달 열 만들기 실패",e);}
     try{if(typeof payBjFront==="function"&&await payBjFront())ch=true;}catch(e){console.warn("상여금 열 옮기기 실패",e);}
     try{if(await paySbMatSync())ch=true;}catch(e){console.warn("특별상여금 열 만들기 실패",e);}
     try{
@@ -12325,7 +12327,7 @@ function renderPay(){
         if(BJ){
           bjCtl=`<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
             <span class="footnote" style="font-weight:700">특별상여 항목:</span>
-            ${BJ.added.length?BJ.added.map(a=>{const pre=((P.edits||{})["__bjpre"]||{})[a.col];return `<span class="paychip" style="cursor:default">${esc(a.label)} <b style="cursor:pointer;color:${pre?"#2F6B3F":"#999"}" onclick="payBonusPreToggle('${a.col}')" title="선지급이면 기지급액으로 공제돼 실지급에서 빠져요">${pre?"☑ 선지급":"☐ 선지급"}</b> <b style="cursor:pointer;color:#b45309" onclick="payBonusColDel('${a.col}')" title="이 항목 지우기">✕</b></span>`;}).join(""):'<span class="footnote">아직 없음</span>'}${BJ.hist&&BJ.hist.length?` <span class="footnote">· 지난 항목(이력, 계산 안 함): ${BJ.hist.map(h=>esc(h.label)).join(", ")}</span>`:""}${(()=>{if(window.__pay.bjPrevChk!==(payYm()||{}).m){window.__pay.bjPrevChk=(payYm()||{}).m;payBjPrevSpecial().then(l=>{window.__pay.bjPrevList=l;if(l.length)renderPay();}).catch(()=>{});}const l=window.__pay.bjPrevList||[];return l.length?` <button class="btn btn-sm" onclick="payBjRestorePrev()" title="새 달을 시작하면서 지워진 지난달 특별상여 열을 이력으로 다시 보여줘요">↩ 지난달 ${l.map(x=>esc(x.label)).join("·")} 열 되살리기</button>`:"";})()}
+            ${BJ.added.filter(a=>a.col!==BJ.monthCol).length?BJ.added.filter(a=>a.col!==BJ.monthCol).map(a=>{const pre=((P.edits||{})["__bjpre"]||{})[a.col];return `<span class="paychip" style="cursor:default">${esc(a.label)} <b style="cursor:pointer;color:${pre?"#2F6B3F":"#999"}" onclick="payBonusPreToggle('${a.col}')" title="선지급이면 기지급액으로 공제돼 실지급에서 빠져요">${pre?"☑ 선지급":"☐ 선지급"}</b> <b style="cursor:pointer;color:#b45309" onclick="payBonusColDel('${a.col}')" title="이 항목 지우기">✕</b></span>`;}).join(""):'<span class="footnote">아직 없음</span>'}${BJ.hist&&BJ.hist.length?` <span class="footnote">· 지난 항목(이력, 계산 안 함): ${BJ.hist.map(h=>esc(h.label)).join(", ")}</span>`:""}${(()=>{if(window.__pay.bjPrevChk!==(payYm()||{}).m){window.__pay.bjPrevChk=(payYm()||{}).m;payBjPrevSpecial().then(l=>{window.__pay.bjPrevList=l;if(l.length)renderPay();}).catch(()=>{});}const l=window.__pay.bjPrevList||[];return l.length?` <button class="btn btn-sm" onclick="payBjRestorePrev()" title="새 달을 시작하면서 지워진 지난달 특별상여 열을 이력으로 다시 보여줘요">↩ 지난달 ${l.map(x=>esc(x.label)).join("·")} 열 되살리기</button>`:"";})()}
             <input id="bjNewCol" placeholder="예: 추석" style="width:110px;padding:4px 8px;border:1px solid rgba(0,0,0,.2);border-radius:8px;font-family:inherit">
             <button class="btn btn-sm" onclick="payBonusColAdd()">➕ 항목 추가</button>
             ${(typeof payBjBlankCols==="function"&&payBjBlankCols().length)?`<button class="btn btn-sm" style="border-color:#b45309;color:#8a5a00" onclick="payBjBlankDel()" title="머리글도 금액도 없이 남은 열을 엑셀에서도 지워요">🧹 빈 열 ${payBjBlankCols().length}개 지우기</button>`:""}
