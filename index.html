@@ -529,7 +529,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v704</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v705</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -10165,6 +10165,39 @@ function payYongFill(af){
   }
 }
 /* ---------- 수정 반영 엑셀 다운로드 ---------- */
+/* v705: 상용직급여 특별상여금·기지급액 열 너비는 항상 10.13 */
+function paySbWidth(doc,sh,edits,NSX){
+  let hdr=0;
+  for(let r=1;r<=6;r++){const a0=sh.cells["A"+r];if(a0&&a0.typ==="str"&&String(a0.v).trim()==="사원명"){hdr=r;break;}}
+  if(!hdr)return;
+  /* 엑셀 화면의 너비 10.13 = 파일 안 값 10.75(맑은 고딕 11 기준: 10.13×8px+5px). 옆 '상여금' 열이 이미 그 너비면 그 값을 그대로 씀 */
+  let W="10.75",bonC=0;const tg=[];
+  for(let c=1;c<=Math.max(sh.maxC,40);c++){
+    const ref=payIdxCol(c)+hdr,cell=sh.cells[ref];
+    const t=String(edits[ref]!==undefined?(edits[ref]||""):(cell&&cell.typ==="str"?cell.v:"")).replace(/\s+/g,"");
+    if(t==="특별상여금"||t==="기지급액")tg.push(c);
+    if(t==="상여금"&&!bonC)bonC=c;
+  }
+  if(!tg.length)return;
+  let colsEl=doc.getElementsByTagName("cols")[0];
+  if(colsEl&&bonC){for(const co of colsEl.getElementsByTagName("col"))if(+co.getAttribute("min")<=bonC&&bonC<=+co.getAttribute("max")){const w=parseFloat(co.getAttribute("width"));if(w>=10.6&&w<=10.9)W=co.getAttribute("width");break;}}
+  if(!colsEl){const ws=doc.documentElement,sd=doc.getElementsByTagName("sheetData")[0];colsEl=doc.createElementNS(NSX,"cols");ws.insertBefore(colsEl,sd);}
+  for(const ci of tg){
+    let cur=null;for(const co of colsEl.getElementsByTagName("col"))if(+co.getAttribute("min")<=ci&&ci<=+co.getAttribute("max")){cur=co;break;}
+    let n9;
+    if(cur){
+      const mn=+cur.getAttribute("min"),mx=+cur.getAttribute("max");
+      if(mn<ci){const a9=cur.cloneNode(false);a9.setAttribute("max",String(ci-1));colsEl.insertBefore(a9,cur);}
+      if(mx>ci){const b9=cur.cloneNode(false);b9.setAttribute("min",String(ci+1));colsEl.insertBefore(b9,cur.nextSibling);}
+      n9=cur;n9.setAttribute("min",String(ci));n9.setAttribute("max",String(ci));
+    }else{
+      n9=doc.createElementNS(NSX,"col");n9.setAttribute("min",String(ci));n9.setAttribute("max",String(ci));
+      let before=null;for(const co of colsEl.getElementsByTagName("col"))if(+co.getAttribute("min")>ci){before=co;break;}
+      colsEl.insertBefore(n9,before);
+    }
+    n9.setAttribute("width",W);n9.setAttribute("customWidth","1");n9.removeAttribute("hidden");n9.removeAttribute("bestFit");
+  }
+}
 async function payDownload(){
   try{
     const P=window.__pay;
@@ -10331,6 +10364,7 @@ async function payDownload(){
         }
       }
       if(sh.name==="휴일근무수당"){try{payHolOtTable(doc,sh);}catch(e9){console.warn("초과근무수당 표",e9);}}
+      if(sh.name==="상용직급여"){try{paySbWidth(doc,sh,edits,NSX);}catch(e9){console.warn("특별상여금·기지급액 너비",e9);}}
       /* 끊긴 공유수식 정리 + 선택영역 A1 */
       const masters=new Set();
       for(const fe of doc.getElementsByTagName("f"))if(fe.getAttribute("t")==="shared"&&fe.textContent)masters.add(fe.getAttribute("si"));
