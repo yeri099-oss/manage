@@ -529,7 +529,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v699</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v700</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -12209,6 +12209,9 @@ function renderPay(){
             tds+=`<td class="ec${edF!==undefined?((((P.autoSet||{})[sh.name]||{})[ref])?" autofill":" edited"):""}"${span} style="${scss}" title="직접 금액을 적으면 수식 대신 그 값이 쓰여요. 지우면 수식으로 돌아가요. (수식: =${esc(cell.f)})" contenteditable="true" data-sh="${esc(sh.name)}" data-ref="${ref}" onblur="payCellEdit(this)" onkeydown="payKeyDown(event,this)">${edF!==undefined?fv(edF):fv(val(ref))}</td>`;
           }else if(cell&&cell.typ==="err"){
             tds+=`<td class="fx"${span} style="${scss}color:#b45309">오류</td>`;
+          }else if(isHrs&&curKind==="head"&&cell&&cell.typ==="str"&&String(cell.v).trim()==="시급"&&edits[ref]===undefined){
+            /* v700: 시급직급여 '시급' 칸은 실제로 받는 총금액이라 화면에선 '급여'로 (엑셀 원본 머리글은 그대로 — 새 달 비우기 규칙 등이 '시급'을 봄) */
+            tds+=`<td${span} style="${scss}" title="엑셀 원본 머리글은 '시급' — 받는 총금액이에요 (근무시간과 곱하지 않음)">급여</td>`;
           }else{
             const ed=edits[ref];
             const isAuto=ed!==undefined&&((P.autoSet||{})[sh.name]||{})[ref];
