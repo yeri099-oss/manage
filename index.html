@@ -529,7 +529,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v696</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v697</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -24491,6 +24491,8 @@ window.txSlipCopy=async function(btn){
     if(btn){const o=btn.textContent;btn.textContent="✅ 복사됨!";setTimeout(()=>{btn.textContent=o;},1600);}
   }catch(e){alert("복사 실패 — 직접 드래그해서 복사해주세요:\n\n"+txt);}
 };
+/* v697: 네니아 탭 업무일지 문구용 — 그 달 꽃밥에피다(인사동+보자기) 세금계산서 금액 (부가세 포함 과세 / 면세) */
+window.__cfmTaxinv=function(ym){const m=MONTHS[ym];if(!m)return null;try{const d=derived(m);const t=Math.round((d.taxinvGong||0)+(d.taxinvBuga||0)),f=Math.round(d.taxinvMyeon||0);return {t,f};}catch(e){return null;}};
 window.apCornerPick=apCornerPick;
 window.bpFilesPick=bpFilesPick;
 async function apFileChangeW(wrap,file){
@@ -27596,9 +27598,20 @@ function taxHtml(tT,tF,eT,eF,diff,ym){const sup=Math.round(tT/1.1),vat=tT-sup;
   return `<div class="card"><div class="card-title">🧾 이카운트 매출전표 (꽃밥마켓 → 네니아) <span class="unit">정산서 확인 후 · 칸을 누르면 복사 (금액은 쉼표 없이)</span></div>
     ${diff?`<div style="color:#C0392B;font-size:13px;margin:4px 0">⚠ 위 정산서에 공급단가와 다른 줄이 있어요. 네니아에 먼저 확인하고 입력하세요 (맞는 금액이면 과세 ${F(eT)}원 · 면세 ${F(eF)}원).</div>`:""}
     <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:6px">
-      ${tT?form("① 과세 — 세금계산서","과세매출",sup,vat,"#e5e7eb","#fafafa","#111"):""}
+      ${tT?form("① 과세 — 세금계산서","세금계산서",sup,vat,"#e5e7eb","#fafafa","#111"):""}
       ${tF?form("② 면세 — 계산서","계산서",tF,0,"#bbf7d0","#f0fdf4","#15803d"):""}</div>
-    <div class="unit" style="margin-top:6px">과세 합 ${F(tT)}원 = 공급가액 ${F(sup)} + 부가세 ${F(vat)} · 면세 합 ${F(tF)}원</div></div>`;}
+    <div class="unit" style="margin-top:6px">과세 합 ${F(tT)}원 = 공급가액 ${F(sup)} + 부가세 ${F(vat)} · 면세 합 ${F(tF)}원</div></div>`+logHtml(tT,tF,ym);}
+/* v697: 업무일지에 붙여 넣을 문구 — 꽃밥에피다(매출확정 ② 세금계산서) + 네니아 */
+function logHtml(tT,tF,ym){const y=2000+(+ym.slice(0,2)),mo=+ym.slice(2);
+  let ep=typeof window.__cfmTaxinv==="function"?window.__cfmTaxinv(ym):null;
+  if(!ep&&typeof buyJsEnsure==="function"&&!(NN._epReq=NN._epReq||{})[ym]){NN._epReq[ym]=1;Promise.resolve(buyJsEnsure(ym)).then(m=>{if(m&&S.ui.tab==="nenia")renderNenia();}).catch(()=>{});}
+  const ln=(nm,t,f)=>`*${nm} - 과세 ${F(t)}원, 면세 ${F(f)}원 = 합계 ${F(t+f)}원`;
+  const L=[`${y}년 ${mo}월 세금계산서 발행완료`];if(ep&&(ep.t||ep.f))L.push(ln("꽃밥에피다(인사동+보자기)",ep.t,ep.f));L.push(ln("네니아",tT,tF));
+  const txt=L.join("\n");NN._log=txt;
+  return `<div class="card"><div class="card-head"><div class="card-title">📝 업무일지 문구 <span class="unit">복사해서 업무일지에 붙여 넣어요</span></div><div class="card-actions"><button class="btn btn-sm btn-primary" onclick="nnCopyLog(this)">📋 복사</button></div></div>
+    <pre style="margin:4px 0 0;padding:10px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-family:inherit;font-size:13.5px;line-height:1.7;white-space:pre-wrap">${E(txt)}</pre>
+    ${ep&&(ep.t||ep.f)?"":`<div class="unit" style="margin-top:4px">꽃밥에피다 줄은 매출확정에 ${mo}월 ② 세금계산서 금액이 들어오면 같이 나와요.</div>`}</div>`;}
+window.nnCopyLog=async function(btn){const t=NN._log||"";try{await navigator.clipboard.writeText(t);}catch(e){const ta=document.createElement("textarea");ta.value=t;document.body.appendChild(ta);ta.select();document.execCommand("copy");ta.remove();}if(btn){const o=btn.textContent;btn.textContent="✅ 복사됨";setTimeout(()=>btn.textContent=o,1500);}};
 function billHtml(o,ym){const L=billCheck(o,ym);if(!L.length)return '<div class="card"><div class="card-title">📤 청구서</div><div class="hint">이 달 청구서가 없어요.</div></div>';
   const all=sumA(L),bad=L.filter(x=>x.d),unk=L.filter(x=>x.d==null);
   const fee=L.filter(x=>x.kind==="fee"),pal=L.filter(x=>x.kind==="pallet");
