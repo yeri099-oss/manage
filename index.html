@@ -529,7 +529,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v695</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v696</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -27581,16 +27581,24 @@ function settleHtml(o){const L=settleCheck(o);if(!L.length)return '<div class="c
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px">${[["과세 합",tT,eT,"#111","#f8fafc","#e2e8f0"],["면세 합",tF,eF,"#15803d","#f0fdf4","#bbf7d0"],["거래합",all,eT+eF,"#1e40af","#eff6ff","#bfdbfe"]].map(([lb,v,e,c,bg,bd])=>`<div style="flex:1;min-width:170px;background:${bg};border:1px solid ${bd};border-radius:10px;padding:8px 14px"><div style="font-size:12.5px;font-weight:700;color:${c}">${lb}</div><div style="font-size:20px;font-weight:800;text-align:right;color:${c}">${F(v)}원</div>${v!==e?`<div style="font-size:11.5px;text-align:right;color:#C0392B">맞는 금액 ${F(e)}원</div>`:""}</div>`).join("")}</div> <!-- v695: 과세·면세 합 따로 -->
     <div class="table-wrap"><table ${TB}><thead><tr><th class="l">품목</th><th>구분</th><th>수량</th><th>공급단가<br>(입고가, VAT 별도)</th><th>맞는 단가<br>(VAT 포함)</th><th>정산서 단가</th><th>맞는 금액</th><th>정산서 금액</th><th>차이</th></tr></thead>
     <tbody>${grpRows("과세")}${grpRows("면세")}<tr class="total"><td class="l" colspan="6"><b>거래합</b></td><td class="n">${F(eT+eF)}</td><td class="n"><b>${F(all)}</b></td>${dCell(L.some(x=>x.ea==null)?null:all-eT-eF)}</tr></tbody></table></div>
-    <div class="unit" style="margin-top:6px">구분은 정산서의 과세·비과세 소계 범위로 나눠요 (검은 글씨 = 과세, 초록 글씨 = 면세). '?'는 공급단가 파일 기준으로 짐작한 것.</div></div>`+taxHtml(tT,tF,eT,eF,bad.length>0);}
-function taxHtml(tT,tF,eT,eF,diff){const sup=Math.round(tT/1.1),vat=tT-sup;
-  const cp=v=>`<span onclick="nnCopy(${Math.round(v)})" title="눌러서 복사" style="cursor:pointer;border-bottom:1px dashed #94a3b8"><b>${F(v)}</b></span>`;
-  return `<div class="card"><div class="card-title">🧾 세금계산서 발행 (꽃밥마켓 → 네니아) <span class="unit">정산서 확인 후 · 숫자를 누르면 복사</span></div>
-    ${diff?`<div style="color:#C0392B;font-size:13px;margin:4px 0">⚠ 위 정산서에 공급단가와 다른 줄이 있어요. 네니아에 먼저 확인하고 발행하세요 (맞는 금액이면 과세 ${F(eT)}원 · 면세 ${F(eF)}원).</div>`:""}
+    <div class="unit" style="margin-top:6px">구분은 정산서의 과세·비과세 소계 범위로 나눠요 (검은 글씨 = 과세, 초록 글씨 = 면세). '?'는 공급단가 파일 기준으로 짐작한 것.</div></div>`+taxHtml(tT,tF,eT,eF,bad.length>0,o.ym||NN.ui.ym);}
+function taxHtml(tT,tF,eT,eF,diff,ym){const sup=Math.round(tT/1.1),vat=tT-sup;
+  /* v696: 이카운트 매출전표 입력 화면 순서 그대로 — 값을 누르면 복사 (금액은 쉼표 없이) */
+  const y=2000+(+ym.slice(0,2)),mo=+ym.slice(2),last=new Date(y,mo,0).getDate(),day=`${y}/${String(mo).padStart(2,"0")}/${last}`,memo=`네니아 쇼핑몰 ${mo}월`;
+  const cp=(v,show)=>`<span onclick="nnCopy('${String(v).replace(/'/g,"")}')" title="눌러서 복사" style="cursor:pointer;display:inline-block;min-width:60px;padding:3px 8px;border:1px solid #d1d5db;border-radius:6px;background:#fff">${show!=null?show:E(v)}</span>`;
+  const amt=v=>`<span onclick="nnCopy(${Math.round(v)})" title="눌러서 복사" style="cursor:pointer;display:block;text-align:right;padding:3px 8px;border:1px solid #d1d5db;border-radius:6px;background:#fff;font-weight:700">${F(v)}</span>`;
+  const form=(title,ty,g,v,bd,bg,c)=>`<div style="flex:1;min-width:300px;border:1px solid ${bd};border-radius:10px;padding:10px 14px;background:${bg}">
+    <div style="font-weight:800;color:${c};margin-bottom:6px">${title}</div>
+    <table style="width:100%!important;margin:0!important;font-size:13px;border-collapse:collapse">${[
+      ["일자",cp(day)],["부서",`${cp("00004")} 꽃밥마켓`],["부가세유형",`<b>${ty}</b>`],["거래처",`${cp("1068630219")} 네니아`],
+      ["공급가액",amt(g)],["부가세",amt(v)],["적요",cp(memo)],["매출계정","4019 상품매출"],["입금계좌","1089 외상매출금"],["수수료","0"]
+    ].map(([k,x])=>`<tr><th style="text-align:left;font-weight:600;color:#475569;padding:4px 8px 4px 0;width:76px;white-space:nowrap">${k}</th><td style="padding:3px 0">${x}</td></tr>`).join("")}</table></div>`;
+  return `<div class="card"><div class="card-title">🧾 이카운트 매출전표 (꽃밥마켓 → 네니아) <span class="unit">정산서 확인 후 · 칸을 누르면 복사 (금액은 쉼표 없이)</span></div>
+    ${diff?`<div style="color:#C0392B;font-size:13px;margin:4px 0">⚠ 위 정산서에 공급단가와 다른 줄이 있어요. 네니아에 먼저 확인하고 입력하세요 (맞는 금액이면 과세 ${F(eT)}원 · 면세 ${F(eF)}원).</div>`:""}
     <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:6px">
-      <div style="flex:1;min-width:260px;border:1px solid #e5e7eb;border-radius:10px;padding:10px 14px"><div style="font-weight:700">세금계산서 (과세)</div>
-        <div style="display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin-top:6px;font-size:14px"><span>공급가액</span><span style="text-align:right">${cp(sup)}</span><span>세액</span><span style="text-align:right">${cp(vat)}</span><span>합계</span><span style="text-align:right">${cp(tT)}</span></div></div>
-      <div style="flex:1;min-width:260px;border:1px solid #bbf7d0;border-radius:10px;padding:10px 14px;background:#f0fdf4"><div style="font-weight:700;color:#15803d">계산서 (면세)</div>
-        <div style="display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin-top:6px;font-size:14px"><span>공급가액</span><span style="text-align:right">${cp(tF)}</span></div></div></div></div>`;}
+      ${tT?form("① 과세 — 세금계산서","과세매출",sup,vat,"#e5e7eb","#fafafa","#111"):""}
+      ${tF?form("② 면세 — 계산서","계산서",tF,0,"#bbf7d0","#f0fdf4","#15803d"):""}</div>
+    <div class="unit" style="margin-top:6px">과세 합 ${F(tT)}원 = 공급가액 ${F(sup)} + 부가세 ${F(vat)} · 면세 합 ${F(tF)}원</div></div>`;}
 function billHtml(o,ym){const L=billCheck(o,ym);if(!L.length)return '<div class="card"><div class="card-title">📤 청구서</div><div class="hint">이 달 청구서가 없어요.</div></div>';
   const all=sumA(L),bad=L.filter(x=>x.d),unk=L.filter(x=>x.d==null);
   const fee=L.filter(x=>x.kind==="fee"),pal=L.filter(x=>x.kind==="pallet");
