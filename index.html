@@ -529,7 +529,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v697</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v698</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -11544,7 +11544,7 @@ function payRowAddBar(shName){
   return `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
     <span class="footnote" style="font-weight:700">사람 추가:</span>
     <input id="payRowName" placeholder="이름" style="width:110px;padding:4px 8px;border:1px solid rgba(0,0,0,.2);border-radius:8px;font-family:inherit">
-    <select id="payRowAfter" style="padding:4px 8px;border:1px solid rgba(0,0,0,.2);border-radius:8px;font-family:inherit;font-size:13px">${PR.rows.map((x,i)=>`<option value="${x.r}" ${i===PR.rows.length-1?"selected":""}>${esc(x.name)} 아래에</option>`).join("")}</select>
+    <select id="payRowAfter" style="padding:4px 8px;border:1px solid rgba(0,0,0,.2);border-radius:8px;font-family:inherit;font-size:13px">${(()=>{/* v698: 뺀(퇴사) 사람은 '아래에' 목록에서도 뺌 */const HR0=(((window.__pay.edits||{})["__hide"]||{})[shName])||{};const L=PR.rows.filter(x=>!HR0[x.r]);return L.map((x,i)=>`<option value="${x.r}" ${i===L.length-1?"selected":""}>${esc(x.name)} 아래에</option>`).join("");})()}</select>
     <button class="btn btn-sm" onclick="payRowAdd('${esc(shName)}')">➕ 줄 추가</button>
     <span class="footnote">고른 사람 바로 아래에 같은 모양의 빈 줄이 생기고, 계와 합계에도 포함돼요</span>
   </div>${(()=>{const HR=(((window.__pay.edits||{})["__hide"]||{})[shName])||{};const vis=PR.rows.filter(x=>!HR[x.r]);const hid=PR.rows.filter(x=>HR[x.r]);
