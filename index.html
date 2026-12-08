@@ -529,7 +529,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v701</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v702</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -10715,7 +10715,7 @@ async function payResetApply(plan){
   P.undo={key:ym?ym.y+"-"+ym.m:"",zipBuf:P.wb.zipBuf.slice(0),fileName:P.wb.fileName,edits:JSON.stringify(P.edits||{}),autoSet:JSON.stringify(P.autoSet||{})};
   P.edits=P.edits||{};P.autoSet=P.autoSet||{};
   for(const nm in plan.del)for(const ref in plan.del[nm]){if(P.edits[nm])delete P.edits[nm][ref];if(P.autoSet[nm])delete P.autoSet[nm][ref];}
-  if(plan.ot){delete P.edits["__ot"];delete P.edits["__otbase"];delete P.edits["__otd"];delete P.edits["__oth"];delete P.edits["__otm"];}
+  if(plan.ot){delete P.edits["__ot"];delete P.edits["__otbase"];delete P.edits["__otd"];} /* v702: 초과근무 하루 시간(__oth)·산식 선택(__otm)은 새 달에도 그대로 — 지난달과 같은 1일수당 */
   if(plan.holDaysClear){delete P.edits["__holDays"];const e9=(P.edits["휴일근무수당"]=P.edits["휴일근무수당"]||{});e9["A2"]="";}
   if(plan.bjhist&&plan.bjhist.length){P.edits["__bjhist"]=P.edits["__bjhist"]||{};plan.bjhist.forEach((c)=>{P.edits["__bjhist"][c]=1;});}
   if(plan.bjpre.length&&P.edits["__bjpre"]){plan.bjpre.forEach((c)=>delete P.edits["__bjpre"][c]);if(!Object.keys(P.edits["__bjpre"]).length)delete P.edits["__bjpre"];}
