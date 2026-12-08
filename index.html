@@ -529,7 +529,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v694</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v695</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -27578,6 +27578,7 @@ function settleHtml(o){const L=settleCheck(o);if(!L.length)return '<div class="c
   const totBad=o.sTot!=null&&o.sTot!==all;
   return `<div class="card"><div class="card-head"><div class="card-title">📥 정산서 확인 <span class="unit">네니아 → 우리 · 우리가 받을 돈 · 과세 = 입고가×1.1 · 면세 = 입고가 · 운송비 건당 ${F(NN.cfg.ship)}원</span></div></div>
     <div style="margin:2px 0 8px;font-size:14px">${bad.length?`<b style="color:#C0392B">⚠ ${bad.length}줄이 공급단가와 달라요 — 차이 ${F(sumA(bad,x=>x.d))}원</b> (−면 덜 받음)`:miss.length?`<b style="color:#9A6700">공급단가 파일에 없는 품목이 ${miss.length}개 있어요</b>`:'<b style="color:#2F6B3F">✓ 모든 줄이 공급단가대로 맞아요</b>'}${totBad?` · <b style="color:#C0392B">정산서 거래합 ${F(o.sTot)}원 ≠ 줄 합계 ${F(all)}원</b>`:""}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px">${[["과세 합",tT,eT,"#111","#f8fafc","#e2e8f0"],["면세 합",tF,eF,"#15803d","#f0fdf4","#bbf7d0"],["거래합",all,eT+eF,"#1e40af","#eff6ff","#bfdbfe"]].map(([lb,v,e,c,bg,bd])=>`<div style="flex:1;min-width:170px;background:${bg};border:1px solid ${bd};border-radius:10px;padding:8px 14px"><div style="font-size:12.5px;font-weight:700;color:${c}">${lb}</div><div style="font-size:20px;font-weight:800;text-align:right;color:${c}">${F(v)}원</div>${v!==e?`<div style="font-size:11.5px;text-align:right;color:#C0392B">맞는 금액 ${F(e)}원</div>`:""}</div>`).join("")}</div> <!-- v695: 과세·면세 합 따로 -->
     <div class="table-wrap"><table ${TB}><thead><tr><th class="l">품목</th><th>구분</th><th>수량</th><th>공급단가<br>(입고가, VAT 별도)</th><th>맞는 단가<br>(VAT 포함)</th><th>정산서 단가</th><th>맞는 금액</th><th>정산서 금액</th><th>차이</th></tr></thead>
     <tbody>${grpRows("과세")}${grpRows("면세")}<tr class="total"><td class="l" colspan="6"><b>거래합</b></td><td class="n">${F(eT+eF)}</td><td class="n"><b>${F(all)}</b></td>${dCell(L.some(x=>x.ea==null)?null:all-eT-eF)}</tr></tbody></table></div>
     <div class="unit" style="margin-top:6px">구분은 정산서의 과세·비과세 소계 범위로 나눠요 (검은 글씨 = 과세, 초록 글씨 = 면세). '?'는 공급단가 파일 기준으로 짐작한 것.</div></div>`+taxHtml(tT,tF,eT,eF,bad.length>0);}
