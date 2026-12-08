@@ -529,7 +529,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v705</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v706</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -9104,6 +9104,57 @@ async function payGroupBorderFix(shName){
   await payAdoptBuf(await zip.generateAsync({type:"arraybuffer",compression:"DEFLATE"}));
   return true;
 }
+/* v706: 시급직급여 — 같은 사업장(A열 합친 칸) 안의 사람 줄 사이 굵은 가로줄을 얇은 줄로 (사업장 사이 굵은 줄은 그대로) */
+async function payHourlyInnerLines(){
+  const P=window.__pay,sh=paySheetByName("시급직급여");
+  if(!P||!P.wb||!sh||!sh.merges)return false;
+  let hdr=0;
+  for(let r=1;r<=8;r++){const a0=sh.cells["A"+r];if(a0&&a0.typ==="str"&&String(a0.v).trim()==="사원코드"){hdr=r;break;}}
+  if(!hdr)return false;
+  let maxC=0;
+  for(let c=1;c<=sh.maxC;c++){const h=sh.cells[payIdxCol(c)+hdr];if(h&&h.typ==="str"&&String(h.v).trim())maxC=c;}
+  const groups=[];
+  for(const ref in sh.merges){
+    const m=sh.merges[ref];
+    if(ref.replace(/\d+/g,"")!=="A"||!m||m.cs!==1||!(m.rs>=2))continue;
+    const a=+ref.replace(/[A-Z]/g,"");
+    if(a>hdr)groups.push({a:a,b:a+m.rs-1});
+  }
+  if(!groups.length||maxC<3)return false;
+  const zip=await JSZip.loadAsync(P.wb.zipBuf.slice(0));
+  const sf=zip.file("xl/styles.xml");
+  if(!sf)return false;
+  const par=new DOMParser(),ser=new XMLSerializer();
+  const stDoc=par.parseFromString(await sf.async("string"),"application/xml");
+  const doc=par.parseFromString(await zip.file(sh.path).async("string"),"application/xml");
+  const cellAt={};
+  for(const ce of doc.getElementsByTagName("c"))cellAt[ce.getAttribute("r")]=ce;
+  const sty=(ce,sd)=>payBorderSig(stDoc,ce.getAttribute("s"),sd).split("/")[0];
+  const heavy=(st)=>/medium|thick|double/i.test(st);
+  /* 얇은 줄 본보기: 같은 열 표 안에서 아래 줄이 thin 인 칸, 없으면 아무 열 */
+  const donorOf=(L,sd)=>{
+    for(const g of groups)for(let r=g.a;r<=g.b;r++){const ce=cellAt[L+r];if(ce&&ce.getAttribute("s")!=null&&sty(ce,sd)==="thin")return ce;}
+    for(let c=2;c<=maxC;c++)for(const g of groups)for(let r=g.a;r<=g.b;r++){const ce=cellAt[payIdxCol(c)+r];if(ce&&ce.getAttribute("s")!=null&&sty(ce,sd)==="thin")return ce;}
+    return null;
+  };
+  let n=0;
+  for(const g of groups)for(let r=g.a;r<g.b;r++)for(let c=2;c<=maxC;c++){
+    const L=payIdxCol(c);
+    for(const [rr,sd] of [[r,"bottom"],[r+1,"top"]]){
+      const ce=cellAt[L+rr];
+      if(!ce||ce.getAttribute("s")==null||!heavy(sty(ce,sd)))continue;
+      const d=donorOf(L,sd);
+      if(!d)continue;
+      const ns=payBorderSwap(stDoc,ce.getAttribute("s"),d.getAttribute("s"),sd);
+      if(ns!==ce.getAttribute("s")){ce.setAttribute("s",ns);n++;}
+    }
+  }
+  if(!n)return false;
+  zip.file(sh.path,ser.serializeToString(doc));
+  zip.file("xl/styles.xml",ser.serializeToString(stDoc));
+  await payAdoptBuf(await zip.generateAsync({type:"arraybuffer",compression:"DEFLATE"}));
+  return true;
+}
 /* 파일 구조 맞추기(한곳에서): 상여금 열을 이름 옆으로, 특별상여금·기지급액 열 만들기/지우기, 휴일근무수당 테두리 */
 function payColsNeed(){
   const P=window.__pay;
@@ -9135,6 +9186,7 @@ async function payColsSync(){
         if(paySheetByName("휴일근무수당")&&await payNormHol())ch=true;
         if(paySheetByName("휴일근무수당")){try{if(await payHolGroupBorders())ch=true;}catch(e8){console.warn("휴일/초과 묶음 선",e8);}}
         if(paySheetByName("상여금")&&await payNormBj())ch=true;
+        try{if(await payHourlyInnerLines())ch=true;}catch(e8){console.warn("시급직급여 가로줄",e8);}
       }
     }catch(e){console.warn("테두리 바로잡기 실패",e);}
     P.wb.__gb=true;
@@ -10209,6 +10261,7 @@ async function payDownload(){
         if(await payColsSync()){paySchedSave();renderPay();}
       }
     }catch(e){console.warn("상여금 열 옮기기 실패",e);}
+    try{if(await payHourlyInnerLines())paySchedSave();}catch(e){console.warn("시급직급여 가로줄",e);}
     const zip=await JSZip.loadAsync(P.wb.zipBuf.slice(0));
     const par=new DOMParser(),ser=new XMLSerializer();
     const NSX="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
