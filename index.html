@@ -529,7 +529,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v698</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v699</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -8379,6 +8379,11 @@ function payHdEdit(el){
   renderPay();
 }
 window.payHdEdit=payHdEdit;
+/* v699: 시급직급여 근무시간 — P.edits.__hrs.시급직급여["사업장|이름"] = 시간 (줄을 추가해도 안 밀리게 이름으로) */
+window.payHrsEdit=function(el){const P=window.__pay;P.edits=P.edits||{};const H=(P.edits["__hrs"]=P.edits["__hrs"]||{}),o=(H["시급직급여"]=H["시급직급여"]||{});
+  const t=String(el.textContent||"").replace(/[,\s시간h]/gi,"");const n=Number(t);const r=el.dataset.k;const old=o[r];
+  if(!t||isNaN(n)||n<=0)delete o[r];else o[r]=Math.round(n*100)/100;if(old===o[r])return;
+  if(!Object.keys(o).length)delete H["시급직급여"];if(!Object.keys(H).length)delete P.edits["__hrs"];paySchedSave();renderPay();};
 function payOtEdit(el){
   const r=el.dataset.r;
   const t=String(el.textContent||"").replace(/[,\s원일]/g,"").replace(/[×xX]/g,"*");
@@ -12172,12 +12177,13 @@ function renderPay(){
       for(const k in mg){const m=mg[k];m.rsV=m.rs;if(!(m.rs>1))continue;const r0=Number(k.replace(/[A-Z]+/,"")),col=k.replace(/\d+/g,"");
         let vis=0,first=null;for(let r2=r0;r2<r0+m.rs;r2++)if(!hideR[r2]&&r2!==titleRow){vis++;if(first==null)first=r2;}
         m.rsV=Math.max(vis,1);if((hideR[r0]||r0===titleRow)&&first!=null&&first!==r0)mvMg[col+first]=k;}
+      const isHrs=sh.name==="시급직급여";let hrsG=0,hrsAll=0,hrsGrp="";
       for(let r=1;r<=sh.maxR;r++){
         let tds="";
         let hasAny=false;
         if(r===titleRow)continue;
         if(hideR[r])continue;
-        curKind=rowKind(r);
+        curKind=rowKind(r);let hrDone=false;
         for(let c=1;c<=useC;c++){
           if(holHide.has(c)){if(hasTxt(sh.cells[payIdxCol(c)+r]))hasAny=true;continue;}
           const ref0=payIdxCol(c)+r,ref=mvMg[ref0]||ref0;
@@ -12213,6 +12219,12 @@ function renderPay(){
             const afHit=ed===undefined&&P.__af&&P.__af[sh.name+"!"+ref]&&cell&&cell.typ==="num"&&cell.v!=="";
             tds+=`<td class="ec${isStr?" ls":""}${ed!==undefined&&ed!==""?(isAuto?(typeof ed==="string"&&!isDue?"":" autofill"):" edited"):(hInp?" edited":(afHit?" autofill":""))}"${span} style="${scss}" title="${isAuto?"자동 채움 — 직접 고치면 그 값이 우선돼요":""}" contenteditable="true" data-sh="${esc(sh.name)}" data-ref="${ref}" onblur="payCellEdit(this)" onkeydown="payKeyDown(event,this)">${esc(disp)}</td>`;
           }
+          /* v699: 시급직급여 — 성명 바로 오른쪽에 '근무시간' 칸 (엑셀 근무현황처럼). 일용직 신고 시간에 쓰임 */
+          if(isHrs&&!hrDone&&(m?c+m.cs-1:c)>=2){hrDone=true;const kd=curKind,bt=cellTxt("B"+r).replace(/\s+/g,"");{const a9=cellTxt("A"+r).replace(/\s+/g,"");if(a9&&!/계$/.test(a9)&&kd!=="head")hrsGrp=a9;}const hk=hrsGrp+"|"+bt;const HS=((P.edits||{})["__hrs"]||{})["시급직급여"]||{};
+            if(kd==="head"){if(r===headFrom)tds+=`<td style="${KCSS.head}"${headTo>headFrom?` rowspan="${headTo-headFrom+1}"`:""}>근무시간</td>`;}
+            else if(kd==="tot"||kd==="sub"){const t=/합계|총계/.test(cellTxt("A"+r)+cellTxt("B"+r))?hrsAll:hrsG;if(!/합계|총계/.test(cellTxt("A"+r)+cellTxt("B"+r)))hrsG=0;tds+=`<td class="fx" style="${KCSS[kd]}">${t?(Math.round(t*10)/10)+"시간":'<span style="color:#b9b7ad">-</span>'}</td>`;}
+            else if(bt&&bt.indexOf("파출")<0&&kd!=="ret"){const h=HS[hk];if(h){hrsG+=h;hrsAll+=h;}tds+=`<td class="ec${h?" edited":""}" contenteditable="true" data-k="${esc(hk)}" onblur="payHrsEdit(this)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" title="이 달 근무시간 (예: 33 또는 32.5) — 일용직 신고 시간으로 쓰여요" style="text-align:right">${h?(Math.round(h*10)/10)+"시간":""}</td>`;}
+            else tds+=`<td style="${KCSS[kd]||""}"></td>`;}
         }
         if(isHol&&!holCompact){
           {
@@ -17673,7 +17685,8 @@ function ptxHourly(){
     const rate=rateC?hv(rateC+r):0;
     /* 시급 칸이 일당(3만원 이상)이면 하루 4시간 기준 */
     const hFromRate=rate>0?(rate>=30000?Math.round(amt/rate)*4:Math.round(amt/rate*2)/2):null;
-    out.push({name:b,biz,amt,hours:hourC?hv(hourC+r):(hsum||hFromRate),days,hourly:true});
+    const hTyped=((((P.edits||{})["__hrs"]||{})["시급직급여"])||{})[grp+"|"+bn]; /* v699: 시급직급여에 적은 근무시간이 먼저 */
+    out.push({name:b,biz,amt,hours:hTyped||(hourC?hv(hourC+r):(hsum||hFromRate)),days,hourly:true});
   }
   return out;
 }
