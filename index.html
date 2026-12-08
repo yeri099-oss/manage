@@ -529,7 +529,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v702</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v703</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -10983,16 +10983,19 @@ window.payBjRestorePrev=async function(){
 /* 상여금: 이름 바로 옆(C열)에 새 열을 만들고 라벨을 붙임 */
 async function payBjNewFront(label,pre){
   const P=window.__pay;
-  await payInsertColBefore("상여금",3);
-  const BJ=payBjCols();
-  payEdit("상여금","C"+BJ.hdrRow,label);
-  if(pre){P.edits["__bjpre"]=P.edits["__bjpre"]||{};P.edits["__bjpre"]["C"]=1;}
+  /* v703: 특별상여(월 이름이 아닌 항목)는 이번 달 열 바로 오른쪽에 (예: 11월 | 국중박) — 지난 항목 이력(10월 | 국중박)과 같은 순서. 월 열은 이름 옆 맨 앞 */
+  const B0=payBjCols();let at=3;
+  if(pre&&B0&&B0.monthCol){at=payColIdx(B0.monthCol)+1;while(B0.added.some(a=>payColIdx(a.col)===at))at++;}
+  await payInsertColBefore("상여금",at);
+  const BJ=payBjCols(),L=payIdxCol(at);
+  payEdit("상여금",L+BJ.hdrRow,label);
+  if(pre){P.edits["__bjpre"]=P.edits["__bjpre"]||{};P.edits["__bjpre"][L]=1;}
 }
 /* 상여금: 예전에 오른쪽 끝에 만든 추가 열을 이름 옆으로 옮겨야 하는지 / 옮기기 */
 function payBjLate(){
   const BJ=payBjCols();
   if(!BJ)return [];
-  const isAdded=(L)=>BJ.added.some((a)=>a.col===L);
+  const isAdded=(L)=>L===BJ.monthCol||BJ.added.some((a)=>a.col===L);
   let c=3;
   while(isAdded(payIdxCol(c)))c++;
   const out=BJ.added.filter((a)=>payColIdx(a.col)>c).map((a)=>({col:a.col,label:a.label}));
@@ -11012,11 +11015,36 @@ function payBjLate(){
   }
   return out.sort((x,y)=>payColIdx(x.col)-payColIdx(y.col));
 }
+/* v703: 앞쪽에 붙은 이번 달 추가 열 묶음에서 특별상여(선지급 등)가 월 열 왼쪽에 있으면 월 열 오른쪽으로 (11월 | 국중박). 앱이 만든 열끼리라 적은 값만 맞바꿈 */
+function payBjMonthFirst(){
+  const P=window.__pay,BJ=payBjCols();
+  if(!BJ||!BJ.monthCol)return false;
+  if(!BJ.added.some((a)=>a.col===BJ.monthCol))return false;
+  const blk=[];let c=3;
+  while(BJ.added.some((a)=>a.col===payIdxCol(c))){blk.push(payIdxCol(c));c++;}
+  const mi=blk.indexOf(BJ.monthCol);
+  if(mi<=0)return false;
+  const want=[BJ.monthCol].concat(blk.filter((L)=>L!==BJ.monthCol)); /* want[i] 가 blk[i] 자리로 */
+  const map={};want.forEach((L,i)=>{map[L]=blk[i];});
+  const boxes=[P.edits["상여금"],(P.autoSet||{})["상여금"],P.edits["__bjpre"]];
+  for(const box of boxes){
+    if(!box)continue;
+    const moved={};
+    for(const ref of Object.keys(box)){
+      const L=ref.replace(/\d+/g,"");
+      if(map[L]===undefined)continue;
+      moved[map[L]+ref.slice(L.length)]=box[ref];delete box[ref];
+    }
+    Object.assign(box,moved);
+  }
+  return true;
+}
 async function payBjFront(){
   const P=window.__pay;
   if(P.bjMoving)return false;
+  const mv=payBjMonthFirst();
   const late=payBjLate();
-  if(!late.length)return false;
+  if(!late.length)return mv;
   P.bjMoving=true;
   try{
     for(let i=0;i<late.length;i++){
