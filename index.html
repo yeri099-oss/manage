@@ -546,7 +546,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v714</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v715</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -16984,7 +16984,7 @@ function renderBuyTax(){
       ${seg("view",[["card","카드"],["list","표"],["vendor","거래처별"]])}
       ${u.ym?`<button class="btn btn-sm btn-ghost" style="margin-left:auto" onclick="btaxDelMonth()">🗑 이 달 자료 지우기</button>`:""}
     </div>
-    <div class="btx-bar"><input type="search" class="btx-q" id="btaxQ" placeholder="🔍 상호·사업자번호·품목·금액·날짜로 찾기" value="${esc(u.q||"")}" oninput="btaxSet('q',this.value)">
+    <div class="btx-bar"><input type="search" class="btx-q" id="btaxQ" name="btaxq-nohist" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="🔍 상호·사업자번호·품목·금액·날짜로 찾기" value="${esc(u.q||"")}" oninput="btaxSet('q',this.value)">
       <span class="footnote">띄어 쓰면 모두 포함된 것만 · 사업자번호는 - 없이도 찾아요 · 사업자번호·상호·금액을 누르면 복사(사업자번호는 이카운트 거래처코드처럼 - 없이)</span></div>
     <div id="btaxList"></div>`:`<div class="footnote" style="margin-top:10px">아직 올린 자료가 없어요. 홈택스 › 조회/발급 › 전자세금계산서 › 목록조회 › 매입에서 엑셀로 받아 올려주세요.</div>`}
   </div>`;
@@ -17034,7 +17034,7 @@ function btaxList(){
         <div class="btc-row"><span class="btc-lb">거래처</span><div style="min-width:0">${cp(r.n,esc(r.n)+ci,"btc-nm blk")}${cp(r.b.replace(/-/g,""),esc(r.b)+ci,"btc-bn")}</div></div>
         <div class="btc-amt"><div class="${r.g<0?"neg":""}">${cp(r.g,`<span>공급가액</span><b>${fmt(r.g)}</b>`,"blk")}</div><div class="${r.v<0?"neg":""}">${cp(r.v,`<span>부가세</span><b>${fmt(r.v)}</b>`,"blk")}</div><div class="sum ${r.s<0?"neg":""}">${cp(r.s,`<span>합계</span><b>${fmt(r.s)}</b>`,"blk")}</div></div>
         <div class="btc-row"><span class="btc-lb">적요(품목)</span><div class="btc-it">${cp(r.i,esc(r.i||"-")+ci)}${sub?`<small>${esc(sub)}</small>`:""}</div></div>
-        <div class="btc-foot"><span title="${esc(r.rn||"")}">${esc((r.rn||"").replace(/^주식회사\s*|^\(주\)/,"").slice(0,14))}</span><input value="${esc(r.m||"")}" placeholder="메모" onchange="btaxMemo('${r._id}',${i},this.value)"></div>
+        <div class="btc-foot"><span title="${esc(r.rn||"")}">${esc((r.rn||"").replace(/^주식회사\s*|^\(주\)/,"").slice(0,14))}</span><input value="${esc(r.m||"")}" placeholder="메모" autocomplete="off" onchange="btaxMemo('${r._id}',${i},this.value)"></div>
       </div>`;}).join("")}</div>
       ${R.length>CMAX?`<div class="footnote" style="margin-top:8px">${CMAX}건까지만 보여요 — 검색이나 월로 좁혀주세요</div>`:""}
       ${!R.length?`<div class="footnote" style="margin-top:8px">${u.q?`'${esc(u.q)}'에 맞는 계산서가 없어요 — 홈택스 자료에 없다면 이카운트에만 있는 거래예요.`:"조건에 맞는 계산서가 없어요."}</div>`:""}
@@ -17049,7 +17049,7 @@ function btaxList(){
       <td>${cp(r.b.replace(/-/g,""),esc(r.b))}</td><td class="nm">${cp(r.n,esc(r.n))}</td>
       <td class="r">${cp(r.g,fmt(r.g))}</td><td class="r">${cp(r.v,fmt(r.v))}</td><td class="r">${cp(r.s,fmt(r.s))}</td>
       <td class="itm">${esc(r.i)}</td><td class="rcv rcvc">${esc(r.rn||"")}</td>
-      <td><input class="mm" value="${esc(r.m||"")}" placeholder="예: 이카운트 입력함" onchange="btaxMemo('${r._id}',${i},this.value)"></td></tr>`;}).join("")}
+      <td><input class="mm" autocomplete="off" value="${esc(r.m||"")}" placeholder="예: 이카운트 입력함" onchange="btaxMemo('${r._id}',${i},this.value)"></td></tr>`;}).join("")}
     <tr class="tot"><td></td><td colspan="${multiCo||multiK?4:3}">합계 ${R.length}건</td><td class="r">${fmt(T.g)}</td><td class="r">${fmt(T.v)}</td><td class="r">${fmt(T.s)}</td><td colspan="3"></td></tr></tbody></table></div>
     ${R.length>MAX?`<div class="footnote">${MAX}건까지만 보여요 — 검색이나 월로 좁혀주세요 (합계는 전체 ${R.length}건 기준)</div>`:""}
     ${!R.length?`<div class="footnote" style="margin-top:8px">${u.q?`'${esc(u.q)}'에 맞는 계산서가 없어요 — 홈택스 자료에 없다면 이카운트에만 있는 거래예요.`:"조건에 맞는 계산서가 없어요."}</div>`:""}
