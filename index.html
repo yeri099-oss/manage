@@ -546,7 +546,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v722</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v723</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -7759,19 +7759,23 @@ function payAutoFill(){
       const byLabel={};
       groups.forEach(g=>{const l=groupLabel(g);if(l&&!byLabel[l])byLabel[l]=g;});
       const holOf=P.holOf||{};
+      const PC=payPumCols()||{};const cE=PC.pay||"E",cF=PC.ot||"F",cG=PC.hol||"G",cH=PC.bon||"H",cSb=PC.sbon||null;
       tgts.forEach((r)=>{
         const b=pw.cells["B"+r];
         const bt=b&&b.typ==="str"?String(b.v).trim():"";
         const g=byLabel[bt];
         if(!g)return;
         const cmP=em.cm;
-        af("급여품의","E"+r,gSum(g,cmP.pay));
-        af("급여품의","H"+r,gSum(g,cmP.bon)+(cmP.sbon?g.reduce((t,rr)=>t+V(cmP.sbon+rr),0):0));
+        af("급여품의",cE+r,gSum(g,cmP.pay));
+        /* v723: 급여품의에 특별상여금 열이 있으면 따로, 없으면 상여금에 합쳐서 */
+        const sbG=cmP.sbon?g.reduce((t,rr)=>t+V(cmP.sbon+rr),0):0;
+        af("급여품의",cH+r,gSum(g,cmP.bon)+(cSb?0:sbG));
+        if(cSb)af("급여품의",cSb+r,sbG);
         /* 제수당 합 = 휴일수당(휴일시트) + 초과·기타 → 품의 G=휴일합, F=나머지 */
         const cSum=gSum(g,cmP.alw);
         const holSum=g.reduce((t,rr)=>t+(holOf[rr]||0),0);
-        af("급여품의","G"+r,holSum);
-        af("급여품의","F"+r,Math.round(cSum-holSum));
+        af("급여품의",cG+r,holSum);
+        af("급여품의",cF+r,Math.round(cSum-holSum));
       });
     }
     try{if(typeof payDailyFill==="function")payDailyFill(af);}catch(e7){console.warn("일용직 급여",e7);}
@@ -7798,10 +7802,11 @@ function payAutoFill(){
         else if(inYear&&t.trim()===ym.m+"월"){mrow=r;break;}
       }
       if(mrow&&tot!=null){
-        af("인건비현황","C"+mrow,pv("E"+tot)-yong); /* 급여(용역 제외) */
-        af("인건비현황","D"+mrow,pv("F"+tot));      /* 초과근무수당 */
-        af("인건비현황","E"+mrow,pv("G"+tot));      /* 휴일근무수당 */
-        af("인건비현황","J"+mrow,pv("I"+tot));      /* 퇴직금 */
+        const PC2=payPumCols()||{};
+        af("인건비현황","C"+mrow,pv((PC2.pay||"E")+tot)-yong); /* 급여(용역 제외) */
+        af("인건비현황","D"+mrow,pv((PC2.ot||"F")+tot));      /* 초과근무수당 */
+        af("인건비현황","E"+mrow,pv((PC2.hol||"G")+tot));      /* 휴일근무수당 */
+        af("인건비현황","J"+mrow,pv((PC2.ret||"I")+tot));      /* 퇴직금 */
         af("인건비현황","H"+mrow,yong);             /* 용역직 */
         const allRows=groups.flat?groups.flat():[].concat.apply([],groups);
         const monAll=gSum(allRows,em.cm.bon);
@@ -7907,6 +7912,64 @@ function payApplyEpc(){
   P.result={matched:matched,notFound:notFound,mismatch:mismatch};
   try{if(typeof payEpcRecheck==="function")payEpcRecheck();}catch(e9){}
   toast("상용직 "+matched.length+"명 급여·수당·상여·공제 전 항목 반영됨");
+}
+/* v723: 급여품의 머리글로 열 찾기 (급여·초과·휴일·상여금·특별상여금·퇴직금) — 열을 넣어도 따라감 */
+function payPumCols(){
+  const P=window.__pay,pw=paySheetByName("급여품의");if(!pw)return null;
+  const ed=(P.edits||{})["급여품의"]||{};
+  const tx=(ref)=>{const e=ed[ref];if(e!==undefined&&typeof e!=="object")return String(e||"").replace(/\s+/g,"");const c=pw.cells[ref];return c&&c.typ==="str"?String(c.v).replace(/\s+/g,""):"";};
+  let hRow=0;for(let r=1;r<=6&&!hRow;r++)for(let c=1;c<=pw.maxC;c++)if(tx(payIdxCol(c)+r)==="부서"){hRow=r;break;}
+  if(!hRow)return null;
+  const o={hRow};
+  for(let c=3;c<=pw.maxC;c++){
+    const L=payIdxCol(c);
+    for(const t of [tx(L+hRow),tx(L+(hRow+1))]){
+      if(!t)continue;
+      if(t==="급여"&&!o.pay)o.pay=L;
+      else if(/초과/.test(t)&&!o.ot)o.ot=L;
+      else if(/휴일/.test(t)&&!o.hol)o.hol=L;
+      else if(/특별상여/.test(t)&&!o.sbon)o.sbon=L;
+      else if(/^상여/.test(t)&&!o.bon)o.bon=L;
+      else if(/퇴직/.test(t)&&!o.ret)o.ret=L;
+    }
+  }
+  return o;
+}
+/* v723: 급여품의 상여금 오른쪽에 특별상여금 열 만들기 (한 번) — 인건비현황처럼 따로 표기 */
+function payPumSbNeed(){const o=payPumCols();return !!(o&&o.bon&&!o.sbon);}
+async function payPumSbCol(){
+  const P=window.__pay;const o=payPumCols();
+  if(!o||!o.bon||o.sbon)return false;
+  const bi=payColIdx(o.bon),at=bi+1,NL=payIdxCol(at),BL=o.bon;
+  await payInsertColBefore("급여품의",at);
+  /* 새 열 서식은 상여금 열과 같게 (오른쪽 열 서식을 복사해 온 것을 바꿈), 머리글이 위아래로 합쳐져 있으면 새 열도 */
+  const sh=paySheetByName("급여품의");
+  const NSX="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+  const zip=await JSZip.loadAsync(P.wb.zipBuf.slice(0));
+  const par=new DOMParser(),ser=new XMLSerializer();
+  const doc=par.parseFromString(await zip.file(sh.path).async("string"),"application/xml");
+  for(const rw of doc.getElementsByTagName("row")){
+    let b=null,n=null;
+    for(const ce of rw.getElementsByTagName("c")){const L=ce.getAttribute("r").replace(/\d+/g,"");if(L===BL)b=ce;else if(L===NL)n=ce;}
+    if(b&&b.getAttribute("s")!=null){
+      if(!n){n=doc.createElementNS(NSX,"c");n.setAttribute("r",NL+rw.getAttribute("r"));rw.insertBefore(n,b.nextSibling);}
+      n.setAttribute("s",b.getAttribute("s"));
+    }
+  }
+  let mcs=doc.getElementsByTagName("mergeCells")[0];
+  for(const mc of [...doc.getElementsByTagName("mergeCell")]){
+    const m=String(mc.getAttribute("ref")).match(/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/);
+    if(m&&m[1]===BL&&m[3]===BL&&+m[2]<=o.hRow+1){const n8=doc.createElementNS(NSX,"mergeCell");n8.setAttribute("ref",NL+m[2]+":"+NL+m[4]);mcs.appendChild(n8);}
+  }
+  if(mcs)mcs.setAttribute("count",String(mcs.getElementsByTagName("mergeCell").length));
+  zip.file(sh.path,ser.serializeToString(doc));
+  await payAdoptBuf(await zip.generateAsync({type:"arraybuffer",compression:"DEFLATE"}));
+  /* 머리글: 상여금 머리글이 있는 줄에 '특별상여금' */
+  const ed=(P.edits||{})["급여품의"]||{};const sh2=paySheetByName("급여품의");
+  let hr=o.hRow;{const c1=sh2.cells[BL+o.hRow];const e1=ed[BL+o.hRow];const t1=String(e1!==undefined?(e1||""):(c1&&c1.typ==="str"?c1.v:"")).replace(/\s+/g,"");if(!/^상여/.test(t1))hr=o.hRow+1;}
+  payEdit("급여품의",NL+hr,"특별상여금");
+  /* 이미 상여금 칸에 합쳐 둔 값은 다음 자동 채움 때 나눠짐(자동 칸). 직접 고친 상여금 칸은 그대로 */
+  return true;
 }
 /* ===== v711: 상여 → 이카운트 입력표 · 이카운트 급여대장 상여/공제 대사 ===== */
 function payBjPersonList(){
@@ -9270,7 +9333,8 @@ function payColsNeed(){
   try{
     if(!P.wb.__gb&&(paySheetByName("휴일근무수당")||paySheetByName("상여금")))return true;
     if(typeof payBjLate==="function"&&payBjLate().length)return true;
-    {const B9=payBjCols();if(B9&&B9.ym&&!B9.monthCol)return true;} /* v704: 이번 달 열이 없으면 다시 만듦 */
+    {const B9=payBjCols();if(B9&&B9.ym&&!B9.monthCol)return true;}
+    if(typeof payPumSbNeed==="function"&&payPumSbNeed())return true; /* v704: 이번 달 열이 없으면 다시 만듦 */
     return paySbNeed();
   }catch(e){return false;}
 }
@@ -9284,6 +9348,7 @@ async function payColsSync(){
     try{const B9=payBjCols();if(B9&&B9.ym&&!B9.monthCol){await payBjNewFront(B9.ym.m+"월",false);ch=true;}}catch(e){console.warn("상여금 이번 달 열 만들기 실패",e);}
     try{if(typeof payBjFront==="function"&&await payBjFront())ch=true;}catch(e){console.warn("상여금 열 옮기기 실패",e);}
     try{if(await paySbMatSync())ch=true;}catch(e){console.warn("특별상여금 열 만들기 실패",e);}
+    try{if(await payPumSbCol())ch=true;}catch(e){console.warn("급여품의 특별상여금 열",e);P.syncFail=(P.syncFail||0)+1;}
     try{
       if(!P.wb.__gb){
         if(paySheetByName("휴일근무수당")){try{if(await payHolCompact())ch=true;}catch(e8){console.warn("휴일 새 모양",e8);}}
