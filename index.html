@@ -546,7 +546,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v711</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v712</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -14515,6 +14515,7 @@ try { pageIdentity(/^#(withdraw|출금)/.test(decodeURIComponent(location.hash))
 let __fitT=null;
 function fitPanel(){const el=document.querySelector(".main > .tab-panel:not(.hidden)");if(!el)return;
   if(el.id==="tab-jagum"){el.style.maxWidth="";return;} /* 자금일보는 원래 폭 그대로 */
+  if(el.id==="tab-buy"){const tx=document.getElementById("tab-buytax");if(tx&&!tx.classList.contains("hidden")){el.style.maxWidth="";return;}} /* v712: 매입›계산서는 화면 폭 전체 (표가 줄바꿈 없이 넓게) */
   const BASE=el.id==="tab-pos"?1320:960;el.style.maxWidth=BASE+"px"; /* v660: 포스매출은 그래프·표가 한 줄에 두 개씩 들어가게 넓게 */
   let need=0;const R=el.getBoundingClientRect().right;
   el.querySelectorAll("table").forEach(t=>{if(!t.offsetParent)return;const p=t.parentElement;const over=Math.max(t.scrollWidth-(p?p.clientWidth:0),t.getBoundingClientRect().right-R);if(over>need)need=over;});
@@ -16913,10 +16914,11 @@ function renderBuyTax(){
 #tab-buytax .btx-tile{border:1px solid var(--grid);border-radius:10px;padding:7px 14px;background:#fff;min-width:110px}
 #tab-buytax .btx-tile b{display:block;font-size:17px}
 #tab-buytax .btx-tile span{font-size:11.5px;color:#777}
-#tab-buytax>.card{width:100%;box-sizing:border-box}
-#tab-buytax .btx-wrap{max-height:72vh;overflow:auto;border:1px solid #c9c7bd;border-radius:6px;width:fit-content;max-width:100%}
-#tab-buytax table.btx{border-collapse:collapse;font-size:13px;white-space:nowrap}
-#tab-buytax table.btx th{position:sticky;top:0;z-index:2;background:#efeee8;padding:7px 8px;border-bottom:1px solid #a9a79d;cursor:pointer;user-select:none;font-weight:700}
+#tab-buytax{width:100%;box-sizing:border-box}
+#tab-buytax>.card{width:100%;box-sizing:border-box;max-width:none}
+#tab-buytax .btx-wrap{border:1px solid #c9c7bd;border-radius:6px} /* v712: 표 안 스크롤 없이 창 전체로 스크롤 */
+#tab-buytax table.btx{border-collapse:collapse;font-size:13px;white-space:nowrap;width:100%}
+#tab-buytax table.btx th{position:sticky;top:var(--btxTop,0px);z-index:5;background:#efeee8;padding:7px 8px;border-bottom:1px solid #a9a79d;cursor:pointer;user-select:none;font-weight:700}
 #tab-buytax table.btx td{padding:5px 8px;border-bottom:1px solid #e1e0d9}
 #tab-buytax table.btx td.r{text-align:right;font-variant-numeric:tabular-nums}
 #tab-buytax table.btx tr.ok td{background:#f0f7f2;color:#4b6b55}
@@ -16924,14 +16926,16 @@ function renderBuyTax(){
 #tab-buytax table.btx tr.neg td.r{color:#c0392b}
 #tab-buytax .cp{cursor:copy;border-radius:4px}
 #tab-buytax .cp:hover{background:#e8f0ff;outline:1px solid #b9cdf5}
-#tab-buytax .itm{max-width:300px;overflow:hidden;text-overflow:ellipsis}
-#tab-buytax .rcv{max-width:170px;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:#777}
+#tab-buytax .itm{white-space:normal;word-break:break-all;min-width:120px}
+#tab-buytax .rcv{white-space:normal;word-break:break-all;min-width:80px;font-size:12px;color:#777}
+#tab-buytax table.btx td.nm{white-space:normal;min-width:110px}
 #tab-buytax .bdg{display:inline-block;font-size:11px;padding:1px 6px;border-radius:6px;margin-right:3px;font-weight:700}
 #tab-buytax .bdg.kk{background:#e8f1ea;color:#2a6b46}#tab-buytax .bdg.ep{background:#f3e9f7;color:#7b3a99}
 #tab-buytax .bdg.T{background:#eaf1fb;color:#2f5fd0}#tab-buytax .bdg.F{background:#fdf0e3;color:#b8650f}
-#tab-buytax input.mm{width:150px;font-size:12.5px;padding:3px 6px;border:1px solid #d8d6cc;border-radius:5px}
-#tab-buytax tr.tot td{font-weight:700;background:#f7f6f1;position:sticky;bottom:0}
-@media (max-width:640px){#tab-buytax .itm{max-width:180px}}`;document.head.appendChild(c);}
+#tab-buytax input.mm{width:120px;font-size:12.5px;padding:3px 6px;border:1px solid #d8d6cc;border-radius:5px}
+#tab-buytax tr.tot td{font-weight:700;background:#f7f6f1}
+@media (max-width:1100px){#tab-buytax .rcvc{display:none}#tab-buytax table.btx td,#tab-buytax table.btx th{padding:5px 5px}#tab-buytax input.mm{width:84px}#tab-buytax .itm{min-width:90px}#tab-buytax table.btx td.nm{min-width:90px}}
+@media (max-width:640px){#tab-buytax .btx-wrap{overflow-x:auto}}`;document.head.appendChild(c);}
   const seg=(k,opts)=>`<span class="btx-seg">${opts.map(([v,lb])=>`<button class="${u[k]===v?"on":""}" onclick="btaxSet('${k}','${v}')">${lb}</button>`).join("")}</span>`;
   const ymLb=ym=>`20${ym.slice(0,2)}년 ${Number(ym.slice(2))}월`;
   const has=yms.length>0;
@@ -16961,6 +16965,13 @@ function renderBuyTax(){
 }
 function btaxList(){
   const box=document.getElementById("btaxList");if(!box)return;
+  { /* v712: 머리글이 위 메뉴(상단바·서브탭 줄) 바로 아래에 붙어 있게 */
+    const tb=document.querySelector(".topbar"),sb=document.getElementById("subBar");let top=0;
+    if(tb&&/sticky|fixed/.test(getComputedStyle(tb).position))top+=tb.offsetHeight;
+    if(sb&&sb.offsetHeight&&/sticky|fixed/.test(getComputedStyle(sb).position))top+=sb.offsetHeight;
+    document.getElementById("tab-buytax").style.setProperty("--btxTop",top+"px");
+    if(!window.__btax.rs){window.__btax.rs=1;addEventListener("resize",()=>{const t=document.getElementById("tab-buytax");if(t&&!t.classList.contains("hidden"))btaxList();});}
+  }
   const u=window.__btax.ui,R=btaxFiltered();
   const T=R.reduce((t,r)=>{t.g+=r.g;t.v+=r.v;t.s+=r.s;if(r.ok)t.ok++;return t;},{g:0,v:0,s:0,ok:0});
   const tiles=`<div class="btx-tiles"><div class="btx-tile"><span>건수</span><b>${fmt(R.length)}건</b></div><div class="btx-tile"><span>공급가액</span><b>${fmt(T.g)}</b></div><div class="btx-tile"><span>세액</span><b>${fmt(T.v)}</b></div><div class="btx-tile"><span>합계금액</span><b>${fmt(T.s)}</b></div><div class="btx-tile"><span>이카운트 확인</span><b>${fmt(T.ok)} / ${fmt(R.length)}</b></div></div>`;
@@ -16980,14 +16991,14 @@ function btaxList(){
   R.sort((x,y)=>{let c;if(sk==="n"||sk==="b"||sk==="i")c=String(x[sk]||"").localeCompare(String(y[sk]||""),"ko");else if(sk==="d")c=x.d.localeCompare(y.d)||x.n.localeCompare(y.n,"ko");else c=(x[sk]||0)-(y[sk]||0);return u.desc?-c:c;});
   const multiCo=u.co==="all"&&new Set(R.map(r=>r._co)).size>1,multiK=u.kind==="all"&&new Set(R.map(r=>r.t)).size>1;
   const MAX=600,show=R.slice(0,MAX);
-  box.innerHTML=tiles+`<div class="btx-wrap"><table class="btx"><thead><tr><th title="이카운트에 입력된 것 확인하면 체크">확인</th><th onclick="btaxSort('d')">작성일자${ar("d")}</th>${multiCo||multiK?"<th>구분</th>":""}<th onclick="btaxSort('b')">사업자번호${ar("b")}</th><th style="text-align:left" onclick="btaxSort('n')">상호${ar("n")}</th><th onclick="btaxSort('g')">공급가액${ar("g")}</th><th onclick="btaxSort('v')">세액${ar("v")}</th><th onclick="btaxSort('s')">합계${ar("s")}</th><th style="text-align:left" onclick="btaxSort('i')">품목명${ar("i")}</th><th style="text-align:left">받는 곳</th><th style="text-align:left">메모</th></tr></thead><tbody>
-    ${show.map(r=>{const i=btaxFind(r);const tip=[r.ceo&&"대표 "+r.ceo,r.a&&"승인번호 "+r.a,r.ty,r.rc,r.k2,(r.sp||r.q||r.u)&&[r.sp,r.q&&"수량 "+r.q,r.u&&"단가 "+r.u].filter(Boolean).join(" "),r.nt&&"비고 "+r.nt,r.pn&&"품목비고 "+r.pn].filter(Boolean).join(" · ");
+  box.innerHTML=tiles+`<div class="btx-wrap"><table class="btx"><thead><tr><th title="이카운트에 입력된 것 확인하면 체크">확인</th><th onclick="btaxSort('d')">작성일자${ar("d")}</th>${multiCo||multiK?"<th>구분</th>":""}<th onclick="btaxSort('b')">사업자번호${ar("b")}</th><th style="text-align:left" onclick="btaxSort('n')">상호${ar("n")}</th><th onclick="btaxSort('g')">공급가액${ar("g")}</th><th onclick="btaxSort('v')">세액${ar("v")}</th><th onclick="btaxSort('s')">합계${ar("s")}</th><th style="text-align:left" onclick="btaxSort('i')">품목명${ar("i")}</th><th class="rcvc" style="text-align:left">받는 곳</th><th style="text-align:left">메모</th></tr></thead><tbody>
+    ${show.map(r=>{const i=btaxFind(r);const tip=[r.rn&&"받는 곳 "+r.rn,r.ceo&&"대표 "+r.ceo,r.a&&"승인번호 "+r.a,r.ty,r.rc,r.k2,(r.sp||r.q||r.u)&&[r.sp,r.q&&"수량 "+r.q,r.u&&"단가 "+r.u].filter(Boolean).join(" "),r.nt&&"비고 "+r.nt,r.pn&&"품목비고 "+r.pn].filter(Boolean).join(" · ");
       return `<tr class="${r.ok?"ok":""}${r.s<0?" neg":""}" title="${esc(tip)}">
       <td style="text-align:center"><input type="checkbox" ${r.ok?"checked":""} onchange="btaxOk('${r._id}',${i},this.checked)"></td>
       <td>${r.d}</td>${multiCo||multiK?`<td>${multiCo?`<span class="bdg ${r._co}">${BTAX_CO[r._co]}</span>`:""}${multiK?`<span class="bdg ${r.t}">${r.t==="T"?"세금":"계산서"}</span>`:""}</td>`:""}
-      <td>${cp(r.b.replace(/-/g,""),esc(r.b))}</td><td>${cp(r.n,esc(r.n))}</td>
+      <td>${cp(r.b.replace(/-/g,""),esc(r.b))}</td><td class="nm">${cp(r.n,esc(r.n))}</td>
       <td class="r">${cp(r.g,fmt(r.g))}</td><td class="r">${cp(r.v,fmt(r.v))}</td><td class="r">${cp(r.s,fmt(r.s))}</td>
-      <td class="itm">${esc(r.i)}</td><td class="rcv">${esc(r.rn||"")}</td>
+      <td class="itm">${esc(r.i)}</td><td class="rcv rcvc">${esc(r.rn||"")}</td>
       <td><input class="mm" value="${esc(r.m||"")}" placeholder="예: 이카운트 입력함" onchange="btaxMemo('${r._id}',${i},this.value)"></td></tr>`;}).join("")}
     <tr class="tot"><td></td><td colspan="${multiCo||multiK?4:3}">합계 ${R.length}건</td><td class="r">${fmt(T.g)}</td><td class="r">${fmt(T.v)}</td><td class="r">${fmt(T.s)}</td><td colspan="3"></td></tr></tbody></table></div>
     ${R.length>MAX?`<div class="footnote">${MAX}건까지만 보여요 — 검색이나 월로 좁혀주세요 (합계는 전체 ${R.length}건 기준)</div>`:""}
