@@ -546,7 +546,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v724</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v725</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -20105,6 +20105,7 @@ window.cardSetAcct=function(key,si,ri,v){
   const sy=window.scrollY;
   cardSched(key);renderExpense();
   if(window.__cardAcNext!=null){window.scrollTo(0,sy);setTimeout(()=>{cardAcFocusNext();},0);}
+  else if(window.__cardFocusT){window.scrollTo(0,sy);setTimeout(cardFocusRestore,0);}
 };
 /* v707: 적은 글자로 계정 찾기 — 같음 > 앞부분 같음 > 들어 있음 (띄어쓰기 무시) */
 function cardAcMatch(t){
@@ -20136,15 +20137,36 @@ window.cardAcPrev=function(el,hide){
   h.textContent=v?"→ "+(v==="__fit"?"복리후생비(체력단련)":v):"맞는 계정 없음";
   h.style.color=v?"#2F6B3F":"#B3261E";h.style.display="block";
 };
+/* v725: 방향키 4개로 세부내역 ↔ 계정 칸 이동 (엑셀처럼) — 글자 중간에선 좌우는 커서 이동 */
+window.cardNavKey=function(ev,el){
+  let k=ev.key;if(k==="Enter"&&el.classList.contains("cardXIn"))k="ArrowDown"; /* 세부내역도 엔터 = 아래 칸 */
+  if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].indexOf(k)<0||ev.shiftKey||ev.altKey||ev.ctrlKey||ev.metaKey)return false;
+  const len=String(el.value||"").length,s0=el.selectionStart,s1=el.selectionEnd,full=s0===0&&s1===len;
+  if(k==="ArrowLeft"&&!(full||(s0===0&&s1===0)))return false;
+  if(k==="ArrowRight"&&!(full||s0===len))return false;
+  const isAc=el.classList.contains("cardAcIn"),cls=isAc?"cardAcIn":"cardXIn";
+  let t=null;
+  if(k==="ArrowUp"||k==="ArrowDown"){const all=[...document.querySelectorAll("input."+cls)],p=all.indexOf(el);t=all[p+(k==="ArrowDown"?1:-1)]||null;}
+  else if(k==="ArrowRight"&&!isAc)t=document.querySelector(`input.cardAcIn[data-si="${el.dataset.si}"][data-i="${el.dataset.i}"]`);
+  else if(k==="ArrowLeft"&&isAc)t=document.querySelector(`input.cardXIn[data-si="${el.dataset.si}"][data-i="${el.dataset.i}"]`);
+  if(!t)return false;
+  ev.preventDefault();
+  window.__cardFocusT={cls:t.classList.contains("cardAcIn")?"cardAcIn":"cardXIn",si:t.dataset.si,i:t.dataset.i};
+  clearTimeout(window.__cardFocusTm);window.__cardFocusTm=setTimeout(()=>{window.__cardFocusT=null;},600);
+  t.focus();try{t.select();}catch(e){}
+  return true;
+};
+function cardFocusRestore(){const n=window.__cardFocusT;if(!n)return;const t=document.querySelector(`input.${n.cls}[data-si="${n.si}"][data-i="${n.i}"]`);if(t&&document.activeElement!==t){t.focus();try{t.select();}catch(e){}}}
 window.cardAcKey=function(ev,el){
-  if(ev.key==="Enter"||(ev.key==="ArrowDown"&&!el.value)){ev.preventDefault();setTimeout(()=>cardAcApply(el,true),0);}
+  if(cardNavKey(ev,el))return;
+  if(ev.key==="Enter"){ev.preventDefault();setTimeout(()=>cardAcApply(el,true),0);}
   else if(ev.key==="Escape"){el.blur();}
 };
 function cardAcFocusNext(){
   const n=window.__cardAcNext;if(n==null)return;window.__cardAcNext=null;
   const t=document.querySelector(`input.cardAcIn[data-si="${n.si}"][data-i="${n.i}"]`);if(t){t.focus();t.select();}
 }
-window.cardSetX=function(key,si,ri,v){const doc=cardStore()[key];const r=doc&&doc.sheets[si]&&doc.sheets[si].rows[ri];if(!r)return;r.x=String(v||"").trim();r.xE=1;r.fit=/체력/.test(r.x)||/개인주문/.test(r.x);cardSched(key);renderExpense();};
+window.cardSetX=function(key,si,ri,v){const doc=cardStore()[key];const r=doc&&doc.sheets[si]&&doc.sheets[si].rows[ri];if(!r)return;r.x=String(v||"").trim();r.xE=1;r.fit=/체력/.test(r.x)||/개인주문/.test(r.x);const sy=window.scrollY;cardSched(key);renderExpense();if(window.__cardFocusT){window.scrollTo(0,sy);setTimeout(cardFocusRestore,0);}};
 function cardHolderXlsxSheet(sh){
   const rows=[[{v:"카드소지자",s:1},{v:(sh.labels&&sh.labels.d)||"승인일자",s:1},{v:"가맹점명",s:1},{v:"승인금액",s:1},{v:"세부내역",s:1},{v:"비고",s:1}]];let sum=0;
   cardDateOrder(sh).forEach(i=>{const r=sh.rows[i];sum+=r.a;const h=String(r.h||sh.holder||"").replace(/^\(지\)/,"").trim()||sh.name;
@@ -20275,12 +20297,12 @@ function renderExpCard(){
     if(si!==selSi)return "";
     if(view==="date"){
       const idx=cardDateOrder(p.sh);
-      const trs=idx.map(i=>{const r=p.sh.rows[i];return `<tr${cardIsChk(r)?' style="background:#FDECEC"':""}><td>${esc(r.d)}</td><td class="l">${esc(r.m)}</td><td class="l"><div style="display:flex;gap:6px;align-items:center"><input value="${esc(r.x||"")}" placeholder="세부내역" onchange="cardSetX('${ym.key}',${si},${i},this.value)" style="font:inherit;font-size:12.5px;flex:1;width:100%;min-width:140px;box-sizing:border-box;padding:2px 6px;border:1px solid var(--line,#e3e3e3);border-radius:6px;background:#fff">${cardIsFit(r)?'<span class="unit" style="color:#8a5a00;white-space:nowrap;flex:none">💪 체력단련</span>':""}</div></td><td style="text-align:right;${r.a<0?"color:#b42318":""}">${fmt(r.a)}</td><td>${selOpt(r,si,i)}</td></tr>`;}).join("");
+      const trs=idx.map(i=>{const r=p.sh.rows[i];return `<tr${cardIsChk(r)?' style="background:#FDECEC"':""}><td>${esc(r.d)}</td><td class="l">${esc(r.m)}</td><td class="l"><div style="display:flex;gap:6px;align-items:center"><input value="${esc(r.x||"")}" placeholder="세부내역" class="cardXIn" data-si="${si}" data-i="${i}" onfocus="this.select()" onkeydown="cardNavKey(event,this)" onchange="cardSetX('${ym.key}',${si},${i},this.value)" style="font:inherit;font-size:12.5px;flex:1;width:100%;min-width:140px;box-sizing:border-box;padding:2px 6px;border:1px solid var(--line,#e3e3e3);border-radius:6px;background:#fff">${cardIsFit(r)?'<span class="unit" style="color:#8a5a00;white-space:nowrap;flex:none">💪 체력단련</span>':""}</div></td><td style="text-align:right;${r.a<0?"color:#b42318":""}">${fmt(r.a)}</td><td>${selOpt(r,si,i)}</td></tr>`;}).join("");
       return `<div style="margin-top:10px"><div class="unit" style="margin-bottom:4px">${CARD_BIZ_N[p.biz]} · ${p.sh.rows.length}건 · 합계 <b>${fmt(p.sum)}</b>원 <button class="btn btn-sm" style="margin-left:8px" onclick="cardHolderDl('${ym.key}',${si})">📥 ${esc(p.name)} 탭만 받기</button> <button class="btn btn-sm" onclick="cardHolderImg('${ym.key}',${si})">🖼 ${esc(p.name)} 이미지 복사</button></div><div class="table-wrap"><table class="rpt" style="font-size:12.5px;margin:0"><thead><tr><th>${esc((p.sh.labels||{}).d||"승인일자")}</th><th class="l">가맹점</th><th class="l">세부 내역</th><th>금액</th><th>비고 (계정)</th></tr></thead><tbody>${trs}<tr style="background:#eef3ee"><td colspan="3" class="l"><b>합계</b></td><td style="text-align:right"><b>${fmt(p.sum)}</b></td><td></td></tr></tbody></table></div></div>`;
     }
     const groups=p.order.map(a=>{
       const idx=p.sh.rows.map((r,i)=>i).filter(i=>cardEff(p.sh.rows[i])===a);
-      const trs=idx.map(i=>{const r=p.sh.rows[i];return `<tr${cardIsChk(r)?' style="background:#FDECEC"':""}><td>${esc(r.d)}</td><td class="l">${esc(r.m)}</td><td class="l"><div style="display:flex;gap:6px;align-items:center"><input value="${esc(r.x||"")}" placeholder="세부내역" onchange="cardSetX('${ym.key}',${si},${i},this.value)" style="font:inherit;font-size:12.5px;flex:1;width:100%;min-width:140px;box-sizing:border-box;padding:2px 6px;border:1px solid var(--line,#e3e3e3);border-radius:6px;background:#fff">${cardIsFit(r)?'<span class="unit" style="color:#8a5a00;white-space:nowrap;flex:none">💪 체력단련</span>':""}</div></td><td style="text-align:right;${r.a<0?"color:#b42318":""}">${fmt(r.a)}</td><td>${selOpt(r,si,i)}</td></tr>`;}).join("");
+      const trs=idx.map(i=>{const r=p.sh.rows[i];return `<tr${cardIsChk(r)?' style="background:#FDECEC"':""}><td>${esc(r.d)}</td><td class="l">${esc(r.m)}</td><td class="l"><div style="display:flex;gap:6px;align-items:center"><input value="${esc(r.x||"")}" placeholder="세부내역" class="cardXIn" data-si="${si}" data-i="${i}" onfocus="this.select()" onkeydown="cardNavKey(event,this)" onchange="cardSetX('${ym.key}',${si},${i},this.value)" style="font:inherit;font-size:12.5px;flex:1;width:100%;min-width:140px;box-sizing:border-box;padding:2px 6px;border:1px solid var(--line,#e3e3e3);border-radius:6px;background:#fff">${cardIsFit(r)?'<span class="unit" style="color:#8a5a00;white-space:nowrap;flex:none">💪 체력단련</span>':""}</div></td><td style="text-align:right;${r.a<0?"color:#b42318":""}">${fmt(r.a)}</td><td>${selOpt(r,si,i)}</td></tr>`;}).join("");
       const sub=p.acc[a];const fitSub=a==="복리후생비"?p.fit:0;
       return trs+`<tr style="background:#eef3ee"><td colspan="3" class="l"><b>${esc(a)} 소계</b>${fitSub?` <span class="unit">(그중 체력단련비 ${fmt(fitSub)} / 체력단련 제외 ${fmt(sub-fitSub)})</span>`:""}</td><td style="text-align:right"><b>${fmt(sub)}</b></td><td></td></tr>`;
     }).join("");
