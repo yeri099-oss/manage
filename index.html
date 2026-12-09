@@ -350,21 +350,22 @@ table.rpt {
   background: #fff; color: var(--ink-1);
 }
 /* v709: 모든 달력(날짜) 칸 — 베이지 바탕 + 흰 달력 버튼 */
-input[type=date], .form-field input[type=date] {
-  font-family: inherit; font-size: 15px; color: var(--ink-1, #222);
-  background: #F3EFE7; border: 1px solid #ECE6DA; border-radius: 12px;
-  padding: 6px 6px 6px 14px; min-height: 40px; box-sizing: border-box;
+input[type=date] {
+  font-family: inherit; font-size: 13.5px; color: var(--ink-1, #222);
+  background: #F3EFE7; border: 1px solid #ECE6DA; border-radius: 9px;
+  padding: 3px 4px 3px 10px; min-height: 30px; box-sizing: border-box;
   font-variant-numeric: tabular-nums; cursor: pointer;
 }
 input[type=date]:hover { border-color: #DDD3C2; }
 input[type=date]:focus { outline: 2px solid var(--s1, #2F6B3F); outline-offset: -1px; background: #F7F4EE; }
 input[type=date]::-webkit-calendar-picker-indicator {
-  cursor: pointer; opacity: 1; width: 18px; height: 18px; padding: 6px; margin-left: 10px;
-  border-radius: 9px; background: #fff url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%233b3b36' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><rect x='3.5' y='5' width='17' height='15.5' rx='2.5'/><path d='M3.5 10h17M8 3v4M16 3v4'/></svg>") center / 18px no-repeat;
+  cursor: pointer; opacity: 1; width: 14px; height: 14px; padding: 4px; margin-left: 8px;
+  border-radius: 7px; background: #fff url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%233b3b36' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><rect x='3.5' y='5' width='17' height='15.5' rx='2.5'/><path d='M3.5 10h17M8 3v4M16 3v4'/></svg>") center / 14px no-repeat;
   box-shadow: 0 1px 2px rgba(0,0,0,.06);
 }
 input[type=date]::-webkit-calendar-picker-indicator:hover { background-color: #FBFAF7; }
 input[type=date]::-webkit-datetime-edit { padding: 0; }
+.form-field input[type=date] { font-size: 15px; padding: 6px 6px 6px 12px; min-height: 40px; border-radius: 10px; }
 .form-field input:focus, .form-field select:focus { outline: 2px solid var(--s1); outline-offset: -1px; }
 .form-field input.num { text-align: right; font-variant-numeric: tabular-nums; }
 .form-hint { font-size: 12px; color: var(--ink-muted); margin: -6px 0 12px; }
@@ -545,7 +546,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v709</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v710</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -14598,6 +14599,8 @@ function perSrcEl(panel){if(!panel)return null;const vis=e=>e.offsetParent!==nul
   const yb=[...panel.querySelectorAll("button.active,button.on")].filter(vis).find(b=>/^20\d\d년?$/.test(b.textContent.trim()));if(yb)return yb;
   const sm=sels.find(x=>/\d+\s*월/.test(tx(x)));if(sm)return sm;
   const dt=[...panel.querySelectorAll('input[type="date"]')].filter(vis)[0];return dt||null;}
+/* v710: 날짜 칸 어디를 눌러도 달력이 뜸 (달력 버튼만이 아니라) */
+try{document.addEventListener("click",e=>{const t=e.target;if(t&&t.tagName==="INPUT"&&t.type==="date"&&!t.disabled&&!t.readOnly&&typeof t.showPicker==="function"){try{t.showPicker();}catch(x){}}},true);}catch(e){}
 /* 날짜 고르기가 화면에 보이면 위쪽 📅는 숨김 — 겹치지 않게 */
 function perChipSync(){const el=window.__perSrc;const top=(()=>{let b=0;for(const id of ["subBar","posBiz"]){const x=document.getElementById(id);if(x&&x.offsetParent){b=Math.max(b,x.getBoundingClientRect().bottom);}}const t=document.querySelector(".topbar");return Math.max(b,t?t.getBoundingClientRect().bottom:0);})();
   let show=true;if(el&&el.isConnected&&el.offsetParent!==null){const r=el.getBoundingClientRect();if(r.bottom>top&&r.top<innerHeight)show=false;}
