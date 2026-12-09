@@ -546,7 +546,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v723</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v724</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -10672,7 +10672,7 @@ async function payDownload(){
     const aEl=document.createElement("a");
     aEl.href=URL.createObjectURL(blob);
     const base=payNameYm(String(P.wb.fileName||"급여품의").replace(/\.xlsx$/i,"").replace(/(_채움|_수정)+$/,""),payYm()).replace(/\.xlsx$/i,"");
-    aEl.download=base+"_수정.xlsx";
+    {const ym9=payYm();aEl.download=ym9?("급여품의 "+String(ym9.y).slice(2)+String(Number(ym9.m)).padStart(2,"0")+".xlsx"):(base+".xlsx");} /* v724: '급여품의 2611' 처럼만 */
     document.body.appendChild(aEl);aEl.click();
     setTimeout(()=>{URL.revokeObjectURL(aEl.href);aEl.remove();},2000);
     toast("수정 반영한 급여품의를 내려받았어요 — 소계·합계 수식은 엑셀에서 열면 다시 계산돼요");
