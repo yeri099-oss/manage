@@ -546,7 +546,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v725</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v726</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -19966,9 +19966,9 @@ window.cardPick=async function(inp){
     if(B[key]){
       if(!confirm("20"+key.slice(0,2)+"년 "+Number(key.slice(2))+"월 법인카드 자료가 이미 있어요. 새 파일로 바꿀까요?\n(행별로 바꿔둔 계정은 같은 건이면 그대로 유지돼요)"))return;
       const ov={};const cnt={};
-      B[key].sheets.forEach(sh=>sh.rows.forEach(r=>{if(r.ov==null&&r.fitOv==null&&!r.xE)return;const k0=cardRowKey(sh,r);cnt[k0]=(cnt[k0]||0)+1;ov[k0+"|"+cnt[k0]]={ov:r.ov,fitOv:r.fitOv,x:r.xE?r.x:null,fit:r.fit};}));
+      B[key].sheets.forEach(sh=>sh.rows.forEach(r=>{if(r.ov==null&&r.fitOv==null&&!r.xE&&!r.off)return;const k0=cardRowKey(sh,r);cnt[k0]=(cnt[k0]||0)+1;ov[k0+"|"+cnt[k0]]={ov:r.ov,fitOv:r.fitOv,x:r.xE?r.x:null,fit:r.fit,off:r.off};}));
       const c2={};
-      P.sheets.forEach(sh=>sh.rows.forEach(r=>{const k0=cardRowKey(sh,r);c2[k0]=(c2[k0]||0)+1;const o=ov[k0+"|"+c2[k0]];if(o){if(o.ov!=null)r.ov=o.ov;if(o.fitOv!=null)r.fitOv=o.fitOv;if(o.x!=null){r.x=o.x;r.xE=1;r.fit=!!o.fit;}kept++;}}));
+      P.sheets.forEach(sh=>sh.rows.forEach(r=>{const k0=cardRowKey(sh,r);c2[k0]=(c2[k0]||0)+1;const o=ov[k0+"|"+c2[k0]];if(o){if(o.off)r.off=1;if(o.ov!=null)r.ov=o.ov;if(o.fitOv!=null)r.fitOv=o.fitOv;if(o.x!=null){r.x=o.x;r.xE=1;r.fit=!!o.fit;}kept++;}}));
     }
     B[key]={fileName:f.name,up:Date.now(),sheets:P.sheets,appr:P.appr||null,raw:P.raw||null,fromRaw:!!P.fromRaw,mig259:1};if(P.fromRaw)window.__exp.ui.cardView="date";
     window.__exp.ui.y=2000+Number(key.slice(0,2));window.__exp.ui.m=Number(key.slice(2));
@@ -20062,17 +20062,17 @@ function cardSaveCfg(){
   window.__exp.cardCfgTimer=setTimeout(async()=>{try{await fsCol("buy").doc("cardConfig").set(JSON.parse(JSON.stringify(cardCfg())));}catch(e){console.error(e);toast("법인카드 설정 저장 실패",true);}},500);
 }
 function cardEff(r){const a=r.ov||r.ac;if(!a)return "(미분류)";return cardKnownAcct(a)?a:CARD_CHK;} /* v516: 목록에 없는 계정(메모·도서비 등)은 계정확인필요 */
-function cardIsChk(r){const e=cardEff(r);return e===CARD_CHK||e==="(미분류)";}
+function cardIsChk(r){if(r&&r.off)return false;const e=cardEff(r);return e===CARD_CHK||e==="(미분류)";}
 function cardIsFit(r){return cardEff(r)==="복리후생비"&&(r.fitOv!=null?!!r.fitOv:!!r.fit);}
 function cardBizOf(sh){const c=cardCfg();return c.holderBiz[sh.name]||CARD_DEF_HOLDER[sh.name]||"all";}
 function cardCalc(doc){
   const per=[];let total=0,cnt=0;const allOrder=[];
   doc.sheets.forEach(sh=>{
     const acc={},order=[];let fit=0,sum=0;
-    sh.rows.forEach(r=>{const a=cardEff(r);if(!(a in acc)){acc[a]=0;order.push(a);}acc[a]+=r.a;sum+=r.a;if(cardIsFit(r))fit+=r.a;if(allOrder.indexOf(a)<0)allOrder.push(a);});
+    sh.rows.forEach(r=>{if(r.off)return;const a=cardEff(r);if(!(a in acc)){acc[a]=0;order.push(a);}acc[a]+=r.a;sum+=r.a;if(cardIsFit(r))fit+=r.a;if(allOrder.indexOf(a)<0)allOrder.push(a);});
     let ap=null;
     if(doc.appr){const h=cardHolderKey(sh.holder||sh.name);const f=doc.appr.find(x=>cardHolderKey(x.h)===h);if(f)ap=f;}
-    per.push({sh,name:sh.name,biz:cardBizOf(sh),acc,order,fit,sum,ap});total+=sum;cnt+=sh.rows.length;
+    per.push({sh,name:sh.name,biz:cardBizOf(sh),acc,order,fit,sum,ap});total+=sum;cnt+=sh.rows.filter(r=>!r.off).length;
   });
   const apTot=doc.appr?doc.appr.reduce((a,x)=>a+x.sum,0):null;
   return {per,total,cnt,allOrder,apTot};
@@ -20081,7 +20081,7 @@ function cardCalc(doc){
 function cardVendKey(m){const t=String(m||"");if(/구글|google/i.test(t))return "구글코리아";if(/네이버|naver/i.test(t))return "네이버";if(/카카오|kakao/i.test(t))return "카카오";if(/메타|페이스북|facebook|instagram|인스타/i.test(t))return "메타";return t.split(/[-(]/)[0].trim()||t;}
 function cardVendOf(k){const c=cardCfg();const v=(c.vend||{})[k]||["",""];return [v[0]||"",v[1]||k];}
 window.cardSetVend=function(k,i,v){const c=cardCfg();c.vend=c.vend||{};const cur=cardVendOf(k);cur[i]=String(v).trim();c.vend[k]=cur;cardSaveCfg();renderExpense();};
-function cardVendGroups(p){const g={},o=[];p.sh.rows.forEach(r=>{if(cardEff(r)!=="미지급금")return;const k=cardVendKey(r.m);if(!(k in g)){g[k]=0;o.push(k);}g[k]+=r.a;});return o.map(k=>({k,v:g[k]}));}
+function cardVendGroups(p){const g={},o=[];p.sh.rows.forEach(r=>{if(r.off)return;if(cardEff(r)!=="미지급금")return;const k=cardVendKey(r.m);if(!(k in g)){g[k]=0;o.push(k);}g[k]+=r.a;});return o.map(k=>({k,v:g[k]}));}
 function cardRows(C){
   const rows=[];
   C.per.forEach(p=>p.order.forEach(a=>{const v=p.acc[a];if(!v)return;const [code,label]=cardCodeOf(a);
@@ -20166,10 +20166,23 @@ function cardAcFocusNext(){
   const n=window.__cardAcNext;if(n==null)return;window.__cardAcNext=null;
   const t=document.querySelector(`input.cardAcIn[data-si="${n.si}"][data-i="${n.i}"]`);if(t){t.focus();t.select();}
 }
+/* v726: 승인·취소 상계 — 체크한 줄은 사용자별 탭 합계·엑셀·전표에서 빠짐 (원본 승인내역은 그대로) */
+window.cardSetOff=function(key,si,ri,on){const doc=cardStore()[key];const r=doc&&doc.sheets[si]&&doc.sheets[si].rows[ri];if(!r)return;if(on)r.off=1;else delete r.off;const sy=window.scrollY;cardSched(key);renderExpense();window.scrollTo(0,sy);};
+window.cardAutoOff=function(key,si,clear){
+  const doc=cardStore()[key];const sh=doc&&doc.sheets[si];if(!sh)return;
+  if(clear){sh.rows.forEach(r=>{delete r.off;});cardSched(key);renderExpense();toast("상계 체크를 모두 풀었어요");return;}
+  const base=(m)=>String(m||"").split("/")[0].replace(/\s+/g,"");
+  const ord=cardDateOrder(sh),used=new Set();let n=0;
+  for(const i of ord){const r=sh.rows[i];if(r.off||used.has(i)||!r.a)continue;
+    const j=ord.find(j2=>j2!==i&&!used.has(j2)&&!sh.rows[j2].off&&sh.rows[j2].a===-r.a&&base(sh.rows[j2].m)===base(r.m));
+    if(j!=null){sh.rows[i].off=1;sh.rows[j].off=1;used.add(i);used.add(j);n++;}}
+  const sy=window.scrollY;cardSched(key);renderExpense();window.scrollTo(0,sy);
+  toast(n?n+"쌍("+(n*2)+"건)을 상계로 체크했어요 — 합계는 그대로예요":"같은 가맹점의 +/− 짝을 찾지 못했어요");
+};
 window.cardSetX=function(key,si,ri,v){const doc=cardStore()[key];const r=doc&&doc.sheets[si]&&doc.sheets[si].rows[ri];if(!r)return;r.x=String(v||"").trim();r.xE=1;r.fit=/체력/.test(r.x)||/개인주문/.test(r.x);const sy=window.scrollY;cardSched(key);renderExpense();if(window.__cardFocusT){window.scrollTo(0,sy);setTimeout(cardFocusRestore,0);}};
 function cardHolderXlsxSheet(sh){
   const rows=[[{v:"카드소지자",s:1},{v:(sh.labels&&sh.labels.d)||"승인일자",s:1},{v:"가맹점명",s:1},{v:"승인금액",s:1},{v:"세부내역",s:1},{v:"비고",s:1}]];let sum=0;
-  cardDateOrder(sh).forEach(i=>{const r=sh.rows[i];sum+=r.a;const h=String(r.h||sh.holder||"").replace(/^\(지\)/,"").trim()||sh.name;
+  cardDateOrder(sh).forEach(i=>{const r=sh.rows[i];if(r.off)return;sum+=r.a;const h=String(r.h||sh.holder||"").replace(/^\(지\)/,"").trim()||sh.name;
     rows.push([{v:h,s:2},{v:r.d,s:3},{v:r.m,s:4},{v:r.a,s:5},{v:r.x||"",s:4},{v:cardTaxAcct(r),s:6}]);});
   const last=rows.length;rows.push([{v:"합 계",s:7},{v:"",s:8},{v:"",s:8},{f:`SUM(D2:D${last})`,v:sum,s:9},{v:"",s:8},{v:"",s:8}]);
   return {name:sh.name,cols:[11,/접수/.test((sh.labels&&sh.labels.d)||"")?22:12,34,12,34,16],rows};
@@ -20254,7 +20267,7 @@ function cardMigrateRaw(key){
   const doc=cardStore()[key];if(!doc||!doc.fromRaw||!doc.raw||!doc.raw.rows||doc.mig259)return;
   const sp=cardSplitRaw(doc.raw.rows.map(o=>o.v||[]));if(!sp||!sp.length){doc.mig259=1;return;}
   const ov={},cnt={};doc.sheets.forEach(sh=>sh.rows.forEach(r=>{const k0=cardRowKey(sh,r);cnt[k0]=(cnt[k0]||0)+1;ov[k0+"|"+cnt[k0]]=r;}));
-  const c2={};let kept=0;sp.forEach(sh=>sh.rows.forEach(r=>{const k0=cardRowKey(sh,r);c2[k0]=(c2[k0]||0)+1;const o=ov[k0+"|"+c2[k0]];if(o){["ov","fitOv","x","xE","fit"].forEach(f=>{if(o[f]!=null&&o[f]!=="")r[f]=o[f];});if(o.xE||o.ov!=null)kept++;}}));
+  const c2={};let kept=0;sp.forEach(sh=>sh.rows.forEach(r=>{const k0=cardRowKey(sh,r);c2[k0]=(c2[k0]||0)+1;const o=ov[k0+"|"+c2[k0]];if(o){["ov","fitOv","x","xE","fit","off"].forEach(f=>{if(o[f]!=null&&o[f]!=="")r[f]=o[f];});if(o.xE||o.ov!=null)kept++;}}));
   const total=a=>a.reduce((s,sh)=>s+sh.rows.length,0);if(total(sp)!==total(doc.sheets)){doc.mig259=1;return;}
   doc.sheets=sp;doc.mig259=1;cardSaveNow(key);
 }
@@ -20295,21 +20308,24 @@ function renderExpCard(){
     return `<div style="margin-top:10px"><div class="unit" style="margin-bottom:4px">카드사에서 받은 원본 그대로예요 (${R.length-1}줄) — 세무사무소용 엑셀 마지막 탭으로 같이 들어가요</div><div class="table-wrap"><table class="rpt" style="font-size:12px;margin:0;white-space:nowrap"><thead><tr>${Array.from({length:nc},(_,c)=>`<th>${esc(hdr[c]==null?"":hdr[c])}</th>`).join("")}</tr></thead><tbody>${R.slice(1).map(o=>`<tr>${Array.from({length:nc},(_,c)=>{const v=(o.v||[])[c];return typeof v==="number"?`<td style="text-align:right">${fmt(v)}</td>`:`<td class="l">${esc(v==null?"":v)}</td>`;}).join("")}</tr>`).join("")}</tbody></table></div></div>`;})():"";
   const detail=C.per.map((p,si)=>{
     if(si!==selSi)return "";
+    const rowTr=(i)=>{const r=p.sh.rows[i];return `<tr style="${r.off?"opacity:.45;background:#F3F3F3":cardIsChk(r)?"background:#FDECEC":""}"><td>${esc(r.d)}</td><td class="l">${esc(r.m)}</td><td class="l"><div style="display:flex;gap:6px;align-items:center"><input value="${esc(r.x||"")}" placeholder="세부내역" class="cardXIn" data-si="${si}" data-i="${i}" onfocus="this.select()" onkeydown="cardNavKey(event,this)" onchange="cardSetX('${ym.key}',${si},${i},this.value)" style="font:inherit;font-size:12.5px;flex:1;width:100%;min-width:140px;box-sizing:border-box;padding:2px 6px;border:1px solid var(--line,#e3e3e3);border-radius:6px;background:#fff">${cardIsFit(r)?'<span class="unit" style="color:#8a5a00;white-space:nowrap;flex:none">💪 체력단련</span>':""}</div></td><td style="text-align:right;${r.a<0?"color:#b42318":""}${r.off?";text-decoration:line-through":""}">${fmt(r.a)}</td><td>${selOpt(r,si,i)}</td><td style="text-align:center"><input type="checkbox" ${r.off?"checked":""} onchange="cardSetOff('${ym.key}',${si},${i},this.checked)" title="승인·취소가 겹치는(상계) 건 — 체크하면 이 탭 합계·엑셀·전표에서 빠져요 (원본 승인내역은 그대로)" style="width:16px;height:16px;cursor:pointer"></td></tr>`;};
+    const offN=p.sh.rows.filter(r=>r.off).length,liveN=p.sh.rows.length-offN;
+    const offBar=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0"><button class="btn btn-sm" onclick="cardAutoOff('${ym.key}',${si})" title="같은 가맹점에서 금액이 +/− 똑같은 승인·취소 짝을 찾아 상계 칸을 체크해요">↔ 상계 짝 자동 체크</button>${offN?`<span class="unit">상계로 뺀 ${offN}건 (회색 줄) — 합계·엑셀·전표에서 빠짐 · 원본은 그대로</span> <button class="btn btn-sm" onclick="cardAutoOff('${ym.key}',${si},true)">상계 체크 모두 풀기</button>`:'<span class="unit">마지막 칸 <b>상계</b>를 체크하면 그 줄은 이 탭 합계·엑셀에서 빠져요 (원본은 그대로)</span>'}</div>`;
     if(view==="date"){
       const idx=cardDateOrder(p.sh);
-      const trs=idx.map(i=>{const r=p.sh.rows[i];return `<tr${cardIsChk(r)?' style="background:#FDECEC"':""}><td>${esc(r.d)}</td><td class="l">${esc(r.m)}</td><td class="l"><div style="display:flex;gap:6px;align-items:center"><input value="${esc(r.x||"")}" placeholder="세부내역" class="cardXIn" data-si="${si}" data-i="${i}" onfocus="this.select()" onkeydown="cardNavKey(event,this)" onchange="cardSetX('${ym.key}',${si},${i},this.value)" style="font:inherit;font-size:12.5px;flex:1;width:100%;min-width:140px;box-sizing:border-box;padding:2px 6px;border:1px solid var(--line,#e3e3e3);border-radius:6px;background:#fff">${cardIsFit(r)?'<span class="unit" style="color:#8a5a00;white-space:nowrap;flex:none">💪 체력단련</span>':""}</div></td><td style="text-align:right;${r.a<0?"color:#b42318":""}">${fmt(r.a)}</td><td>${selOpt(r,si,i)}</td></tr>`;}).join("");
-      return `<div style="margin-top:10px"><div class="unit" style="margin-bottom:4px">${CARD_BIZ_N[p.biz]} · ${p.sh.rows.length}건 · 합계 <b>${fmt(p.sum)}</b>원 <button class="btn btn-sm" style="margin-left:8px" onclick="cardHolderDl('${ym.key}',${si})">📥 ${esc(p.name)} 탭만 받기</button> <button class="btn btn-sm" onclick="cardHolderImg('${ym.key}',${si})">🖼 ${esc(p.name)} 이미지 복사</button></div><div class="table-wrap"><table class="rpt" style="font-size:12.5px;margin:0"><thead><tr><th>${esc((p.sh.labels||{}).d||"승인일자")}</th><th class="l">가맹점</th><th class="l">세부 내역</th><th>금액</th><th>비고 (계정)</th></tr></thead><tbody>${trs}<tr style="background:#eef3ee"><td colspan="3" class="l"><b>합계</b></td><td style="text-align:right"><b>${fmt(p.sum)}</b></td><td></td></tr></tbody></table></div></div>`;
+      const trs=idx.map(i=>rowTr(i)).join("");
+      return `<div style="margin-top:10px">${offBar}<div class="unit" style="margin-bottom:4px">${CARD_BIZ_N[p.biz]} · ${liveN}건${offN?` (상계 ${offN}건 제외)`:""} · 합계 <b>${fmt(p.sum)}</b>원 <button class="btn btn-sm" style="margin-left:8px" onclick="cardHolderDl('${ym.key}',${si})">📥 ${esc(p.name)} 탭만 받기</button> <button class="btn btn-sm" onclick="cardHolderImg('${ym.key}',${si})">🖼 ${esc(p.name)} 이미지 복사</button></div><div class="table-wrap"><table class="rpt" style="font-size:12.5px;margin:0"><thead><tr><th>${esc((p.sh.labels||{}).d||"승인일자")}</th><th class="l">가맹점</th><th class="l">세부 내역</th><th>금액</th><th>비고 (계정)</th><th title="승인·취소 상계">상계</th></tr></thead><tbody>${trs}<tr style="background:#eef3ee"><td colspan="3" class="l"><b>합계</b></td><td style="text-align:right"><b>${fmt(p.sum)}</b></td><td></td><td></td></tr></tbody></table></div></div>`;
     }
     const groups=p.order.map(a=>{
-      const idx=p.sh.rows.map((r,i)=>i).filter(i=>cardEff(p.sh.rows[i])===a);
-      const trs=idx.map(i=>{const r=p.sh.rows[i];return `<tr${cardIsChk(r)?' style="background:#FDECEC"':""}><td>${esc(r.d)}</td><td class="l">${esc(r.m)}</td><td class="l"><div style="display:flex;gap:6px;align-items:center"><input value="${esc(r.x||"")}" placeholder="세부내역" class="cardXIn" data-si="${si}" data-i="${i}" onfocus="this.select()" onkeydown="cardNavKey(event,this)" onchange="cardSetX('${ym.key}',${si},${i},this.value)" style="font:inherit;font-size:12.5px;flex:1;width:100%;min-width:140px;box-sizing:border-box;padding:2px 6px;border:1px solid var(--line,#e3e3e3);border-radius:6px;background:#fff">${cardIsFit(r)?'<span class="unit" style="color:#8a5a00;white-space:nowrap;flex:none">💪 체력단련</span>':""}</div></td><td style="text-align:right;${r.a<0?"color:#b42318":""}">${fmt(r.a)}</td><td>${selOpt(r,si,i)}</td></tr>`;}).join("");
+      const idx=p.sh.rows.map((r,i)=>i).filter(i=>!p.sh.rows[i].off&&cardEff(p.sh.rows[i])===a);
+      const trs=idx.map(i=>rowTr(i)).join("");
       const sub=p.acc[a];const fitSub=a==="복리후생비"?p.fit:0;
-      return trs+`<tr style="background:#eef3ee"><td colspan="3" class="l"><b>${esc(a)} 소계</b>${fitSub?` <span class="unit">(그중 체력단련비 ${fmt(fitSub)} / 체력단련 제외 ${fmt(sub-fitSub)})</span>`:""}</td><td style="text-align:right"><b>${fmt(sub)}</b></td><td></td></tr>`;
-    }).join("");
+      return trs+`<tr style="background:#eef3ee"><td colspan="3" class="l"><b>${esc(a)} 소계</b>${fitSub?` <span class="unit">(그중 체력단련비 ${fmt(fitSub)} / 체력단련 제외 ${fmt(sub-fitSub)})</span>`:""}</td><td style="text-align:right"><b>${fmt(sub)}</b></td><td></td><td></td></tr>`;
+    }).join("")+(offN?`<tr style="background:#f1f1f1"><td colspan="6" class="l"><b>상계로 뺀 줄</b> <span class="unit">(${offN}건 · 합계에 안 들어감)</span></td></tr>`+p.sh.rows.map((r,i)=>i).filter(i=>p.sh.rows[i].off).map(i=>rowTr(i)).join(""):"");
     const ok=p.ap?(p.ap.sum===p.sum):null;
-    return `<div style="margin-top:10px"><div style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap"><b style="font-size:14.5px">${esc(p.name)}</b><span class="unit">${CARD_BIZ_N[p.biz]} · ${p.sh.rows.length}건 · 합계 <b>${fmt(p.sum)}</b>원</span><button class="btn btn-sm" onclick="cardHolderDl('${ym.key}',${si})">📥 ${esc(p.name)} 탭만 받기</button><label class="btn btn-sm" style="cursor:pointer" title="${esc(p.name)}이(가) 채워 보낸 엑셀을 올리면 이 탭 내역(세부내역·비고)을 채워요">📤 ${esc(p.name)} 채운 엑셀 올리기<input type="file" accept=".xlsx" style="display:none" onchange="cardFillPick(this,'${esc(p.name)}')"></label><button class="btn btn-sm" onclick="cardHolderImg('${ym.key}',${si})">🖼 ${esc(p.name)} 이미지 복사</button>
+    return `<div style="margin-top:10px"><div style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap"><b style="font-size:14.5px">${esc(p.name)}</b><span class="unit">${CARD_BIZ_N[p.biz]} · ${liveN}건${offN?` (상계 ${offN}건 제외)`:""} · 합계 <b>${fmt(p.sum)}</b>원</span><button class="btn btn-sm" onclick="cardHolderDl('${ym.key}',${si})">📥 ${esc(p.name)} 탭만 받기</button><label class="btn btn-sm" style="cursor:pointer" title="${esc(p.name)}이(가) 채워 보낸 엑셀을 올리면 이 탭 내역(세부내역·비고)을 채워요">📤 ${esc(p.name)} 채운 엑셀 올리기<input type="file" accept=".xlsx" style="display:none" onchange="cardFillPick(this,'${esc(p.name)}')"></label><button class="btn btn-sm" onclick="cardHolderImg('${ym.key}',${si})">🖼 ${esc(p.name)} 이미지 복사</button>
       ${p.ap?(ok?`<span class="unit" style="color:#2F6B3F">✓ ${esc(doc.raw?doc.raw.name:"승인내역")} ${fmt(p.ap.sum)}원과 일치</span>`:`<span class="buy-warn">⚠ ${esc(doc.raw?doc.raw.name:"승인내역")} ${fmt(p.ap.sum)}원 — 차이 ${fmt(p.sum-p.ap.sum)}원</span>`):""}</div>
-      <div class="table-wrap" style="margin-top:4px"><table class="rpt" style="font-size:12.5px;margin:0"><thead><tr><th>${esc((p.sh.labels||{}).d||"승인일자")}</th><th class="l">가맹점</th><th class="l">세부 내역</th><th>금액</th><th>비고 (계정)</th></tr></thead><tbody>${groups}</tbody></table></div></div>`;
+      ${offBar}<div class="table-wrap" style="margin-top:4px"><table class="rpt" style="font-size:12.5px;margin:0"><thead><tr><th>${esc((p.sh.labels||{}).d||"승인일자")}</th><th class="l">가맹점</th><th class="l">세부 내역</th><th>금액</th><th>비고 (계정)</th><th title="승인·취소 상계">상계</th></tr></thead><tbody>${groups}</tbody></table></div></div>`;
   }).join("");
   /* 계정 코드표 */
   const extraAcc=(cardCfg().extra||[]).filter(a=>CARD_ACC_LIST.indexOf(a)<0);
@@ -20458,7 +20474,7 @@ window.cardTaxDl=async function(key,rep){
       const wx=rep&&/오신일|공용/.test(String(sh.name||"")+" "+String(sh.holder||"")); /* v514: 보고용은 오신일·공용만 세부내역 */
       const rows=[[{v:L.h||"카드소지자",s:1},{v:L.d||"승인일자",s:1},{v:L.m||"가맹점명",s:1},{v:L.a||"승인금액",s:1}].concat(wx?[{v:"세부내역",s:1}]:[],[{v:"비고",s:1}])];
       let sum=0;
-      cardDateOrder(sh).forEach(i=>{const r=sh.rows[i];sum+=r.a;
+      cardDateOrder(sh).forEach(i=>{const r=sh.rows[i];if(r.off)return;sum+=r.a;
         const h=String(r.h||sh.holder||"").replace(/^\(지\)/,"").trim()||sh.name;
         rows.push([{v:h,s:2},{v:r.d,s:3},{v:r.m,s:4},{v:r.a,s:5}].concat(wx?[{v:String(r.x||""),s:4}]:[],[{v:cardTaxAcct(r),s:6}]));});
       const last=rows.length;
