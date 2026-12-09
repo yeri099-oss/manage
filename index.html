@@ -546,7 +546,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v715</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v716</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -1228,7 +1228,7 @@ async function loadAllData() {
   jobs.push(fsCol("payMonthly").get().then((snap)=>{const out={},files={};snap.forEach((d)=>{if(d.id.indexOf("file_")===0)files[d.id.slice(5)]=d.data();else if(d.id==="acctConfig")S.data.payAcct=d.data().acctOf||{};else if(d.id==="taxConfig")S.data.payTax=d.data()||{byName:{}};else if(d.id==="taxTable")S.data.payTaxTable=d.data()||null;else if(d.id==="bizConfig")S.data.payBiz=d.data()||{bizOf:{}};else if(d.id.indexOf("hg_")===0){S.data.payHg=S.data.payHg||{};S.data.payHg[d.id.slice(3)]=d.data();}else if(d.id.indexOf("pach_")===0){S.data.payPach=S.data.payPach||{};S.data.payPach[d.id.slice(5)]=d.data();}else if(d.id.indexOf("ret_")===0){S.data.payRet=S.data.payRet||{};S.data.payRet[d.id.slice(4)]=d.data();}else if(d.id.indexOf("taxTpl_")===0){S.data.payTaxTpl=S.data.payTaxTpl||{};S.data.payTaxTpl[d.id.slice(7)]=d.data();}else if(d.id.indexOf("nbimg_")===0){S.data.payNbImg=S.data.payNbImg||{};S.data.payNbImg[d.id.slice(6)]=d.data();}else out[d.id]=d.data();});S.data.payMonthly=out;S.data.payFiles=files;}).catch(()=>{S.data.payMonthly=S.data.payMonthly||{};S.data.payFiles=S.data.payFiles||{};S.data.payAcct=S.data.payAcct||{};}));
   jobs.push(fsCol("config").doc("tabPerm").get().then((d) => { const v = d.data(); S.data.tabPerm = v && Array.isArray(v.user) ? v.user : null; }).catch(() => {})); /* v669 */
   jobs.push(fsCol("config").doc("bojagiPosMap").get().then((d) => { S.data.bojagiPosMap = (d.data() || {}).map || {}; }).catch(() => {}));
-  if(S.user&&S.user.role==="admin")jobs.push(fsCol("buy").get().then((snap)=>{const B={files:{},close:{},stat:{},vendorMap:{}};snap.forEach((d)=>{const id=d.id;if(id==="file_close")B.files.close=d.data();else if(id==="file_stat")B.files.stat=d.data();else if(id.indexOf("close_")===0)B.close[id.slice(6)]=d.data();else if(id.indexOf("stat_")===0)B.stat[id.slice(5)]=d.data();else if(id==="vendorMap"){B.vendorMap=(d.data()||{}).map||{};B.vendorSkip=(d.data()||{}).skip||{};}else if(id==="expenseCheck"){B.expense=d.data()||{months:{}};}else if(id.indexOf("free_")===0){B.free=B.free||{};B.free[id.slice(5)]=d.data();}else if(id.indexOf("card_")===0){B.card=B.card||{};B.card[id.slice(5)]=d.data();}else if(id==="cardConfig"){B.cardCfg=d.data()||{};}else if(id.indexOf("debit_")===0){B.debit=B.debit||{};B.debit[id.slice(6)]=d.data();}else if(id==="debitConfig"){B.debitCfg=d.data()||{};}else if(id.indexOf("hts_")===0){B.hts=B.hts||{};B.hts[id.slice(4)]=d.data();}});S.data.buy=B;}).catch(()=>{S.data.buy=S.data.buy||{files:{},close:{},stat:{},vendorMap:{}};}));
+  if(S.user&&S.user.role==="admin")jobs.push(fsCol("buy").get().then((snap)=>{const B={files:{},close:{},stat:{},vendorMap:{}};snap.forEach((d)=>{const id=d.id;if(id==="file_close")B.files.close=d.data();else if(id==="file_stat")B.files.stat=d.data();else if(id.indexOf("close_")===0)B.close[id.slice(6)]=d.data();else if(id.indexOf("stat_")===0)B.stat[id.slice(5)]=d.data();else if(id==="vendorMap"){B.vendorMap=(d.data()||{}).map||{};B.vendorSkip=(d.data()||{}).skip||{};}else if(id==="expenseCheck"){B.expense=d.data()||{months:{}};}else if(id.indexOf("free_")===0){B.free=B.free||{};B.free[id.slice(5)]=d.data();}else if(id.indexOf("card_")===0){B.card=B.card||{};B.card[id.slice(5)]=d.data();}else if(id==="cardConfig"){B.cardCfg=d.data()||{};}else if(id.indexOf("debit_")===0){B.debit=B.debit||{};B.debit[id.slice(6)]=d.data();}else if(id==="debitConfig"){B.debitCfg=d.data()||{};}else if(id.indexOf("hts_")===0){B.hts=B.hts||{};B.hts[id.slice(4)]=d.data();}else if(id==="htsSplit"){B.htsSplit=(d.data()||{}).map||{};}});S.data.buy=B;}).catch(()=>{S.data.buy=S.data.buy||{files:{},close:{},stat:{},vendorMap:{}};}));
   await Promise.all(jobs);
   pnlNormalizeKeys();
 }
@@ -16900,6 +16900,35 @@ function btaxFiltered(withQ){
   }
   return R;
 }
+/* v716: 거래처별 '부서로 나눠 적기' 규칙 (예: 북촌 임대료 → 꽃밥마켓 4,700,000 + 보자기꽃밥 2,700,000) — 사업자번호마다 한 번 정하면 매달 계산서에 적용 */
+function btaxSplits(){const B=bd();B.htsSplit=B.htsSplit||{};return B.htsSplit;}
+function btaxBkey(b){return String(b||"").replace(/\D/g,"");}
+function btaxSplitOf(r){
+  const L=btaxSplits()[btaxBkey(r.b)];if(!L||L.length<2)return null;
+  const W=L.map(x=>Number(x.w)||0),sw=W.reduce((a,b)=>a+b,0);if(!sw)return null;
+  const exact=sw===r.g;let gl=r.g,vl=r.v;
+  return L.map((x,k)=>{const last=k===L.length-1;
+    const g=last?gl:(exact?W[k]:Math.round(r.g*W[k]/sw));gl-=g;
+    const v=last?vl:Math.round(r.g?r.v*g/r.g:0);vl-=v;
+    return {dept:x.dept||"(부서)",g,v,s:g+v};});
+}
+function btaxSplitSave(){
+  if(IS_DEMO)return;clearTimeout(window.__btax.st);
+  window.__btax.st=setTimeout(async()=>{try{await fsCol("buy").doc("htsSplit").set({map:JSON.parse(JSON.stringify(btaxSplits())),savedAt:Date.now()});}catch(e){console.error(e);toast("나눠 적기 저장 실패",true);}},400);
+}
+window.btaxSplitOpen=function(b,g){
+  const k=btaxBkey(b),cur=btaxSplits()[k];
+  window.__btax.splitEd={k,g,rows:cur?cur.map(x=>({dept:x.dept,w:x.w})):[{dept:"꽃밥마켓",w:Math.round(g/2)},{dept:"보자기꽃밥",w:g-Math.round(g/2)}]};btaxList();
+};
+window.btaxSplitIn=function(j,f,v){const E=window.__btax.splitEd;if(!E||!E.rows[j])return;E.rows[j][f]=f==="w"?btaxNum(v):String(v).trim();
+  const sm=document.getElementById("btaxSpSum");if(sm){const t=E.rows.reduce((a,x)=>a+(Number(x.w)||0),0);sm.innerHTML=t===E.g?`합 ${fmt(t)} = 공급가액 ✓`:`합 ${fmt(t)} — 공급가액(${fmt(E.g)})과 달라서 <b>비율</b>로 나눠요`;}};
+window.btaxSplitRow=function(add,j){const E=window.__btax.splitEd;if(!E)return;if(add)E.rows.push({dept:"",w:0});else E.rows.splice(j,1);btaxList();};
+window.btaxSplitDone=function(save){
+  const E=window.__btax.splitEd;window.__btax.splitEd=null;
+  if(save===1&&E){const rows=E.rows.filter(x=>x.dept||x.w);if(rows.length>=2&&rows.some(x=>x.w))btaxSplits()[E.k]=rows;else{toast("부서를 두 곳 이상 적어주세요",true);}btaxSplitSave();}
+  else if(save===-1&&E){delete btaxSplits()[E.k];btaxSplitSave();}
+  btaxList();
+};
 function renderBuyTax(){
   const el=document.getElementById("tab-buytax");if(!el)return;
   const u=window.__btax.ui,yms=btaxYms();
@@ -16958,6 +16987,19 @@ function renderBuyTax(){
 #tab-buytax .btc-amt .neg b{color:#c0392b}
 #tab-buytax .btc-amt>div.sum{background:transparent;border:1px solid #e6e4dc}
 #tab-buytax .btc-amt>div.sum b{font-size:15px;color:#555}
+#tab-buytax .btc-splk{font-size:12px;color:#2f5fd0;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+#tab-buytax .btc-split{margin:8px 0 6px;border:1px solid #e6e4dc;border-radius:9px;overflow:hidden}
+#tab-buytax .btc-spl{display:grid;grid-template-columns:minmax(70px,.9fr) 1.2fr 1fr .9fr;gap:6px;align-items:center;padding:6px 8px;border-bottom:1px solid #eceae2}
+#tab-buytax .btc-spl .dp{font-weight:700;font-size:14px;color:#2a6b46}
+#tab-buytax .btc-spl .a{text-align:right}
+#tab-buytax .btc-spl .a span{display:block;font-size:10.5px;color:#999;text-align:left}
+#tab-buytax .btc-spl .a b{font-size:17px;font-weight:800;color:#1b1b1b;font-variant-numeric:tabular-nums}
+#tab-buytax .btc-spl .a.sm b{font-size:13.5px;font-weight:600;color:#666}
+#tab-buytax .btc-spt{font-size:11.5px;color:#888;padding:5px 8px;background:#faf9f5;display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap}
+#tab-buytax .btc-sped{margin:8px 0;padding:9px;border:1px solid #b9cdf5;background:#f5f8ff;border-radius:9px}
+#tab-buytax .btc-spr{display:flex;gap:6px;margin-bottom:5px}
+#tab-buytax .btc-spr input{flex:1;min-width:0;font-size:14px;padding:6px 8px;border:1px solid #cfd6e6;border-radius:6px}
+#tab-buytax .btc-spr input.w{text-align:right}
 #tab-buytax .btc-it{font-size:14px;line-height:1.4;word-break:break-all}
 #tab-buytax .btc-it small{display:block;color:#888;font-size:12px}
 #tab-buytax .btc-foot{display:flex;gap:8px;align-items:center;margin-top:6px;font-size:12px;color:#888}
@@ -17032,7 +17074,16 @@ function btaxList(){
         <div class="btc-top"><span class="btc-date">${r.d} <small>(${dw})</small></span>${multiCo?`<span class="bdg ${r._co}">${BTAX_CO[r._co]}</span>`:""}<span class="bdg ${r.t}">${BTAX_KIND[r.t]}</span>
           <label class="btc-ok"><input type="checkbox" ${r.ok?"checked":""} onchange="btaxOk('${r._id}',${i},this.checked)">${r.ok?"입력함":"이카운트 입력"}</label></div>
         <div class="btc-row"><span class="btc-lb">거래처</span><div style="min-width:0">${cp(r.n,esc(r.n)+ci,"btc-nm blk")}${cp(r.b.replace(/-/g,""),esc(r.b)+ci,"btc-bn")}</div></div>
-        <div class="btc-amt"><div class="${r.g<0?"neg":""}">${cp(r.g,`<span>공급가액</span><b>${fmt(r.g)}</b>`,"blk")}</div><div class="${r.v<0?"neg":""}">${cp(r.v,`<span>부가세</span><b>${fmt(r.v)}</b>`,"blk")}</div><div class="sum ${r.s<0?"neg":""}">${cp(r.s,`<span>합계</span><b>${fmt(r.s)}</b>`,"blk")}</div></div>
+        ${(()=>{const E=window.__btax.splitEd,k=btaxBkey(r.b);
+          if(E&&E.k===k&&E.g===r.g)return `<div class="btc-sped"><div style="font-size:12.5px;font-weight:700;margin-bottom:4px">부서별로 나눠 적기 <span style="font-weight:400;color:#888">— 이 거래처(${esc(r.b)}) 계산서는 앞으로 매번 이렇게 나눠 보여요</span></div>
+            ${E.rows.map((x,j)=>`<div class="btc-spr"><input value="${esc(x.dept)}" placeholder="부서명 (예: 꽃밥마켓)" autocomplete="off" oninput="btaxSplitIn(${j},'dept',this.value)"><input class="w" inputmode="numeric" value="${x.w?fmt(x.w):""}" placeholder="공급가액 또는 비율" autocomplete="off" oninput="btaxSplitIn(${j},'w',this.value)" onchange="this.value=this.value?fmt(btaxNum(this.value)):''">${E.rows.length>2?`<button class="btn btn-sm btn-ghost" onclick="btaxSplitRow(0,${j})">×</button>`:""}</div>`).join("")}
+            <div id="btaxSpSum" class="footnote" style="margin:4px 0">${(()=>{const t=E.rows.reduce((a,x)=>a+(Number(x.w)||0),0);return t===E.g?`합 ${fmt(t)} = 공급가액 ✓`:`합 ${fmt(t)} — 공급가액(${fmt(E.g)})과 달라서 <b>비율</b>로 나눠요`;})()}</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-sm btn-primary" onclick="btaxSplitDone(1)">저장</button><button class="btn btn-sm" onclick="btaxSplitRow(1)">＋ 부서 추가</button><button class="btn btn-sm" onclick="btaxSplitDone(0)">취소</button>${btaxSplits()[k]?`<button class="btn btn-sm btn-danger" style="margin-left:auto" onclick="btaxSplitDone(-1)">나누기 없애기</button>`:""}</div></div>`;
+          const P=btaxSplitOf(r);
+          const whole=`<div class="btc-amt"><div class="${r.g<0?"neg":""}">${cp(r.g,`<span>공급가액</span><b>${fmt(r.g)}</b>`,"blk")}</div><div class="${r.v<0?"neg":""}">${cp(r.v,`<span>부가세</span><b>${fmt(r.v)}</b>`,"blk")}</div><div class="sum ${r.s<0?"neg":""}">${cp(r.s,`<span>합계</span><b>${fmt(r.s)}</b>`,"blk")}</div></div>`;
+          if(!P)return whole+`<div style="text-align:right;margin:-2px 0 2px"><span class="btc-splk" onclick="btaxSplitOpen('${esc(r.b)}',${r.g})">부서별로 나눠 적기</span></div>`;
+          return `<div class="btc-split">${P.map(x=>`<div class="btc-spl"><div class="dp">${cp(x.dept,esc(x.dept))}</div><div class="a">${cp(x.g,`<span>공급가액</span><b>${fmt(x.g)}</b>`,"blk")}</div><div class="a">${cp(x.v,`<span>부가세</span><b>${fmt(x.v)}</b>`,"blk")}</div><div class="a sm">${cp(x.s,`<span>합계</span><b>${fmt(x.s)}</b>`,"blk")}</div></div>`).join("")}
+            <div class="btc-spt">계산서 전체 ${fmt(r.g)} + ${fmt(r.v)} = ${fmt(r.s)} <span class="btc-splk" onclick="btaxSplitOpen('${esc(r.b)}',${r.g})">나누기 수정</span></div></div>`;})()}
         <div class="btc-row"><span class="btc-lb">적요(품목)</span><div class="btc-it">${cp(r.i,esc(r.i||"-")+ci)}${sub?`<small>${esc(sub)}</small>`:""}</div></div>
         <div class="btc-foot"><span title="${esc(r.rn||"")}">${esc((r.rn||"").replace(/^주식회사\s*|^\(주\)/,"").slice(0,14))}</span><input value="${esc(r.m||"")}" placeholder="메모" autocomplete="off" onchange="btaxMemo('${r._id}',${i},this.value)"></div>
       </div>`;}).join("")}</div>
