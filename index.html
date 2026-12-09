@@ -546,7 +546,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v716</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v717</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -16942,6 +16942,14 @@ function renderBuyTax(){
 #tab-buytax .btx-q{font-size:16px;padding:9px 14px;border:2px solid var(--brand);border-radius:10px;width:min(460px,100%);box-sizing:border-box}
 #tab-buytax .btx-drop{border:2px dashed #c9c7bd;border-radius:12px;padding:14px;text-align:center;color:#666;font-size:13px;cursor:pointer;background:#fbfaf6}
 #tab-buytax .btx-drop.ov{border-color:var(--brand);background:#eef6f0}
+#tab-buytax .btx-now{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:10px 0 2px;padding:10px 14px;border-radius:10px;background:#f1f6f2;border:1px solid #cfe2d4;font-size:15px}
+#tab-buytax .btx-now.ep{background:#f6f0f9;border-color:#e0cdea}
+#tab-buytax .btx-now.mix{background:#f6f5f0;border-color:#e1e0d9}
+#tab-buytax .btx-now .l{font-size:12px;color:#888}
+#tab-buytax .btx-now b{font-size:17px}
+#tab-buytax .btx-now b.co{color:#2a6b46}#tab-buytax .btx-now.ep b.co{color:#7b3a99}#tab-buytax .btx-now.mix b.co{color:#333}
+#tab-buytax .btx-now b.k{color:#2f5fd0}
+#tab-buytax .btx-now .p{font-size:13px;color:#666}
 #tab-buytax .btx-tiles{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 #tab-buytax .btx-tile{border:1px solid var(--grid);border-radius:10px;padding:7px 14px;background:#fff;min-width:110px}
 #tab-buytax .btx-tile b{display:block;font-size:17px}
@@ -16961,7 +16969,7 @@ function renderBuyTax(){
 #tab-buytax .itm{white-space:normal;word-break:break-all;min-width:120px}
 #tab-buytax .rcv{white-space:normal;word-break:break-all;min-width:80px;font-size:12px;color:#777}
 #tab-buytax table.btx td.nm{white-space:normal;min-width:110px}
-#tab-buytax .bdg{display:inline-block;font-size:11px;padding:1px 6px;border-radius:6px;margin-right:3px;font-weight:700}
+#tab-buytax .bdg{display:inline-block;font-size:12px;padding:1px 6px;border-radius:6px;margin-right:3px;font-weight:700}
 #tab-buytax .bdg.kk{background:#e8f1ea;color:#2a6b46}#tab-buytax .bdg.ep{background:#f3e9f7;color:#7b3a99}
 #tab-buytax .bdg.T{background:#eaf1fb;color:#2f5fd0}#tab-buytax .bdg.F{background:#fdf0e3;color:#b8650f}
 #tab-buytax input.mm{width:120px;font-size:12.5px;padding:3px 6px;border:1px solid #d8d6cc;border-radius:5px}
@@ -16970,7 +16978,8 @@ function renderBuyTax(){
 #tab-buytax .btc{background:#fff;border:1px solid #dcdad0;border-left:5px solid #2f5fd0;border-radius:12px;padding:12px 14px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
 #tab-buytax .btc.F{border-left-color:#d9822b}
 #tab-buytax .btc.ok{background:#f3f8f4;border-left-color:#7fb08f;opacity:.8}
-#tab-buytax .btc-top{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+#tab-buytax .btc-top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-bottom:8px}
+#tab-buytax .btc-top>*{white-space:nowrap}
 #tab-buytax .btc-date{font-size:16px;font-weight:700}
 #tab-buytax .btc-date small{font-weight:400;color:#888;font-size:13px}
 #tab-buytax .btc-ok{margin-left:auto;display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:700;color:#555;cursor:pointer;border:1px solid #d8d6cc;border-radius:8px;padding:4px 9px;background:#fafaf7}
@@ -17047,7 +17056,14 @@ function btaxList(){
   }
   const u=window.__btax.ui,R=btaxFiltered();
   const T=R.reduce((t,r)=>{t.g+=r.g;t.v+=r.v;t.s+=r.s;if(r.ok)t.ok++;return t;},{g:0,v:0,s:0,ok:0});
-  const tiles=`<div class="btx-tiles"><div class="btx-tile"><span>건수</span><b>${fmt(R.length)}건</b></div><div class="btx-tile"><span>공급가액</span><b>${fmt(T.g)}</b></div><div class="btx-tile"><span>세액</span><b>${fmt(T.v)}</b></div><div class="btx-tile"><span>합계금액</span><b>${fmt(T.s)}</b></div><div class="btx-tile"><span>이카운트 확인</span><b>${fmt(T.ok)} / ${fmt(R.length)}</b></div></div>`;
+  /* v717: 지금 보는 자료가 무엇인지 크게 표시 (회사 · 매입 · 종류 · 기간) */
+  const coHas=[...new Set(R.map(r=>r._co))],kHas=[...new Set(R.map(r=>r.t))];
+  const coLb=u.co!=="all"?BTAX_CO[u.co]:coHas.length===1?BTAX_CO[coHas[0]]:"이야기 + 피다";
+  const kLb=u.kind!=="all"?BTAX_KIND[u.kind]:kHas.length===1?BTAX_KIND[kHas[0]]:"세금계산서 + 계산서";
+  const coCls=u.co!=="all"?u.co:coHas.length===1?coHas[0]:"mix";
+  const perLb=u.ym?`20${u.ym.slice(0,2)}년 ${Number(u.ym.slice(2))}월`:"전체 기간";
+  const banner=`<div class="btx-now ${coCls}"><span class="l">지금 보는 자료</span><b class="co">${coLb}</b><b>매입</b><b class="k">${kLb}</b><span class="p">${perLb}${u.st==="no"?" · 미확인만":u.st==="ok"?" · 확인함만":u.st==="memo"?" · 메모 있는 것만":""}${u.q?` · 검색 '${esc(u.q)}'`:""}</span></div>`;
+  const tiles=banner+`<div class="btx-tiles"><div class="btx-tile"><span>건수</span><b>${fmt(R.length)}건</b></div><div class="btx-tile"><span>공급가액</span><b>${fmt(T.g)}</b></div><div class="btx-tile"><span>세액</span><b>${fmt(T.v)}</b></div><div class="btx-tile"><span>합계금액</span><b>${fmt(T.s)}</b></div><div class="btx-tile"><span>이카운트 확인</span><b>${fmt(T.ok)} / ${fmt(R.length)}</b></div></div>`;
   const cp=(v,show,cls)=>`<span class="cp${cls?" "+cls:""}" onclick="event.stopPropagation();btaxCopy('${esc(String(v)).replace(/'/g,"\\'")}')">${show}</span>`;
   const ar=k=>u.sort===k?(u.desc?" ▼":" ▲"):"";
   if(u.view==="vendor"){
@@ -17062,7 +17078,7 @@ function btaxList(){
   }
   const sk=u.sort;
   R.sort((x,y)=>{let c;if(sk==="n"||sk==="b"||sk==="i")c=String(x[sk]||"").localeCompare(String(y[sk]||""),"ko");else if(sk==="d")c=x.d.localeCompare(y.d)||x.n.localeCompare(y.n,"ko");else c=(x[sk]||0)-(y[sk]||0);return u.desc?-c:c;});
-  const multiCo=u.co==="all"&&new Set(R.map(r=>r._co)).size>1,multiK=u.kind==="all"&&new Set(R.map(r=>r.t)).size>1;
+  const multiCo=true,multiK=true; /* v717: 이야기/피다 · 세금계산서/계산서 늘 표시 */
   const MAX=600,show=R.slice(0,MAX);
   if(u.view==="card"){ /* v713: 카드형 — 이카운트 매입전표 입력 순서(일자→거래처→공급가액→부가세→적요)대로 */
     const WD="일월화수목금토";const CMAX=300,cs=R.slice(0,CMAX);
@@ -17071,7 +17087,7 @@ function btaxList(){
       const sub=[r.sp,r.q&&"수량 "+r.q,r.u&&"단가 "+r.u,r.nt&&"비고 "+r.nt,r.pn].filter(Boolean).join(" · ");
       const ci='<span class="cpi">복사</span>';
       return `<div class="btc ${r.t}${r.ok?" ok":""}">
-        <div class="btc-top"><span class="btc-date">${r.d} <small>(${dw})</small></span>${multiCo?`<span class="bdg ${r._co}">${BTAX_CO[r._co]}</span>`:""}<span class="bdg ${r.t}">${BTAX_KIND[r.t]}</span>
+        <div class="btc-top"><span class="btc-date">${r.d} <small>(${dw})</small></span><span class="bdg ${r._co}">${BTAX_CO[r._co]}</span><span class="bdg ${r.t}">매입 ${BTAX_KIND[r.t]}</span>
           <label class="btc-ok"><input type="checkbox" ${r.ok?"checked":""} onchange="btaxOk('${r._id}',${i},this.checked)">${r.ok?"입력함":"이카운트 입력"}</label></div>
         <div class="btc-row"><span class="btc-lb">거래처</span><div style="min-width:0">${cp(r.n,esc(r.n)+ci,"btc-nm blk")}${cp(r.b.replace(/-/g,""),esc(r.b)+ci,"btc-bn")}</div></div>
         ${(()=>{const E=window.__btax.splitEd,k=btaxBkey(r.b);
@@ -17096,7 +17112,7 @@ function btaxList(){
     ${show.map(r=>{const i=btaxFind(r);const tip=[r.rn&&"받는 곳 "+r.rn,r.ceo&&"대표 "+r.ceo,r.a&&"승인번호 "+r.a,r.ty,r.rc,r.k2,(r.sp||r.q||r.u)&&[r.sp,r.q&&"수량 "+r.q,r.u&&"단가 "+r.u].filter(Boolean).join(" "),r.nt&&"비고 "+r.nt,r.pn&&"품목비고 "+r.pn].filter(Boolean).join(" · ");
       return `<tr class="${r.ok?"ok":""}${r.s<0?" neg":""}" title="${esc(tip)}">
       <td style="text-align:center"><input type="checkbox" ${r.ok?"checked":""} onchange="btaxOk('${r._id}',${i},this.checked)"></td>
-      <td>${r.d}</td>${multiCo||multiK?`<td>${multiCo?`<span class="bdg ${r._co}">${BTAX_CO[r._co]}</span>`:""}${multiK?`<span class="bdg ${r.t}">${r.t==="T"?"세금":"계산서"}</span>`:""}</td>`:""}
+      <td>${r.d}</td>${multiCo||multiK?`<td>${multiCo?`<span class="bdg ${r._co}">${BTAX_CO[r._co]}</span>`:""}${multiK?`<span class="bdg ${r.t}">${r.t==="T"?"세금계산서":"계산서"}</span>`:""}</td>`:""}
       <td>${cp(r.b.replace(/-/g,""),esc(r.b))}</td><td class="nm">${cp(r.n,esc(r.n))}</td>
       <td class="r">${cp(r.g,fmt(r.g))}</td><td class="r">${cp(r.v,fmt(r.v))}</td><td class="r">${cp(r.s,fmt(r.s))}</td>
       <td class="itm">${esc(r.i)}</td><td class="rcv rcvc">${esc(r.rn||"")}</td>
