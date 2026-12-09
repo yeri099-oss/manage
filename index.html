@@ -546,7 +546,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v710</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v711</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -1228,7 +1228,7 @@ async function loadAllData() {
   jobs.push(fsCol("payMonthly").get().then((snap)=>{const out={},files={};snap.forEach((d)=>{if(d.id.indexOf("file_")===0)files[d.id.slice(5)]=d.data();else if(d.id==="acctConfig")S.data.payAcct=d.data().acctOf||{};else if(d.id==="taxConfig")S.data.payTax=d.data()||{byName:{}};else if(d.id==="taxTable")S.data.payTaxTable=d.data()||null;else if(d.id==="bizConfig")S.data.payBiz=d.data()||{bizOf:{}};else if(d.id.indexOf("hg_")===0){S.data.payHg=S.data.payHg||{};S.data.payHg[d.id.slice(3)]=d.data();}else if(d.id.indexOf("pach_")===0){S.data.payPach=S.data.payPach||{};S.data.payPach[d.id.slice(5)]=d.data();}else if(d.id.indexOf("ret_")===0){S.data.payRet=S.data.payRet||{};S.data.payRet[d.id.slice(4)]=d.data();}else if(d.id.indexOf("taxTpl_")===0){S.data.payTaxTpl=S.data.payTaxTpl||{};S.data.payTaxTpl[d.id.slice(7)]=d.data();}else if(d.id.indexOf("nbimg_")===0){S.data.payNbImg=S.data.payNbImg||{};S.data.payNbImg[d.id.slice(6)]=d.data();}else out[d.id]=d.data();});S.data.payMonthly=out;S.data.payFiles=files;}).catch(()=>{S.data.payMonthly=S.data.payMonthly||{};S.data.payFiles=S.data.payFiles||{};S.data.payAcct=S.data.payAcct||{};}));
   jobs.push(fsCol("config").doc("tabPerm").get().then((d) => { const v = d.data(); S.data.tabPerm = v && Array.isArray(v.user) ? v.user : null; }).catch(() => {})); /* v669 */
   jobs.push(fsCol("config").doc("bojagiPosMap").get().then((d) => { S.data.bojagiPosMap = (d.data() || {}).map || {}; }).catch(() => {}));
-  if(S.user&&S.user.role==="admin")jobs.push(fsCol("buy").get().then((snap)=>{const B={files:{},close:{},stat:{},vendorMap:{}};snap.forEach((d)=>{const id=d.id;if(id==="file_close")B.files.close=d.data();else if(id==="file_stat")B.files.stat=d.data();else if(id.indexOf("close_")===0)B.close[id.slice(6)]=d.data();else if(id.indexOf("stat_")===0)B.stat[id.slice(5)]=d.data();else if(id==="vendorMap"){B.vendorMap=(d.data()||{}).map||{};B.vendorSkip=(d.data()||{}).skip||{};}else if(id==="expenseCheck"){B.expense=d.data()||{months:{}};}else if(id.indexOf("free_")===0){B.free=B.free||{};B.free[id.slice(5)]=d.data();}else if(id.indexOf("card_")===0){B.card=B.card||{};B.card[id.slice(5)]=d.data();}else if(id==="cardConfig"){B.cardCfg=d.data()||{};}else if(id.indexOf("debit_")===0){B.debit=B.debit||{};B.debit[id.slice(6)]=d.data();}else if(id==="debitConfig"){B.debitCfg=d.data()||{};}});S.data.buy=B;}).catch(()=>{S.data.buy=S.data.buy||{files:{},close:{},stat:{},vendorMap:{}};}));
+  if(S.user&&S.user.role==="admin")jobs.push(fsCol("buy").get().then((snap)=>{const B={files:{},close:{},stat:{},vendorMap:{}};snap.forEach((d)=>{const id=d.id;if(id==="file_close")B.files.close=d.data();else if(id==="file_stat")B.files.stat=d.data();else if(id.indexOf("close_")===0)B.close[id.slice(6)]=d.data();else if(id.indexOf("stat_")===0)B.stat[id.slice(5)]=d.data();else if(id==="vendorMap"){B.vendorMap=(d.data()||{}).map||{};B.vendorSkip=(d.data()||{}).skip||{};}else if(id==="expenseCheck"){B.expense=d.data()||{months:{}};}else if(id.indexOf("free_")===0){B.free=B.free||{};B.free[id.slice(5)]=d.data();}else if(id.indexOf("card_")===0){B.card=B.card||{};B.card[id.slice(5)]=d.data();}else if(id==="cardConfig"){B.cardCfg=d.data()||{};}else if(id.indexOf("debit_")===0){B.debit=B.debit||{};B.debit[id.slice(6)]=d.data();}else if(id==="debitConfig"){B.debitCfg=d.data()||{};}else if(id.indexOf("hts_")===0){B.hts=B.hts||{};B.hts[id.slice(4)]=d.data();}});S.data.buy=B;}).catch(()=>{S.data.buy=S.data.buy||{files:{},close:{},stat:{},vendorMap:{}};}));
   await Promise.all(jobs);
   pnlNormalizeKeys();
 }
@@ -16760,16 +16760,241 @@ function renderBuy(){
   const el=document.getElementById("tab-buy");
   if(!el)return;
   if(typeof S==="undefined"||!S.user||S.user.role!=="admin"){el.innerHTML='<div class="card">관리자만 볼 수 있어요.</div>';return;}
-  if(!document.getElementById("buySubtabs"))el.innerHTML='<div class="subtabs" id="buySubtabs" style="margin-bottom:10px"></div><div id="tab-buyclose"></div><div id="tab-buystat" class="hidden"></div><div id="tab-buyjs" class="hidden"></div>';
+  if(!document.getElementById("buySubtabs"))el.innerHTML='<div class="subtabs" id="buySubtabs" style="margin-bottom:10px"></div><div id="tab-buyclose"></div><div id="tab-buystat" class="hidden"></div><div id="tab-buyjs" class="hidden"></div><div id="tab-buytax" class="hidden"></div>';
   const sub=window.__buy.ui.sub||"close";
-  document.getElementById("buySubtabs").innerHTML=[["close","월마감결제"],["stat","매입현황"],["js","매입정산"]].map(([k,n])=>'<button class="subtab '+(k===sub?"active":"")+'" onclick="setBuySub(\''+k+'\')">'+n+"</button>").join("");
+  document.getElementById("buySubtabs").innerHTML=[["close","월마감결제"],["stat","매입현황"],["js","매입정산"],["tax","계산서"]].map(([k,n])=>'<button class="subtab '+(k===sub?"active":"")+'" onclick="setBuySub(\''+k+'\')">'+n+"</button>").join("");
   document.getElementById("tab-buyclose").classList.toggle("hidden",sub!=="close");
   document.getElementById("tab-buystat").classList.toggle("hidden",sub!=="stat");
   document.getElementById("tab-buyjs").classList.toggle("hidden",sub!=="js");
-  if(sub==="close")renderBuyClose();else if(sub==="js")renderBuyJs();else renderBuyStat();
+  if(!document.getElementById("tab-buytax")){const d=document.createElement("div");d.id="tab-buytax";d.className="hidden";el.appendChild(d);}
+  document.getElementById("tab-buytax").classList.toggle("hidden",sub!=="tax");
+  if(sub==="close")renderBuyClose();else if(sub==="js")renderBuyJs();else if(sub==="tax")renderBuyTax();else renderBuyStat();
 }
 window.setBuySub=function(k){window.__buy.ui.sub=k;renderBuy();};
 window.renderBuy=renderBuy;window.buyPick=buyPick;window.buyCloseSel=buyCloseSel;window.buyCloseDate=buyCloseDate;window.buyCloseEdit=buyCloseEdit;window.buyCloseOk=buyCloseOk;window.buyCloseAdd=buyCloseAdd;window.buyCloseDel=buyCloseDel;window.buyNewMonth=buyNewMonth;window.buyNewMonthGo=buyNewMonthGo;window.buyApplyOpen=buyApplyOpen;window.buyCloseDl=buyCloseDl;window.buyStatYearSel=buyStatYearSel;window.buyStatScopeSel=buyStatScopeSel;window.buyStatQ=buyStatQ;window.buyStatCell=buyStatCell;window.buyStatMeta=buyStatMeta;window.buyStatAddVendor=buyStatAddVendor;window.buyDraftSet=buyDraftSet;window.buyDraftKey=buyDraftKey;window.buyDraftSave=buyDraftSave;window.buyDraftCancel=buyDraftCancel;window.buyStatAddMonth=buyStatAddMonth;window.buyStatFix=buyStatFix;window.buyStatFixAll=buyStatFixAll;window.buyStatDl=buyStatDl;
+</script>
+<script>
+/* === v711: 매입 › 계산서 — 홈택스 매입 전자(세금)계산서 목록 엑셀을 올려 검색·대조 (이카운트 매입장 입력 확인용) === */
+"use strict";
+window.__btax=window.__btax||{ui:{co:"all",kind:"all",ym:"",view:"list",st:"all",q:"",sort:"d",desc:true},dirty:{},t:null};
+const BTAX_CO={kk:"이야기",ep:"피다"};
+const BTAX_KIND={T:"세금계산서",F:"계산서"};
+function btaxStore(){const B=bd();B.hts=B.hts||{};return B.hts;}
+function btaxAll(){const H=btaxStore(),out=[];Object.keys(H).forEach(id=>{const p=id.split("_");(H[id].rows||[]).forEach(r=>out.push(Object.assign(r,{_co:p[0],_id:id})));});return out;}
+function btaxYms(){const s=new Set();Object.keys(btaxStore()).forEach(id=>s.add(id.split("_")[1]));return [...s].sort().reverse();}
+const btaxNum=v=>{if(typeof v==="number")return v;const n=Number(String(v==null?"":v).replace(/[,\s원]/g,""));return isNaN(n)?0:n;};
+function btaxDate(v){
+  if(typeof v==="number"&&v>20000&&v<80000){const d=new Date(Math.round((v-25569)*864e5));return d.toISOString().slice(0,10);}
+  const s=String(v==null?"":v).trim();let m=s.match(/^(\d{4})[-.\/ ]?(\d{1,2})[-.\/ ]?(\d{1,2})/);
+  return m?`${m[1]}-${m[2].padStart(2,"0")}-${m[3].padStart(2,"0")}`:"";
+}
+/* 엑셀 한 개 → {co, kind, rows, total} (원본 '세금계산서' 시트 우선, 없으면 직접 줄인 시트) */
+function btaxParse(wb,fname){
+  let best=null;
+  for(const sn of wb.SheetNames){
+    const a=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:"",raw:true});
+    const hi=a.findIndex(r=>r.some(c=>String(c).trim()==="작성일자")&&r.some(c=>String(c).trim()==="공급가액"));
+    if(hi<0)continue;
+    const H=a[hi].map(c=>String(c).trim());
+    const score=(H.includes("승인번호")?1000:0)+H.length;
+    if(!best||score>best.score)best={sn,a,hi,H,score};
+  }
+  if(!best)throw new Error(`'${fname}'에서 홈택스 계산서 목록(작성일자·공급가액 머리글)을 찾지 못했어요`);
+  const {a,hi,H}=best;
+  const top=a.slice(0,hi).map(r=>r.map(c=>String(c).trim()).join(" ")).join(" ");
+  const idx=(n,from)=>H.indexOf(n,from||0);
+  const iSb=idx("공급자사업자등록번호"),iRb=idx("공급받는자사업자등록번호");
+  const C={d:idx("작성일자"),a:idx("승인번호"),b:iSb,n:idx("상호",Math.max(0,iSb)),ceo:idx("대표자명",Math.max(0,iSb)),
+    rn:iRb>=0?idx("상호",iRb):-1,s:idx("합계금액"),g:idx("공급가액"),v:idx("세액"),i:idx("품목명"),sp:idx("품목규격"),q:idx("품목수량"),u:idx("품목단가"),
+    nt:idx("비고"),ty:idx("발급유형"),rc:idx("영수/청구 구분"),k2:H.findIndex(h=>/계산서종류$/.test(h)),pnote:idx("품목비고")};
+  /* 회사: 맨 위 '상호' 칸 → 파일 이름 → 받는 쪽 상호 */
+  let topNm="";a.slice(0,hi).forEach(r=>{const j=r.findIndex(c=>String(c).trim()==="상호");if(j>=0&&!topNm)topNm=String(r[j+1]||"");});
+  let co=/피다/.test(topNm)?"ep":/이야기/.test(topNm)?"kk":/피다/.test(fname)?"ep":/이야기/.test(fname)?"kk":"";
+  const title=(top+" "+(a[hi-1]||[]).join(" ")+" "+fname);
+  let kind=/세금\s*계산서/.test(title)?"T":/계산서/.test(title)?"F":(C.v>=0?"T":"F");
+  const g=(r,k)=>C[k]>=0?r[C[k]]:"";
+  const rows=[];
+  for(let k=hi+1;k<a.length;k++){
+    const r=a[k];const d=btaxDate(g(r,"d"));if(!d)continue;
+    const o={d,a:String(g(r,"a")).trim(),b:String(g(r,"b")).trim(),n:String(g(r,"n")).trim(),s:btaxNum(g(r,"s")),g:btaxNum(g(r,"g")),v:btaxNum(g(r,"v")),i:String(g(r,"i")).trim()};
+    if(!o.s)o.s=o.g+o.v;
+    const ex={ceo:"ceo",rn:"rn",sp:"sp",q:"q",u:"u",nt:"nt",ty:"ty",rc:"rc",k2:"k2",pn:"pnote"};
+    for(const [kk,ck] of Object.entries(ex)){const v=String(g(r,ck)).trim();if(v&&v!=="0")o[kk]=v;}
+    if(!co&&o.rn)co=/피다/.test(o.rn)?"ep":"kk";
+    rows.push(o);
+  }
+  const tm=top.match(/총\s*합계금액\s+([\d,\-]+)/);
+  return {co:co||"kk",kind,rows,total:tm?btaxNum(tm[1]):null,sheet:best.sn};
+}
+async function btaxFiles(files){
+  if(!files||!files.length)return;
+  try{await loadScript("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js");}catch(e){toast(e.message,true);return;}
+  const H=btaxStore(),msgs=[];
+  for(const f of files){
+    try{
+      const P=btaxParse(XLSX.read(new Uint8Array(await f.arrayBuffer()),{type:"array"}),f.name);
+      const force=window.__btax.ui.upCo;if(force==="kk"||force==="ep")P.co=force;
+      let add=0,upd=0;const sum=P.rows.reduce((t,r)=>t+r.s,0);
+      for(const r of P.rows){
+        r.t=P.kind;const ym=r.d.slice(2,4)+r.d.slice(5,7),id=P.co+"_"+ym;
+        const doc=H[id]=H[id]||{rows:[]};
+        const key=x=>x.a?"A"+x.a:"K"+x.t+"|"+x.d+"|"+x.b+"|"+x.s+"|"+x.i;
+        const old=doc.rows.find(x=>key(x)===key(r));
+        if(old){const keep={ok:old.ok,m:old.m};Object.keys(old).forEach(k=>delete old[k]);Object.assign(old,r,keep);if(!keep.ok)delete old.ok;if(!keep.m)delete old.m;upd++;}
+        else{doc.rows.push(r);add++;}
+        window.__btax.dirty[id]=1;
+      }
+      const chk=P.total!=null?(P.total===sum?" · 총 합계금액 일치 ✓":` · ⚠ 파일 총 합계금액 ${fmt(P.total)}원과 읽은 합계 ${fmt(sum)}원이 달라요`):"";
+      msgs.push(`${BTAX_CO[P.co]} ${BTAX_KIND[P.kind]} ${P.rows.length}건 (새로 ${add}건${upd?`, 기존 ${upd}건 갱신`:""})${chk}`);
+    }catch(e){console.error(e);msgs.push("⚠ "+(e.message||f.name));}
+  }
+  window.__btax.lastMsg=msgs.join("<br>");
+  btaxSave();renderBuyTax();
+  toast(msgs.length>1?`엑셀 ${files.length}개를 읽었어요`:msgs[0].replace(/<[^>]+>/g,""));
+}
+function btaxSave(){
+  const S2=window.__btax;const st=document.getElementById("btaxSt");if(st)st.textContent="☁ 저장 중…";
+  clearTimeout(S2.t);S2.t=setTimeout(async()=>{
+    const ids=Object.keys(S2.dirty);S2.dirty={};let ok=true;
+    if(!IS_DEMO)for(const id of ids){
+      const H=btaxStore();const doc=H[id];
+      try{
+        if(doc&&doc.rows.length){const clean={rows:doc.rows.map(r=>{const o={};Object.keys(r).forEach(k=>{if(k[0]!=="_")o[k]=r[k];});return o;}),savedAt:Date.now()};await fsCol("buy").doc("hts_"+id).set(clean);}
+        else await fsCol("buy").doc("hts_"+id).delete();
+      }catch(e){console.error("계산서 저장",id,e);ok=false;}
+    }
+    const st2=document.getElementById("btaxSt");if(st2)st2.textContent=IS_DEMO?"미리보기 모드(저장 안 됨)":ok?"☁ 저장됨 ✓":"⚠ 저장 실패";
+    if(!ok)toast("계산서 자료 저장 실패 — 새로고침 후 다시 시도해 주세요",true);
+  },800);
+}
+function btaxSet(k,v){window.__btax.ui[k]=v;if(k==="q"){btaxList();return;}renderBuyTax();}
+function btaxFind(r){const H=btaxStore()[r._id];return H?H.rows.indexOf(r):-1;}
+function btaxRowById(id,i){const H=btaxStore()[id];return H&&H.rows[i];}
+window.btaxOk=function(id,i,on){const r=btaxRowById(id,i);if(!r)return;if(on)r.ok=1;else delete r.ok;window.__btax.dirty[id]=1;btaxSave();btaxList();};
+window.btaxMemo=function(id,i,v){const r=btaxRowById(id,i);if(!r)return;v=String(v||"").trim();if(v)r.m=v;else delete r.m;window.__btax.dirty[id]=1;btaxSave();};
+window.btaxCopy=function(t,lb){const done=()=>toast(`복사했어요: ${t}`);if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(String(t)).then(done,()=>toast("복사 실패",true));else{const x=document.createElement("textarea");x.value=t;document.body.appendChild(x);x.select();try{document.execCommand("copy");done();}catch(e){}x.remove();}};
+window.btaxVendor=function(b){const u=window.__btax.ui;u.view="list";u.q=b;renderBuyTax();};
+window.btaxSort=function(k){const u=window.__btax.ui;if(u.sort===k)u.desc=!u.desc;else{u.sort=k;u.desc=k!=="n"&&k!=="b";}btaxList();};
+window.btaxDelMonth=function(){
+  const u=window.__btax.ui;if(!u.ym)return;const H=btaxStore();
+  const cos=u.co==="all"?["kk","ep"]:[u.co];const lb=`20${u.ym.slice(0,2)}년 ${Number(u.ym.slice(2))}월 ${u.co==="all"?"이야기·피다":BTAX_CO[u.co]}${u.kind==="all"?"":" "+BTAX_KIND[u.kind]}`;
+  if(!confirm(`${lb} 계산서 자료를 지울까요? (확인 표시·메모도 같이 지워져요)`))return;
+  cos.forEach(c=>{const id=c+"_"+u.ym;if(!H[id])return;H[id].rows=H[id].rows.filter(r=>u.kind!=="all"&&r.t!==u.kind);if(!H[id].rows.length)delete H[id];window.__btax.dirty[id]=1;});
+  btaxSave();renderBuyTax();
+};
+window.btaxSet=btaxSet;window.btaxFiles=btaxFiles;
+function btaxFiltered(withQ){
+  const u=window.__btax.ui;
+  let R=btaxAll().filter(r=>(u.co==="all"||r._co===u.co)&&(u.kind==="all"||r.t===u.kind)&&(!u.ym||r.d.slice(2,4)+r.d.slice(5,7)===u.ym));
+  if(u.st==="no")R=R.filter(r=>!r.ok);else if(u.st==="ok")R=R.filter(r=>r.ok);else if(u.st==="memo")R=R.filter(r=>r.m);
+  if(withQ!==false){
+    const toks=String(u.q||"").toLowerCase().split(/\s+/).filter(Boolean);
+    if(toks.length)R=R.filter(r=>{
+      const hay=[r.d,r.d.replace(/-/g,""),r.b,r.b.replace(/-/g,""),r.n,r.i,r.rn,r.ceo,r.m,r.sp,r.a,BTAX_KIND[r.t],BTAX_CO[r._co],r.g,r.v,r.s,fmt(r.g),fmt(r.v),fmt(r.s)].join(" ").toLowerCase();
+      return toks.every(t=>hay.includes(t)||(/^[\d,]+$/.test(t)&&hay.includes(t.replace(/,/g,""))));
+    });
+  }
+  return R;
+}
+function renderBuyTax(){
+  const el=document.getElementById("tab-buytax");if(!el)return;
+  const u=window.__btax.ui,yms=btaxYms();
+  if(u.ym&&!yms.includes(u.ym))u.ym="";
+  if(!document.getElementById("btax-css")){const c=document.createElement("style");c.id="btax-css";c.textContent=`
+#tab-buytax .btx-bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:8px 0}
+#tab-buytax .btx-seg{display:inline-flex;border:1px solid var(--grid);border-radius:9px;overflow:hidden}
+#tab-buytax .btx-seg button{font:inherit;font-size:13px;border:0;background:var(--surface-1);padding:6px 11px;cursor:pointer;color:var(--ink-2)}
+#tab-buytax .btx-seg button+button{border-left:1px solid var(--grid)}
+#tab-buytax .btx-seg button.on{background:var(--brand);color:#fff;font-weight:700}
+#tab-buytax .btx-q{font-size:16px;padding:9px 14px;border:2px solid var(--brand);border-radius:10px;width:min(460px,100%);box-sizing:border-box}
+#tab-buytax .btx-drop{border:2px dashed #c9c7bd;border-radius:12px;padding:14px;text-align:center;color:#666;font-size:13px;cursor:pointer;background:#fbfaf6}
+#tab-buytax .btx-drop.ov{border-color:var(--brand);background:#eef6f0}
+#tab-buytax .btx-tiles{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+#tab-buytax .btx-tile{border:1px solid var(--grid);border-radius:10px;padding:7px 14px;background:#fff;min-width:110px}
+#tab-buytax .btx-tile b{display:block;font-size:17px}
+#tab-buytax .btx-tile span{font-size:11.5px;color:#777}
+#tab-buytax>.card{width:100%;box-sizing:border-box}
+#tab-buytax .btx-wrap{max-height:72vh;overflow:auto;border:1px solid #c9c7bd;border-radius:6px;width:fit-content;max-width:100%}
+#tab-buytax table.btx{border-collapse:collapse;font-size:13px;white-space:nowrap}
+#tab-buytax table.btx th{position:sticky;top:0;z-index:2;background:#efeee8;padding:7px 8px;border-bottom:1px solid #a9a79d;cursor:pointer;user-select:none;font-weight:700}
+#tab-buytax table.btx td{padding:5px 8px;border-bottom:1px solid #e1e0d9}
+#tab-buytax table.btx td.r{text-align:right;font-variant-numeric:tabular-nums}
+#tab-buytax table.btx tr.ok td{background:#f0f7f2;color:#4b6b55}
+#tab-buytax table.btx tr:hover td{background:#fff8dc}
+#tab-buytax table.btx tr.neg td.r{color:#c0392b}
+#tab-buytax .cp{cursor:copy;border-radius:4px}
+#tab-buytax .cp:hover{background:#e8f0ff;outline:1px solid #b9cdf5}
+#tab-buytax .itm{max-width:300px;overflow:hidden;text-overflow:ellipsis}
+#tab-buytax .rcv{max-width:170px;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:#777}
+#tab-buytax .bdg{display:inline-block;font-size:11px;padding:1px 6px;border-radius:6px;margin-right:3px;font-weight:700}
+#tab-buytax .bdg.kk{background:#e8f1ea;color:#2a6b46}#tab-buytax .bdg.ep{background:#f3e9f7;color:#7b3a99}
+#tab-buytax .bdg.T{background:#eaf1fb;color:#2f5fd0}#tab-buytax .bdg.F{background:#fdf0e3;color:#b8650f}
+#tab-buytax input.mm{width:150px;font-size:12.5px;padding:3px 6px;border:1px solid #d8d6cc;border-radius:5px}
+#tab-buytax tr.tot td{font-weight:700;background:#f7f6f1;position:sticky;bottom:0}
+@media (max-width:640px){#tab-buytax .itm{max-width:180px}}`;document.head.appendChild(c);}
+  const seg=(k,opts)=>`<span class="btx-seg">${opts.map(([v,lb])=>`<button class="${u[k]===v?"on":""}" onclick="btaxSet('${k}','${v}')">${lb}</button>`).join("")}</span>`;
+  const ymLb=ym=>`20${ym.slice(0,2)}년 ${Number(ym.slice(2))}월`;
+  const has=yms.length>0;
+  el.innerHTML=`<div class="card"><div class="card-title" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">계산서·세금계산서 <span class="unit">홈택스 매입 전자(세금)계산서 목록 → 이카운트 매입장 대조</span><span id="btaxSt" class="footnote" style="margin-left:auto"></span></div>
+    <div class="btx-drop" id="btaxDrop" onclick="document.getElementById('btaxFile').click()">📂 홈택스에서 받은 <b>매입 전자세금계산서 / 전자계산서 목록</b> 엑셀(.xls, .xlsx)을 여기에 끌어다 놓거나 눌러서 올려주세요 — 여러 개 한꺼번에 돼요<br>
+      <span style="font-size:12px">회사(이야기·피다)와 종류(세금계산서·계산서)는 파일에서 알아서 찾아요 · 같은 계산서를 다시 올리면 겹치지 않고 갱신돼요(확인 표시·메모 유지)</span>
+      <div style="margin-top:6px" onclick="event.stopPropagation()">회사 <select class="ctl" onchange="window.__btax.ui.upCo=this.value"><option value="">자동으로 찾기</option><option value="kk" ${u.upCo==="kk"?"selected":""}>이야기로 올리기</option><option value="ep" ${u.upCo==="ep"?"selected":""}>피다로 올리기</option></select></div></div>
+    <input type="file" id="btaxFile" accept=".xls,.xlsx" multiple style="display:none" onchange="btaxFiles([...this.files]);this.value=''">
+    ${window.__btax.lastMsg?`<div class="footnote" style="margin:6px 0;color:#2a6b46">${window.__btax.lastMsg}</div>`:""}
+    ${has?`<div class="btx-bar">
+      <select class="ctl" onchange="btaxSet('ym',this.value)"><option value="" ${!u.ym?"selected":""}>전체 기간</option>${yms.map(y=>`<option value="${y}" ${y===u.ym?"selected":""}>${ymLb(y)}</option>`).join("")}</select>
+      ${seg("co",[["all","전체"],["kk","이야기"],["ep","피다"]])}
+      ${seg("kind",[["all","전체"],["T","세금계산서"],["F","계산서"]])}
+      ${seg("st",[["all","전체"],["no","미확인"],["ok","확인함"],["memo","메모 있음"]])}
+      ${seg("view",[["list","건별"],["vendor","거래처별"]])}
+      ${u.ym?`<button class="btn btn-sm btn-ghost" style="margin-left:auto" onclick="btaxDelMonth()">🗑 이 달 자료 지우기</button>`:""}
+    </div>
+    <div class="btx-bar"><input type="search" class="btx-q" id="btaxQ" placeholder="🔍 상호·사업자번호·품목·금액·날짜로 찾기" value="${esc(u.q||"")}" oninput="btaxSet('q',this.value)">
+      <span class="footnote">띄어 쓰면 모두 포함된 것만 · 사업자번호는 - 없이도 찾아요 · 사업자번호·상호·금액을 누르면 복사(사업자번호는 이카운트 거래처코드처럼 - 없이)</span></div>
+    <div id="btaxList"></div>`:`<div class="footnote" style="margin-top:10px">아직 올린 자료가 없어요. 홈택스 › 조회/발급 › 전자세금계산서 › 목록조회 › 매입에서 엑셀로 받아 올려주세요.</div>`}
+  </div>`;
+  const dp=document.getElementById("btaxDrop");
+  if(dp){["dragenter","dragover"].forEach(e=>dp.addEventListener(e,ev=>{ev.preventDefault();dp.classList.add("ov");}));
+    ["dragleave","drop"].forEach(e=>dp.addEventListener(e,ev=>{ev.preventDefault();dp.classList.remove("ov");}));
+    dp.addEventListener("drop",ev=>btaxFiles([...(ev.dataTransfer.files||[])]));}
+  if(has)btaxList();
+}
+function btaxList(){
+  const box=document.getElementById("btaxList");if(!box)return;
+  const u=window.__btax.ui,R=btaxFiltered();
+  const T=R.reduce((t,r)=>{t.g+=r.g;t.v+=r.v;t.s+=r.s;if(r.ok)t.ok++;return t;},{g:0,v:0,s:0,ok:0});
+  const tiles=`<div class="btx-tiles"><div class="btx-tile"><span>건수</span><b>${fmt(R.length)}건</b></div><div class="btx-tile"><span>공급가액</span><b>${fmt(T.g)}</b></div><div class="btx-tile"><span>세액</span><b>${fmt(T.v)}</b></div><div class="btx-tile"><span>합계금액</span><b>${fmt(T.s)}</b></div><div class="btx-tile"><span>이카운트 확인</span><b>${fmt(T.ok)} / ${fmt(R.length)}</b></div></div>`;
+  const cp=(v,show,cls)=>`<span class="cp${cls?" "+cls:""}" onclick="event.stopPropagation();btaxCopy('${esc(String(v)).replace(/'/g,"\\'")}')">${show}</span>`;
+  const ar=k=>u.sort===k?(u.desc?" ▼":" ▲"):"";
+  if(u.view==="vendor"){
+    const M={};R.forEach(r=>{const k=r.b||r.n;const o=M[k]=M[k]||{b:r.b,n:r.n,c:0,g:0,v:0,s:0,ok:0,last:""};o.c++;o.g+=r.g;o.v+=r.v;o.s+=r.s;if(r.ok)o.ok++;if(r.d>o.last)o.last=r.d;});
+    const key={d:"last",n:"n",b:"b",g:"g",v:"v",s:"s",c:"c"}[u.sort]||"s";
+    const L=Object.values(M).sort((x,y)=>{const a=x[key],b=y[key];const c=typeof a==="number"?a-b:String(a).localeCompare(String(b),"ko");return u.desc?-c:c;});
+    box.innerHTML=tiles+`<div class="btx-wrap"><table class="btx"><thead><tr><th onclick="btaxSort('b')">사업자번호${ar("b")}</th><th style="text-align:left" onclick="btaxSort('n')">상호${ar("n")}</th><th onclick="btaxSort('c')">건수${ar("c")}</th><th onclick="btaxSort('g')">공급가액${ar("g")}</th><th onclick="btaxSort('v')">세액${ar("v")}</th><th onclick="btaxSort('s')">합계${ar("s")}</th><th>확인</th><th onclick="btaxSort('d')">마지막 작성일${ar("d")}</th></tr></thead><tbody>
+      ${L.map(o=>`<tr class="${o.ok===o.c?"ok":""}" style="cursor:pointer" onclick="btaxVendor('${esc(o.b.replace(/-/g,"")||o.n).replace(/'/g,"\\'")}')" title="눌러서 이 거래처 계산서만 보기">
+        <td>${cp(o.b.replace(/-/g,""),esc(o.b))}</td><td>${cp(o.n,esc(o.n))}</td><td class="r">${o.c}</td><td class="r">${cp(o.g,fmt(o.g))}</td><td class="r">${cp(o.v,fmt(o.v))}</td><td class="r">${cp(o.s,fmt(o.s))}</td><td class="r">${o.ok===o.c?"✓":o.ok+"/"+o.c}</td><td>${o.last}</td></tr>`).join("")}
+      <tr class="tot"><td></td><td>합계 ${L.length}곳</td><td class="r">${R.length}</td><td class="r">${fmt(T.g)}</td><td class="r">${fmt(T.v)}</td><td class="r">${fmt(T.s)}</td><td class="r">${T.ok}/${R.length}</td><td></td></tr></tbody></table></div>`;
+    return;
+  }
+  const sk=u.sort;
+  R.sort((x,y)=>{let c;if(sk==="n"||sk==="b"||sk==="i")c=String(x[sk]||"").localeCompare(String(y[sk]||""),"ko");else if(sk==="d")c=x.d.localeCompare(y.d)||x.n.localeCompare(y.n,"ko");else c=(x[sk]||0)-(y[sk]||0);return u.desc?-c:c;});
+  const multiCo=u.co==="all"&&new Set(R.map(r=>r._co)).size>1,multiK=u.kind==="all"&&new Set(R.map(r=>r.t)).size>1;
+  const MAX=600,show=R.slice(0,MAX);
+  box.innerHTML=tiles+`<div class="btx-wrap"><table class="btx"><thead><tr><th title="이카운트에 입력된 것 확인하면 체크">확인</th><th onclick="btaxSort('d')">작성일자${ar("d")}</th>${multiCo||multiK?"<th>구분</th>":""}<th onclick="btaxSort('b')">사업자번호${ar("b")}</th><th style="text-align:left" onclick="btaxSort('n')">상호${ar("n")}</th><th onclick="btaxSort('g')">공급가액${ar("g")}</th><th onclick="btaxSort('v')">세액${ar("v")}</th><th onclick="btaxSort('s')">합계${ar("s")}</th><th style="text-align:left" onclick="btaxSort('i')">품목명${ar("i")}</th><th style="text-align:left">받는 곳</th><th style="text-align:left">메모</th></tr></thead><tbody>
+    ${show.map(r=>{const i=btaxFind(r);const tip=[r.ceo&&"대표 "+r.ceo,r.a&&"승인번호 "+r.a,r.ty,r.rc,r.k2,(r.sp||r.q||r.u)&&[r.sp,r.q&&"수량 "+r.q,r.u&&"단가 "+r.u].filter(Boolean).join(" "),r.nt&&"비고 "+r.nt,r.pn&&"품목비고 "+r.pn].filter(Boolean).join(" · ");
+      return `<tr class="${r.ok?"ok":""}${r.s<0?" neg":""}" title="${esc(tip)}">
+      <td style="text-align:center"><input type="checkbox" ${r.ok?"checked":""} onchange="btaxOk('${r._id}',${i},this.checked)"></td>
+      <td>${r.d}</td>${multiCo||multiK?`<td>${multiCo?`<span class="bdg ${r._co}">${BTAX_CO[r._co]}</span>`:""}${multiK?`<span class="bdg ${r.t}">${r.t==="T"?"세금":"계산서"}</span>`:""}</td>`:""}
+      <td>${cp(r.b.replace(/-/g,""),esc(r.b))}</td><td>${cp(r.n,esc(r.n))}</td>
+      <td class="r">${cp(r.g,fmt(r.g))}</td><td class="r">${cp(r.v,fmt(r.v))}</td><td class="r">${cp(r.s,fmt(r.s))}</td>
+      <td class="itm">${esc(r.i)}</td><td class="rcv">${esc(r.rn||"")}</td>
+      <td><input class="mm" value="${esc(r.m||"")}" placeholder="예: 이카운트 입력함" onchange="btaxMemo('${r._id}',${i},this.value)"></td></tr>`;}).join("")}
+    <tr class="tot"><td></td><td colspan="${multiCo||multiK?4:3}">합계 ${R.length}건</td><td class="r">${fmt(T.g)}</td><td class="r">${fmt(T.v)}</td><td class="r">${fmt(T.s)}</td><td colspan="3"></td></tr></tbody></table></div>
+    ${R.length>MAX?`<div class="footnote">${MAX}건까지만 보여요 — 검색이나 월로 좁혀주세요 (합계는 전체 ${R.length}건 기준)</div>`:""}
+    ${!R.length?`<div class="footnote" style="margin-top:8px">${u.q?`'${esc(u.q)}'에 맞는 계산서가 없어요 — 홈택스 자료에 없다면 이카운트에만 있는 거래예요.`:"조건에 맞는 계산서가 없어요."}</div>`:""}
+    <div class="footnote" style="margin-top:6px">줄에 마우스를 올리면 대표자·승인번호·수량/단가·비고가 보여요 · 머리글을 누르면 정렬 · 빨간 금액 = 마이너스(수정) 계산서</div>`;
+}
+window.renderBuyTax=renderBuyTax;
 </script>
 <script>
 /* === buy4.js — ⑨ 매입정산 (매출확정 연동) === */
