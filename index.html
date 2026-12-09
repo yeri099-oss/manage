@@ -546,7 +546,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v721</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v722</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -7908,6 +7908,95 @@ function payApplyEpc(){
   try{if(typeof payEpcRecheck==="function")payEpcRecheck();}catch(e9){}
   toast("상용직 "+matched.length+"명 급여·수당·상여·공제 전 항목 반영됨");
 }
+/* ===== v711: 상여 → 이카운트 입력표 · 이카운트 급여대장 상여/공제 대사 ===== */
+function payBjPersonList(){
+  const P=window.__pay,BJ=payBjCols();if(!BJ)return null;
+  const ed=(P.edits||{})["상여금"]||{},bv=payMkVal(BJ.sheet,ed);
+  const hid=(((P.edits||{})["__hide"]||{})["상여금"])||{},pre=(P.edits||{})["__bjpre"]||{};
+  const cols=[];if(BJ.monthCol)cols.push(BJ.monthCol);BJ.added.forEach(a=>{if(a.col!==BJ.monthCol)cols.push(a.col);});
+  const lab=(L)=>{const rf=L+BJ.hdrRow;const e=ed[rf];const c=BJ.sheet.cells[rf];return String(e!==undefined?(e||""):(c&&c.typ==="str"?c.v:"")).trim();};
+  const out=[];
+  for(let r=BJ.hdrRow+1;r<=BJ.sheet.maxR;r++){
+    if(hid[r]||hid[String(r)])continue;
+    const e=ed["B"+r],c=BJ.sheet.cells["B"+r];
+    const nm=String(e!==undefined?(e||""):(c&&c.typ==="str"?c.v:"")).trim();
+    if(!nm||/^(소?계|합계|총계)$/.test(nm.replace(/\s+/g,"")))continue;
+    let mon=0,sp=0,pr=0;const spBy={};
+    for(const L of cols){const cc=BJ.sheet.cells[L+r];if(cc&&typeof cc.f==="string")continue;const v=Math.round(Number(bv(L+r))||0);if(!v)continue;
+      if(L===BJ.monthCol)mon+=v;else{sp+=v;spBy[lab(L)]=(spBy[lab(L)]||0)+v;if(pre[L])pr+=v;}}
+    out.push({r,name:nm,key:nm.replace(/\s+/g,""),mon,sp,pre:pr,spBy});
+  }
+  return {list:out,monthLabel:BJ.monthCol?lab(BJ.monthCol):"",spLabels:cols.filter(L=>L!==BJ.monthCol).map(lab)};
+}
+window.payBjEcCopy=function(){
+  const B=payBjPersonList();if(!B)return;
+  const L=B.list.filter(x=>x.mon||x.sp);
+  const tsv=["성명\t상여\t특별상여"].concat(L.map(x=>x.name+"\t"+(x.mon||0)+"\t"+(x.sp||0))).join("\n");
+  const done=()=>toast(L.length+"명 상여를 복사했어요 — 엑셀·이카운트에 붙여 넣으세요");
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(tsv).then(done).catch(()=>{prompt("복사해 주세요",tsv);});else prompt("복사해 주세요",tsv);
+};
+function payEpcCheckHtml(shName){
+  const P=window.__pay;if(!P||!P.wb)return "";
+  const B=payBjPersonList();
+  const epc=P.epc&&P.epc.emps?P.epc.emps:null;
+  const byE={};if(epc)epc.forEach(e=>{byE[e.name.replace(/\s+/g,"")]=e;});
+  const th='style="background:#F4F1EA;font-weight:700;padding:5px 8px;border-bottom:1px solid #e5e0d4;white-space:nowrap"';
+  const td='style="padding:4px 8px;border-bottom:1px solid #f0ece3;text-align:right;white-space:nowrap"';
+  const tdl='style="padding:4px 8px;border-bottom:1px solid #f0ece3;white-space:nowrap"';
+  const ok='<span style="color:#2F6B3F;font-weight:700">✅</span>',ng=(t)=>`<span style="color:#B3261E;font-weight:700">❌${t?" "+t:""}</span>`;
+  const n0=v=>v?fmt(v):"-";
+  let html="";
+  /* 1. 이카운트 입력용 */
+  if(B&&shName==="상여금"){
+    const L=B.list.filter(x=>x.mon||x.sp);
+    const tm=L.reduce((a,x)=>a+x.mon,0),ts=L.reduce((a,x)=>a+x.sp,0);
+    html+=`<details open style="margin-top:6px"><summary style="cursor:pointer;font-weight:700">① 이카운트 입력용 상여 <span class="unit">(이 탭 금액 그대로 · ${L.length}명)</span></summary>
+      <div style="margin:6px 0"><button class="btn btn-sm btn-primary" onclick="payBjEcCopy()">📋 성명·상여·특별상여 복사</button> <span class="unit">상여 = ${esc(B.monthLabel||"이번 달")} 열 · 특별상여 = ${B.spLabels.length?esc(B.spLabels.join("·")):"없음"}${L.some(x=>x.pre)?" · ☑선지급 금액은 이카운트에서 기지급(공제)으로":""}</span></div>
+      ${L.length?`<table style="border-collapse:collapse;font-size:12.5px;margin:0"><thead><tr><th ${th}>성명</th><th ${th}>상여</th><th ${th}>특별상여</th><th ${th}>그중 선지급</th><th ${th}>합계</th></tr></thead><tbody>${L.map(x=>`<tr><td ${tdl}>${esc(x.name)}</td><td ${td}>${n0(x.mon)}</td><td ${td}>${n0(x.sp)}${x.sp&&Object.keys(x.spBy).length>1?` <span class="unit">(${Object.entries(x.spBy).map(([k,v])=>esc(k)+" "+fmt(v)).join(", ")})</span>`:""}</td><td ${td}>${n0(x.pre)}</td><td ${td}><b>${fmt(x.mon+x.sp)}</b></td></tr>`).join("")}<tr style="background:#eef3ee"><td ${tdl}><b>합계</b></td><td ${td}><b>${fmt(tm)}</b></td><td ${td}><b>${fmt(ts)}</b></td><td ${td}><b>${n0(L.reduce((a,x)=>a+x.pre,0))}</b></td><td ${td}><b>${fmt(tm+ts)}</b></td></tr></tbody></table>`:'<div class="footnote">이번 달 상여 금액이 아직 없어요</div>'}</details>`;
+  }
+  /* 2. 상여 대사 */
+  if(B){
+    if(!epc)html+=`<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">② 상여 대사 <span class="unit">(이카운트 급여대장을 올리면 사람별로 맞춰 봐요)</span></summary><div class="footnote" style="margin-top:4px">급여 화면 위쪽 '이카운트 급여대장 (.xlsx · EPC001E)'에 이번 달 파일을 올려 주세요.</div></details>`;
+    else{
+      const names=new Set(B.list.filter(x=>x.mon||x.sp).map(x=>x.key));
+      epc.forEach(e=>{if((e.bonus1||0)+(e.sbonus||0))names.add(e.name.replace(/\s+/g,""));});
+      const rows=[];let bad=0;
+      for(const k of names){
+        const a=B.list.find(x=>x.key===k)||{name:k,mon:0,sp:0,pre:0};const e=byE[k];
+        const em=e?(e.bonus1||0):null,es=e?(e.sbonus||0):null;
+        let st;
+        if(!e){st=ng("이카운트에 없음");bad++;}
+        else if(em===a.mon&&es===a.sp)st=ok;
+        else if(em+es===a.mon+a.sp){st=`<span style="color:#B08A00;font-weight:700">⚠ 합계는 같음 (상여/특별상여 칸이 바뀜)</span>`;bad++;}
+        else{st=ng("차이 "+fmt((em+es)-(a.mon+a.sp)));bad++;}
+        rows.push(`<tr${st===ok?"":' style="background:#FDF3F2"'}><td ${tdl}>${esc(a.name||e.name)}</td><td ${td}>${n0(a.mon)}</td><td ${td}>${e?n0(em):"-"}</td><td ${td}>${n0(a.sp)}</td><td ${td}>${e?n0(es):"-"}</td><td ${tdl}>${st}</td></tr>`);
+      }
+      html+=`<details ${bad?"open":""} style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">② 상여 대사 — 상여금 탭 ↔ 이카운트 급여대장 ${bad?`<span style="color:#B3261E">❌ ${bad}명 확인</span>`:`<span style="color:#2F6B3F">✅ ${names.size}명 모두 같음</span>`}</summary>
+        <table style="border-collapse:collapse;font-size:12.5px;margin:6px 0 0"><thead><tr><th ${th}>성명</th><th ${th}>상여 (앱)</th><th ${th}>상여 (이카운트)</th><th ${th}>특별상여 (앱)</th><th ${th}>특별상여 (이카운트)</th><th ${th}>결과</th></tr></thead><tbody>${rows.join("")}</tbody></table></details>`;
+    }
+  }
+  /* 3. 공제 대사 */
+  if(epc&&(shName==="상용직급여"||shName==="상여금")){
+    const by=((S.data.payTax||{}).byName)||{};
+    const F=[["tax","소득세","tax"],["ltax","지방세","ltax"],["np","국민연금","pension"],["hi","건강보험","health"],["ltc","장기요양","care"],["ei","고용보험","employ"]];
+    const rows=[];let bad=0,noCfg=[];
+    for(const e of epc){
+      const c=by[e.name.replace(/\s+/g,"")];
+      if(!c){noCfg.push(e.name);continue;}
+      const D=payTaxCompute(Math.round(e.total||0),c);
+      let rb=0;
+      const cells=F.map(([k,,ek])=>{const ev=Math.round(e[ek]||0),av=D[k],d=ev-av;const diff=Math.abs(d)>10;if(diff)rb++;
+        return `<td ${td}${diff?' title="앱 계산 '+fmt(av)+'"':""}>${diff?`<span style="color:#B3261E;font-weight:700">${fmt(ev)}</span><div class="unit" style="font-size:11px">앱 ${fmt(av)}</div>`:n0(ev)}</td>`;}).join("");
+      if(rb)bad++;
+      rows.push(`<tr${rb?' style="background:#FDF3F2"':""}><td ${tdl}>${esc(e.name)}</td><td ${td}>${fmt(e.total||0)}</td>${cells}<td ${tdl}>${rb?ng(rb+"칸"):ok}</td></tr>`);
+    }
+    html+=`<details ${bad?"open":""} style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">③ 공제 대사 — 이카운트 공제 ↔ 앱 계산 (지급총액 기준) ${bad?`<span style="color:#B3261E">❌ ${bad}명 확인</span>`:`<span style="color:#2F6B3F">✅ 모두 같음 (10원 이내)</span>`}</summary>
+      <div class="footnote" style="margin:4px 0">이카운트 지급총액으로 앱이 ⚙ 사원 설정(가족수·보험 기준)에 따라 다시 계산해 비교해요. 빨간 칸 = 10원 넘게 다름(아래 작은 글씨가 앱 값). ${S.data.payTaxTable?"소득세는 간이세액표 기준.":"<b style=\"color:#b45309\">간이세액표가 없어 소득세는 추정치</b>라 차이가 날 수 있어요."}${noCfg.length?` · 사원 설정 없음(비교 안 함): ${noCfg.map(esc).join(", ")}`:""}</div>
+      <table style="border-collapse:collapse;font-size:12.5px;margin:0"><thead><tr><th ${th}>성명</th><th ${th}>지급총액</th>${F.map(f=>`<th ${th}>${f[1]}</th>`).join("")}<th ${th}>결과</th></tr></thead><tbody>${rows.join("")}</tbody></table></details>`;
+  }
+  if(!html)return "";
+  return `<div style="margin-top:14px;padding:10px 14px;border:1px solid #e5e0d4;border-radius:12px;background:#FFFDF9"><div style="font-weight:800;font-size:14.5px;margin-bottom:2px">🧾 이카운트 상여·공제 확인</div>${html}</div>`;
+}
 /* ---------- 상여금 시트 열 구조 (월 열 + 앱에서 추가한 특별상여 열) ---------- */
 function payBjCols(){
   const P=window.__pay;
@@ -8094,6 +8183,13 @@ function payTaxInfer(){
   renderPay();
   toast(n+"명 설정을 현재 시트 값에서 유추했어요 — 가족수는 추정이니 사원 설정에서 확인해주세요");
 }
+/* v711: 지급총액 E 와 사원 설정 c 로 공제 6가지 계산 (공제 자동 계산·이카운트 공제 대사에 같이 씀) */
+function payTaxCompute(E,c){
+  const tx=payIncomeTax(E,c);
+  const hi=c.hiMode==="auto"?payF10(E*PAY_RATE.hi):(c.hiMode==="none"?0:Math.round(Number(c.hiMode)||0));
+  return {tax:tx.tax,ltax:payF10(tx.tax*0.1),np:c.npMode==="base"?Math.round((Number(c.np)||0)*0.045/10)*10:Math.round(Number(c.np)||0),
+    hi:hi,ltc:c.ltc?payF10(hi*PAY_RATE.ltcOfHi):0,ei:c.eiMode==="auto"?payF10(E*PAY_RATE.ei):0,src:tx.src};
+}
 function payTaxCalc(){
   const em=payEmpRows();
   if(!em){toast("상용직급여 시트를 먼저 열어주세요",true);return;}
@@ -8105,16 +8201,10 @@ function payTaxCalc(){
     const c=by[k];
     if(!c){miss.push(row.name);continue;}
     const E=Math.round(em.val(cm.tot+row.r));
-    const tx=payIncomeTax(E,c);
-    if(tx.src==="diff"||tx.src==="algo")diffUsed++;
-    const hi=c.hiMode==="auto"?payF10(E*PAY_RATE.hi):(c.hiMode==="none"?0:Math.round(Number(c.hiMode)||0));
+    const D=payTaxCompute(E,c);
+    if(D.src==="diff"||D.src==="algo")diffUsed++;
     const vals={};
-    vals[cm.tax]=tx.tax;
-    vals[cm.ltax]=payF10(tx.tax*0.1);
-    vals[cm.np]=c.npMode==="base"?Math.round((Number(c.np)||0)*0.045/10)*10:Math.round(Number(c.np)||0);
-    vals[cm.hi]=hi;
-    vals[cm.ltc]=c.ltc?payF10(hi*PAY_RATE.ltcOfHi):0;
-    vals[cm.ei]=c.eiMode==="auto"?payF10(E*PAY_RATE.ei):0;
+    vals[cm.tax]=D.tax;vals[cm.ltax]=D.ltax;vals[cm.np]=D.np;vals[cm.hi]=D.hi;vals[cm.ltc]=D.ltc;vals[cm.ei]=D.ei;
     for(const col in vals)payEdit("상용직급여",col+row.r,vals[col]);
     n++;
   }
@@ -10234,6 +10324,45 @@ function payYongFill(af){
   }
 }
 /* ---------- 수정 반영 엑셀 다운로드 ---------- */
+/* v712: 상용직급여 금액 칸(상여금 등)의 표시 형식·맞춤을 같은 줄 '급여' 칸과 같게 — 한 칸 띄어 보이는 회계 서식 차이 없앰 */
+function payFmtAlignSwap(stDoc,sBase,sFrom){
+  if(sBase==null||sFrom==null||sBase===sFrom)return sBase;
+  const memo=(stDoc.__fmemo=stDoc.__fmemo||{}),key=sBase+"|"+sFrom;
+  if(key in memo)return memo[key];
+  const kids=(el,nm)=>[...el.childNodes].filter(x=>x.nodeType===1&&x.localName===nm);
+  const cx=stDoc.getElementsByTagName("cellXfs")[0];if(!cx){memo[key]=sBase;return sBase;}
+  const xfs=kids(cx,"xf"),xB=xfs[+sBase],xF=xfs[+sFrom];
+  if(!xB||!xF){memo[key]=sBase;return sBase;}
+  const aB=kids(xB,"alignment")[0],aF=kids(xF,"alignment")[0];
+  const aSig=(a)=>a?[...a.attributes].map(t=>t.name+"="+t.value).sort().join(","):"";
+  if((xB.getAttribute("numFmtId")||"0")===(xF.getAttribute("numFmtId")||"0")&&aSig(aB)===aSig(aF)){memo[key]=sBase;return sBase;}
+  const nx=xB.cloneNode(true);
+  nx.setAttribute("numFmtId",xF.getAttribute("numFmtId")||"0");nx.setAttribute("applyNumberFormat","1");
+  const oa=kids(nx,"alignment")[0];if(oa)nx.removeChild(oa);
+  if(aF){nx.insertBefore(aF.cloneNode(true),nx.firstChild);nx.setAttribute("applyAlignment","1");}else nx.removeAttribute("applyAlignment");
+  cx.appendChild(nx);cx.setAttribute("count",String(xfs.length+1));
+  memo[key]=String(xfs.length);return memo[key];
+}
+function paySangFmt(doc,sh,edits,stDoc){
+  let hdr=0;
+  for(let r=1;r<=6;r++){const a0=sh.cells["A"+r];if(a0&&a0.typ==="str"&&String(a0.v).trim()==="사원명"){hdr=r;break;}}
+  if(!hdr)return false;
+  const H=(c)=>{const ref=payIdxCol(c)+hdr,cell=sh.cells[ref];return String(edits[ref]!==undefined?(edits[ref]||""):(cell&&cell.typ==="str"?cell.v:"")).replace(/\s+/g,"");};
+  let pc=0;for(let c=1;c<=Math.max(sh.maxC,30);c++)if(H(c)==="급여"){pc=c;break;}
+  if(!pc)return false;
+  const tg=[];for(let c=pc+1;c<=Math.max(sh.maxC,30);c++){const t=H(c);if(/^(상여금|특별상여금)$/.test(t))tg.push(payIdxCol(c));}
+  if(!tg.length)return false;
+  const P0=payIdxCol(pc),cellAt={};
+  for(const ce of doc.getElementsByTagName("c"))cellAt[ce.getAttribute("r")]=ce;
+  let n=0;
+  for(let r=hdr+1;r<=sh.maxR+5;r++){
+    const d=cellAt[P0+r];if(!d||d.getAttribute("s")==null)continue;
+    for(const L of tg){const ce=cellAt[L+r];if(!ce||ce.getAttribute("s")==null)continue;
+      const ns=payFmtAlignSwap(stDoc,ce.getAttribute("s"),d.getAttribute("s"));
+      if(ns!==ce.getAttribute("s")){ce.setAttribute("s",ns);n++;}}
+  }
+  return n>0;
+}
 /* v705: 상용직급여 특별상여금·기지급액 열 너비는 항상 10.13 */
 function paySbWidth(doc,sh,edits,NSX){
   let hdr=0;
@@ -10434,7 +10563,8 @@ async function payDownload(){
         }
       }
       if(sh.name==="휴일근무수당"){try{payHolOtTable(doc,sh);}catch(e9){console.warn("초과근무수당 표",e9);}}
-      if(sh.name==="상용직급여"){try{paySbWidth(doc,sh,edits,NSX);}catch(e9){console.warn("특별상여금·기지급액 너비",e9);}}
+      if(sh.name==="상용직급여"){try{paySbWidth(doc,sh,edits,NSX);}catch(e9){console.warn("특별상여금·기지급액 너비",e9);}
+        try{if(stDoc&&paySangFmt(doc,sh,edits,stDoc))stDirty=true;}catch(e9){console.warn("상용직급여 금액 서식",e9);}}
       /* 끊긴 공유수식 정리 + 선택영역 A1 */
       const masters=new Set();
       for(const fe of doc.getElementsByTagName("f"))if(fe.getAttribute("t")==="shared"&&fe.textContent)masters.add(fe.getAttribute("si"));
@@ -12442,7 +12572,7 @@ function renderPay(){
       ${sh.name==="시급직급여"&&P.pachHourlyNote?`<div class="footnote" style="margin-bottom:8px;padding:6px 10px;background:#F4F9F4;border:1px solid #c7e3cc;border-radius:8px">🧾 <b>파출</b> 줄은 파출비용 탭에서 자동으로 가져와요 (레몬·직접 지급 합산) — 북촌 <b>${fmt(P.pachHourlyNote.bc)}</b>원 · 인사동(피다) <b>${fmt(P.pachHourlyNote.ep)}</b>원. 지급총액과 ${P.pachHourlyNote.pre?"기지급액에 같은 금액을 넣어 실지급액은 0이에요":'<b style="color:#b45309">기지급액 열이 없어서</b> 지급총액만 채웠어요'}.</div>`:""}
       ${holCtl}${bjCtl}${sh.name==="상용직급여"?`${payEmpRegHtml()}<div class="footnote" style="margin-bottom:8px">위에서 이카운트 급여대장을 올리면 이 표가 이름으로 맞춰 채워져요. 급여대장에만 있는 직원은 줄을 새로 만들지 물어봐요.</div>`:pnlCtl}${payRowAddBar(sh.name)}${sh.name==="상여금"?payBjArrangeBar():""}
       ${titleText?`<div style="font-weight:700;font-size:15px;margin:2px 2px 8px">${esc(titleText)}</div>`:""}
-      <div class="table-wrap"><table class="payws web"><tbody>${trs}</tbody></table></div>`;
+      <div class="table-wrap"><table class="payws web"><tbody>${trs}</tbody></table></div>${sh.name==="상여금"||sh.name==="상용직급여"?(()=>{try{return payEpcCheckHtml(sh.name);}catch(e9){console.warn("이카운트 대사",e9);return "";}})():""}`;
     }
     wbBox=active==="__sum"?`<div class="paychips subtabs">${chips}</div>`:`<div class="card"><div class="paychips subtabs">${chips}</div>${body}</div>`;
   }
