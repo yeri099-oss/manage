@@ -546,7 +546,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v720</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v721</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -16868,15 +16868,18 @@ function btaxSave(){
     if(!ok)toast("계산서 자료 저장 실패 — 새로고침 후 다시 시도해 주세요",true);
   },800);
 }
-function btaxSet(k,v){window.__btax.ui[k]=v;if(k==="q"){btaxList();return;}renderBuyTax();}
+function btaxSet(k,v){window.__btax.ui[k]=v;if(k==="q"){btaxList();btaxKeepTop();return;}renderBuyTax();}
+/* v721: 검색할 때 화면이 들썩이지 않게 — 검색창은 위에 붙어 있고(스티키), 결과가 검색창 위로 밀려 올라가 있으면 결과 첫 줄이 검색창 바로 아래 오게 */
+function btaxKeepTop(){const st=document.getElementById("btaxStick"),L=document.getElementById("btaxList");if(!st||!L)return;
+  const sb=st.getBoundingClientRect().bottom,lt=L.getBoundingClientRect().top;if(lt<sb-1)window.scrollBy(0,lt-sb-4);}
 function btaxFind(r){const H=btaxStore()[r._id];return H?H.rows.indexOf(r):-1;}
 function btaxRowById(id,i){const H=btaxStore()[id];return H&&H.rows[i];}
 window.btaxOk=function(id,i,on){const r=btaxRowById(id,i);if(!r)return;if(on)r.ok=1;else delete r.ok;
   if(on&&!r.dp&&typeof btaxDeptMap==="function"){const rec=btaxDeptMap()[id.split("_")[0]+"|"+btaxBkey(r.b)];if(rec&&!btaxSplitOf(r))r.dp=rec;} /* v718: 추천 사업장으로 자동 체크 */
   if(on&&!r.ac&&typeof btaxAcMap==="function"){const rec=btaxAcMap()[id.split("_")[0]+"|"+btaxBkey(r.b)];if(rec)r.ac=rec;}window.__btax.dirty[id]=1;btaxSave();
   /* v714: 입력함 체크하면 검색어를 비우고 검색창에 커서 — 바로 다음 거래처를 칠 수 있게 */
-  const u=window.__btax.ui;if(on&&u.q){u.q="";const q=document.getElementById("btaxQ");if(q){q.value="";q.focus();}window.scrollTo({top:Math.max(0,(q?q.getBoundingClientRect().top+scrollY:0)-140)});}
-  btaxList();};
+  const u=window.__btax.ui;if(on&&u.q){u.q="";const q=document.getElementById("btaxQ");if(q){q.value="";q.focus();}}
+  btaxList();if(on)btaxKeepTop();};
 window.btaxMemo=function(id,i,v){const r=btaxRowById(id,i);if(!r)return;v=String(v||"").trim();if(v)r.m=v;else delete r.m;window.__btax.dirty[id]=1;btaxSave();};
 window.btaxCopy=function(t,lb){const done=()=>toast(`복사했어요: ${t}`);if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(String(t)).then(done,()=>toast("복사 실패",true));else{const x=document.createElement("textarea");x.value=t;document.body.appendChild(x);x.select();try{document.execCommand("copy");done();}catch(e){}x.remove();}};
 window.btaxVendor=function(b){const u=window.__btax.ui;u.view="list";u.q=b;renderBuyTax();};
@@ -16985,6 +16988,7 @@ function renderBuyTax(){
 #tab-buytax .btx-seg button{font:inherit;font-size:13px;border:0;background:var(--surface-1);padding:6px 11px;cursor:pointer;color:var(--ink-2)}
 #tab-buytax .btx-seg button+button{border-left:1px solid var(--grid)}
 #tab-buytax .btx-seg button.on{background:var(--brand);color:#fff;font-weight:700}
+#tab-buytax .btx-stick{position:sticky;top:var(--btxTop,0px);z-index:7;background:var(--surface-1,#fcfcfb);padding:8px 0;margin:0;box-shadow:0 6px 6px -6px rgba(0,0,0,.12)}
 #tab-buytax .btx-q{font-size:16px;padding:9px 14px;border:2px solid var(--brand);border-radius:10px;width:min(460px,100%);box-sizing:border-box}
 #tab-buytax .btx-drop{border:2px dashed #c9c7bd;border-radius:12px;padding:14px;text-align:center;color:#666;font-size:13px;cursor:pointer;background:#fbfaf6}
 #tab-buytax .btx-drop.ov{border-color:var(--brand);background:#eef6f0}
@@ -17004,7 +17008,7 @@ function renderBuyTax(){
 #tab-buytax>.card{width:100%;box-sizing:border-box;max-width:none}
 #tab-buytax .btx-wrap{border:1px solid #c9c7bd;border-radius:6px} /* v712: 표 안 스크롤 없이 창 전체로 스크롤 */
 #tab-buytax table.btx{border-collapse:collapse;font-size:13px;white-space:nowrap;width:100%}
-#tab-buytax table.btx th{position:sticky;top:var(--btxTop,0px);z-index:5;background:#efeee8;padding:7px 8px;border-bottom:1px solid #a9a79d;cursor:pointer;user-select:none;font-weight:700}
+#tab-buytax table.btx th{position:sticky;top:calc(var(--btxTop,0px) + var(--btxStickH,0px));z-index:5;background:#efeee8;padding:7px 8px;border-bottom:1px solid #a9a79d;cursor:pointer;user-select:none;font-weight:700}
 #tab-buytax table.btx td{padding:5px 8px;border-bottom:1px solid #e1e0d9}
 #tab-buytax table.btx td.r{text-align:right;font-variant-numeric:tabular-nums}
 #tab-buytax table.btx tr.ok td{background:#f0f7f2;color:#4b6b55}
@@ -17095,9 +17099,9 @@ function renderBuyTax(){
       ${seg("view",[["card","카드"],["list","표"],["vendor","거래처별"]])}
       ${u.ym?`<button class="btn btn-sm btn-ghost" style="margin-left:auto" onclick="btaxDelMonth()">🗑 이 달 자료 지우기</button>`:""}
     </div>
-    <div class="btx-bar"><input type="search" class="btx-q" id="btaxQ" name="btaxq-nohist" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="🔍 상호·사업자번호·품목·금액·날짜로 찾기" value="${esc(u.q||"")}" oninput="btaxSet('q',this.value)">
+    <div class="btx-bar btx-stick" id="btaxStick"><input type="search" class="btx-q" id="btaxQ" name="btaxq-nohist" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="🔍 상호·사업자번호·품목·금액·날짜로 찾기" value="${esc(u.q||"")}" oninput="btaxSet('q',this.value)">
       <span class="footnote">띄어 쓰면 모두 포함된 것만 · 사업자번호는 - 없이도 찾아요 · 사업자번호·상호·금액을 누르면 복사(사업자번호는 이카운트 거래처코드처럼 - 없이)</span></div>
-    <div id="btaxList"></div>`:`<div class="footnote" style="margin-top:10px">아직 올린 자료가 없어요. 홈택스 › 조회/발급 › 전자세금계산서 › 목록조회 › 매입에서 엑셀로 받아 올려주세요.</div>`}
+    <div id="btaxList" style="min-height:calc(100vh - 120px)"></div>`:`<div class="footnote" style="margin-top:10px">아직 올린 자료가 없어요. 홈택스 › 조회/발급 › 전자세금계산서 › 목록조회 › 매입에서 엑셀로 받아 올려주세요.</div>`}
   </div>`;
   const dp=document.getElementById("btaxDrop");
   if(dp){["dragenter","dragover"].forEach(e=>dp.addEventListener(e,ev=>{ev.preventDefault();dp.classList.add("ov");}));
@@ -17112,6 +17116,7 @@ function btaxList(){
     if(tb&&/sticky|fixed/.test(getComputedStyle(tb).position))top+=tb.offsetHeight;
     if(sb&&sb.offsetHeight&&/sticky|fixed/.test(getComputedStyle(sb).position))top+=sb.offsetHeight;
     document.getElementById("tab-buytax").style.setProperty("--btxTop",top+"px");
+    const stk=document.getElementById("btaxStick");document.getElementById("tab-buytax").style.setProperty("--btxStickH",(stk?stk.offsetHeight:0)+"px");
     if(!window.__btax.rs){window.__btax.rs=1;addEventListener("resize",()=>{const t=document.getElementById("tab-buytax");if(t&&!t.classList.contains("hidden"))btaxList();});}
   }
   const u=window.__btax.ui,R=btaxFiltered();
