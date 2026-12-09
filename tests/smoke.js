@@ -51,6 +51,10 @@ console.log(`스크립트 ${n}개 문법 점검 끝`);
       if (errs.length > before) bad(`[${role}] ${t} 탭 오류: ${errs.slice(before).join(" / ").slice(0, 300)}`);
     }
     console.log(`[${role}] 탭 ${tabs.length}개 열어 봄: ${tabs.join(", ")}`);
+    if (role === "admin") { const before = errs.length; await p.evaluate(() => { switchTab("buy"); setBuySub("tax"); const H = btaxStore(); H["kk_2611"] = { rows: [{ d: "2026-11-30", a: "x1", b: "123-45-67890", n: "테스트상사", s: 1100, g: 1000, v: 100, i: "품목", t: "T" }] }; renderBuyTax(); btaxSet("q", "1234567890"); }); await p.waitForTimeout(400);
+      const t = await p.evaluate(() => (document.getElementById("tab-buytax") || {}).innerText || ""); if (!t.includes("테스트상사")) bad("[admin] 매입 › 계산서: 올린 자료 검색이 안 됨");
+      if (errs.length > before) bad(`[admin] 매입 › 계산서 오류: ${errs.slice(before).join(" / ").slice(0, 300)}`);
+      await p.evaluate(() => { delete btaxStore()["kk_2611"]; setBuySub("close"); }); }
     if (role === "admin") for (const biz of ["pida", "mk", "bj"]) { await p.evaluate((k) => { switchTab("pos"); posBizSet(k); }, biz); await p.waitForTimeout(800); }
   }
 
