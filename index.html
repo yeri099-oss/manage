@@ -546,7 +546,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v713</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v714</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -16871,7 +16871,10 @@ function btaxSave(){
 function btaxSet(k,v){window.__btax.ui[k]=v;if(k==="q"){btaxList();return;}renderBuyTax();}
 function btaxFind(r){const H=btaxStore()[r._id];return H?H.rows.indexOf(r):-1;}
 function btaxRowById(id,i){const H=btaxStore()[id];return H&&H.rows[i];}
-window.btaxOk=function(id,i,on){const r=btaxRowById(id,i);if(!r)return;if(on)r.ok=1;else delete r.ok;window.__btax.dirty[id]=1;btaxSave();btaxList();};
+window.btaxOk=function(id,i,on){const r=btaxRowById(id,i);if(!r)return;if(on)r.ok=1;else delete r.ok;window.__btax.dirty[id]=1;btaxSave();
+  /* v714: 입력함 체크하면 검색어를 비우고 검색창에 커서 — 바로 다음 거래처를 칠 수 있게 */
+  const u=window.__btax.ui;if(on&&u.q){u.q="";const q=document.getElementById("btaxQ");if(q){q.value="";q.focus();}window.scrollTo({top:Math.max(0,(q?q.getBoundingClientRect().top+scrollY:0)-140)});}
+  btaxList();};
 window.btaxMemo=function(id,i,v){const r=btaxRowById(id,i);if(!r)return;v=String(v||"").trim();if(v)r.m=v;else delete r.m;window.__btax.dirty[id]=1;btaxSave();};
 window.btaxCopy=function(t,lb){const done=()=>toast(`복사했어요: ${t}`);if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(String(t)).then(done,()=>toast("복사 실패",true));else{const x=document.createElement("textarea");x.value=t;document.body.appendChild(x);x.select();try{document.execCommand("copy");done();}catch(e){}x.remove();}};
 window.btaxVendor=function(b){const u=window.__btax.ui;u.view="list";u.q=b;renderBuyTax();};
