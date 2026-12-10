@@ -577,7 +577,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v738</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v739</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -1256,7 +1256,7 @@ async function loadAllData() {
   jobs.push(fsCol("config").doc("bojagiDrinkItems").get().then((d) => { S.data.drinkItems = d.data()?.items || []; }));
   jobs.push(db.collection("salesStatus_months").get().then((snap) => { S.cfmYms = []; snap.forEach((d) => S.cfmYms.push(d.id)); }).catch(() => {}));
   jobs.push(fsCol("config").doc("epidaDrink").get().then((d) => { S.data.epidaDrink = d.data() || { add: [], remove: [] }; }).catch(() => {}));
-  jobs.push(fsCol("payMonthly").get().then((snap)=>{const out={},files={};snap.forEach((d)=>{if(d.id.indexOf("file_")===0)files[d.id.slice(5)]=d.data();else if(d.id==="acctConfig")S.data.payAcct=d.data().acctOf||{};else if(d.id==="taxConfig")S.data.payTax=d.data()||{byName:{}};else if(d.id==="taxTable")S.data.payTaxTable=d.data()||null;else if(d.id==="bizConfig")S.data.payBiz=d.data()||{bizOf:{}};else if(d.id.indexOf("hg_")===0){S.data.payHg=S.data.payHg||{};S.data.payHg[d.id.slice(3)]=d.data();}else if(d.id.indexOf("pach_")===0){S.data.payPach=S.data.payPach||{};S.data.payPach[d.id.slice(5)]=d.data();}else if(d.id.indexOf("ret_")===0){S.data.payRet=S.data.payRet||{};S.data.payRet[d.id.slice(4)]=d.data();}else if(d.id==="quitList")S.data.payQuit=d.data()||{rows:[]};else if(d.id.indexOf("quitFile_")===0){}else if(d.id.indexOf("taxTpl_")===0){S.data.payTaxTpl=S.data.payTaxTpl||{};S.data.payTaxTpl[d.id.slice(7)]=d.data();}else if(d.id.indexOf("nbimg_")===0){S.data.payNbImg=S.data.payNbImg||{};S.data.payNbImg[d.id.slice(6)]=d.data();}else out[d.id]=d.data();});S.data.payMonthly=out;S.data.payFiles=files;}).catch(()=>{S.data.payMonthly=S.data.payMonthly||{};S.data.payFiles=S.data.payFiles||{};S.data.payAcct=S.data.payAcct||{};}));
+  jobs.push(fsCol("payMonthly").get().then((snap)=>{const out={},files={};snap.forEach((d)=>{if(d.id.indexOf("file_")===0)files[d.id.slice(5)]=d.data();else if(d.id==="acctConfig")S.data.payAcct=d.data().acctOf||{};else if(d.id==="taxConfig")S.data.payTax=d.data()||{byName:{}};else if(d.id==="taxTable")S.data.payTaxTable=d.data()||null;else if(d.id==="bizConfig")S.data.payBiz=d.data()||{bizOf:{}};else if(d.id.indexOf("hg_")===0){S.data.payHg=S.data.payHg||{};S.data.payHg[d.id.slice(3)]=d.data();}else if(d.id.indexOf("pach_")===0){S.data.payPach=S.data.payPach||{};S.data.payPach[d.id.slice(5)]=d.data();}else if(d.id.indexOf("ret_")===0){S.data.payRet=S.data.payRet||{};S.data.payRet[d.id.slice(4)]=d.data();}else if(d.id==="quitList")S.data.payQuit=d.data()||{rows:[]};else if(d.id==="yongHold")S.data.payYongHold=d.data()||{rows:[]};else if(d.id.indexOf("quitFile_")===0){}else if(d.id.indexOf("taxTpl_")===0){S.data.payTaxTpl=S.data.payTaxTpl||{};S.data.payTaxTpl[d.id.slice(7)]=d.data();}else if(d.id.indexOf("nbimg_")===0){S.data.payNbImg=S.data.payNbImg||{};S.data.payNbImg[d.id.slice(6)]=d.data();}else out[d.id]=d.data();});S.data.payMonthly=out;S.data.payFiles=files;}).catch(()=>{S.data.payMonthly=S.data.payMonthly||{};S.data.payFiles=S.data.payFiles||{};S.data.payAcct=S.data.payAcct||{};}));
   jobs.push(fsCol("config").doc("tabPerm").get().then((d) => { const v = d.data(); S.data.tabPerm = v && Array.isArray(v.user) ? v.user : null; }).catch(() => {})); /* v669 */
   jobs.push(fsCol("config").doc("bojagiPosMap").get().then((d) => { S.data.bojagiPosMap = (d.data() || {}).map || {}; }).catch(() => {}));
   if(S.user&&S.user.role==="admin")jobs.push(fsCol("buy").get().then((snap)=>{const B={files:{},close:{},stat:{},vendorMap:{}};snap.forEach((d)=>{const id=d.id;if(id==="file_close")B.files.close=d.data();else if(id==="file_stat")B.files.stat=d.data();else if(id.indexOf("close_")===0)B.close[id.slice(6)]=d.data();else if(id.indexOf("stat_")===0)B.stat[id.slice(5)]=d.data();else if(id==="vendorMap"){B.vendorMap=(d.data()||{}).map||{};B.vendorSkip=(d.data()||{}).skip||{};}else if(id==="expenseCheck"){B.expense=d.data()||{months:{}};}else if(id.indexOf("free_")===0){B.free=B.free||{};B.free[id.slice(5)]=d.data();}else if(id.indexOf("card_")===0){B.card=B.card||{};B.card[id.slice(5)]=d.data();}else if(id==="cardConfig"){B.cardCfg=d.data()||{};}else if(id.indexOf("debit_")===0){B.debit=B.debit||{};B.debit[id.slice(6)]=d.data();}else if(id==="debitConfig"){B.debitCfg=d.data()||{};}else if(id.indexOf("hts_")===0){B.hts=B.hts||{};B.hts[id.slice(4)]=d.data();}else if(id==="htsSplit"){B.htsSplit=(d.data()||{}).map||{};}else if(id==="htsDept"){B.htsDept=(d.data()||{}).map||{};}else if(id==="htsAcct"){B.htsAcct=(d.data()||{}).map||{};}});S.data.buy=B;}).catch(()=>{S.data.buy=S.data.buy||{files:{},close:{},stat:{},vendorMap:{}};}));
@@ -12859,7 +12859,7 @@ function renderPay(){
       ${sh.name==="시급직급여"&&P.pachHourlyNote?`<div class="footnote" style="margin-bottom:8px;padding:6px 10px;background:#F4F9F4;border:1px solid #c7e3cc;border-radius:8px">🧾 <b>파출</b> 줄은 파출비용 탭에서 자동으로 가져와요 (레몬·직접 지급 합산) — 북촌 <b>${fmt(P.pachHourlyNote.bc)}</b>원 · 인사동(피다) <b>${fmt(P.pachHourlyNote.ep)}</b>원. 지급총액과 ${P.pachHourlyNote.pre?"기지급액에 같은 금액을 넣어 실지급액은 0이에요":'<b style="color:#b45309">기지급액 열이 없어서</b> 지급총액만 채웠어요'}.</div>`:""}
       ${holCtl}${bjCtl}${sh.name==="상용직급여"?`${payEmpRegHtml()}<div class="footnote" style="margin-bottom:8px">위에서 이카운트 급여대장을 올리면 이 표가 이름으로 맞춰 채워져요. 급여대장에만 있는 직원은 줄을 새로 만들지 물어봐요.</div>`:pnlCtl}${payRowAddBar(sh.name)}${sh.name==="상여금"?payBjArrangeBar():""}
       ${titleText?`<div style="font-weight:700;font-size:15px;margin:2px 2px 8px">${esc(titleText)}</div>`:""}
-      <div class="table-wrap"><table class="payws web"><tbody>${trs}</tbody></table></div>${sh.name==="휴일근무수당"?(()=>{try{return payWageCardHtml();}catch(e9){console.warn("일급표",e9);return "";}})():""}${sh.name==="상여금"||sh.name==="상용직급여"?(()=>{try{return payEpcCheckHtml(sh.name);}catch(e9){console.warn("이카운트 대사",e9);return "";}})():""}`;
+      <div class="table-wrap"><table class="payws web"><tbody>${trs}</tbody></table></div>${sh.name==="휴일근무수당"?(()=>{try{return payWageCardHtml();}catch(e9){console.warn("일급표",e9);return "";}})():""}${sh.name==="용역직급여"?(()=>{try{return yhCardHtml();}catch(e9){console.warn("보류 용역",e9);return "";}})():""}${sh.name==="상여금"||sh.name==="상용직급여"?(()=>{try{return payEpcCheckHtml(sh.name);}catch(e9){console.warn("이카운트 대사",e9);return "";}})():""}`;
     }
     wbBox=active==="__sum"?`<div class="paychips subtabs">${chips}</div>`:`<div class="card"><div class="paychips subtabs">${chips}</div>${body}</div>`;
   }
@@ -19148,6 +19148,8 @@ window.payTaxGo=async function(which){
   /* v728: 이번 달 퇴사자 */
   const QL=quitOfMonth(cur);
   if(QL.length)out.push(`<div style="margin:6px 0;padding:6px 10px;background:#fef3c7;border-radius:8px">🚪 <b>이번 달 퇴사자</b>: ${QL.map(q=>esc(q.name)+" "+esc(quitDot(q.date))).join(", ")} — 입사및퇴사 시트에 넣었어요.</div>`);
+  { /* v739: 보류 용역 알림 */ const YH=yhDoc().rows.filter(r=>!r.done);
+    if(YH.length)out.push(`<div style="margin:6px 0;padding:6px 10px;background:#fef3c7;border-radius:8px">⏸ <b>보류 용역 ${YH.length}건</b>: ${YH.map(r=>esc(r.name)+(r.amt?" "+fmt(r.amt)+"원":"")+(r.ym?" ("+yhYmTxt(r.ym)+" 분)":"")).join(", ")} — 이번 달에 신고할 거면 용역직급여 탭에서 '✔ 신고함'</div>`);}
   const box=document.getElementById("payTaxOut");if(box)box.innerHTML=out.join("");
 };
 window.payTaxInfoEdit=function(k,f,v){S.data.payTax=S.data.payTax||{byName:{}};S.data.payTax.byName=S.data.payTax.byName||{};const c=S.data.payTax.byName[k]||{};const t=String(v||"").trim();if(t)c[f]=t;else delete c[f];S.data.payTax.byName[k]=c;payTaxSaveCfg();};
@@ -19229,6 +19231,62 @@ function quitHiddenNames(){
   const H=(((P.edits||{})["__hide"]||{})["상용직급여"])||{};const out=[];
   for(const r in H){if(!H[r])continue;const a=sh.cells["A"+r];const nm=a?String(a.v||"").trim():"";if(nm&&!/소계|합계|사원명/.test(nm))out.push(nm);}
   return out;
+}
+/* ===== v739: 보류 용역 — 이번 달 신고하지 않고 미뤄 둔 용역 내역 메모 (용역직급여 탭 아래)
+   저장: payMonthly / yongHold = {rows:[{id,name,amt,ym(YYMM 귀속),note,done(신고한 날 YYYY-MM-DD)}]} ===== */
+function yhDoc(){S.data.payYongHold=S.data.payYongHold||{rows:[]};S.data.payYongHold.rows=S.data.payYongHold.rows||[];return S.data.payYongHold;}
+async function yhSave(){
+  if(IS_DEMO)return;
+  try{await fsCol("payMonthly").doc("yongHold").set(JSON.parse(JSON.stringify({rows:yhDoc().rows,savedAt:Date.now()})));}
+  catch(e){console.error(e);toast("보류 용역 저장 실패: "+(e.message||""),true);}
+}
+const yhYmTxt=k=>/^\d{4}$/.test(String(k||""))?"20"+String(k).slice(0,2)+"년 "+(+String(k).slice(2))+"월":"";
+window.yhAdd=async function(){
+  const g=id=>document.getElementById(id);
+  const name=String((g("yhName")||{}).value||"").trim(),amt=Number(String((g("yhAmt")||{}).value||"").replace(/[^\d]/g,""))||0;
+  const ymv=String((g("yhYm")||{}).value||""),note=String((g("yhNote")||{}).value||"").trim();
+  if(!name){toast("이름을 적어주세요",true);return;}
+  const m=ymv.match(/^(\d{4})-(\d{2})$/);
+  yhDoc().rows.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,amt,ym:m?m[1].slice(2)+m[2]:pachKey(),note,done:"",at:Date.now()});
+  await yhSave();toast(name+" 님 용역을 보류로 기록했어요");renderPay();
+};
+window.yhEdit=async function(id,f,v){
+  const r=yhDoc().rows.find(x=>x.id===id);if(!r)return;
+  if(f==="amt")r.amt=Number(String(v).replace(/[^\d]/g,""))||0;
+  else if(f==="ym"){const m=String(v||"").match(/^(\d{4})-(\d{2})$/);r.ym=m?m[1].slice(2)+m[2]:"";}
+  else if(f==="done")r.done=v?new Date().toISOString().slice(0,10)+(pachKey()?" ("+yhYmTxt(pachKey())+" 신고분)":""):"";
+  else r[f]=String(v==null?"":v).trim();
+  await yhSave();if(f==="done"||f==="amt")renderPay();
+};
+window.yhDel=async function(id){
+  const D=yhDoc(),i=D.rows.findIndex(x=>x.id===id);if(i<0)return;
+  if(!confirm(D.rows[i].name+" 님 보류 용역 기록을 지울까요?"))return;
+  D.rows.splice(i,1);await yhSave();renderPay();
+};
+function yhCardHtml(){
+  const D=yhDoc();const inS="font:inherit;font-size:12.5px;padding:4px 7px;border:1px solid var(--line,#ddd);border-radius:6px";
+  const ymIn=k=>/^\d{4}$/.test(String(k||""))?"20"+String(k).slice(0,2)+"-"+String(k).slice(2):"";
+  const open=D.rows.filter(r=>!r.done),done=D.rows.filter(r=>r.done);
+  const row=r=>`<tr><td class="l"><input style="${inS};width:90px" value="${esc(r.name)}" onchange="yhEdit('${r.id}','name',this.value)"></td>
+    <td><input style="${inS};width:100px;text-align:right" value="${r.amt?fmt(r.amt):""}" placeholder="금액" onchange="yhEdit('${r.id}','amt',this.value)"></td>
+    <td><input type="month" style="${inS}" value="${ymIn(r.ym)}" onchange="yhEdit('${r.id}','ym',this.value)"></td>
+    <td><input style="${inS};width:220px" value="${esc(r.note||"")}" placeholder="보류 사유 · 언제 신고할지" onchange="yhEdit('${r.id}','note',this.value)"></td>
+    <td style="white-space:nowrap">${r.done?`<span class="unit">✔ ${esc(r.done)}</span> <a href="#" onclick="event.preventDefault();yhEdit('${r.id}','done','')">되돌리기</a>`:`<button class="btn btn-sm" onclick="yhEdit('${r.id}','done',1)" title="이번 달에 신고했으면 눌러서 완료로">✔ 신고함</button>`}</td>
+    <td><a href="#" class="fi-del" onclick="event.preventDefault();yhDel('${r.id}')">삭제</a></td></tr>`;
+  const tbl=L=>`<div class="table-wrap"><table class="rpt" data-nosort style="font-size:12.5px;width:auto;margin:0"><thead><tr><th class="l">이름</th><th>금액</th><th>귀속(일한) 달</th><th>메모</th><th>신고</th><th></th></tr></thead><tbody>${L.map(row).join("")}</tbody></table></div>`;
+  const sum=open.reduce((t,r)=>t+(Number(r.amt)||0),0);
+  return `<div class="card" id="yhCard" style="margin-top:14px"><div class="card-title">⏸ 보류 용역 <span class="unit">이번 달에 신고하지 않고 미뤄 둔 용역 — 잊지 않게 적어 두고, 신고하면 '✔ 신고함'</span></div>
+    ${open.length?`<div style="margin:8px 0;padding:8px 12px;background:#fef3c7;border:1px solid #fcd34d;border-radius:8px;font-size:13px">⚠ 아직 신고 안 한 보류 용역 <b>${open.length}건</b>${sum?` · 합계 <b>${fmt(sum)}원</b>`:""}</div>`:""}
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0;padding:10px;background:#f8fafc;border-radius:8px">
+      <input id="yhName" style="${inS};width:100px" placeholder="이름">
+      <input id="yhAmt" style="${inS};width:110px" placeholder="금액" inputmode="numeric">
+      <input id="yhYm" type="month" style="${inS}" value="${ymIn(pachKey())}" title="일한(귀속) 달">
+      <input id="yhNote" style="${inS};width:220px" placeholder="보류 사유 · 언제 신고할지 (선택)">
+      <button class="btn btn-primary btn-sm" onclick="yhAdd()">기록</button>
+    </div>
+    ${open.length?tbl(open):'<div class="footnote" style="margin:4px 0">보류 중인 용역이 없어요.</div>'}
+    ${done.length?`<details style="margin-top:8px"><summary style="cursor:pointer;font-size:13px">신고 끝난 보류 용역 (${done.length}건)</summary>${tbl(done)}</details>`:""}
+  </div>`;
 }
 function quitCardHtml(){
   const k=pachKey(),ym=payYm();const D=quitDoc();
