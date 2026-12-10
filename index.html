@@ -577,7 +577,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v732</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v733</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -7665,7 +7665,7 @@ function payAutoFill(){
                 if(emp0)mw=em.val(em.cm.pay+emp0.r);
               }
               if(!mw)continue;
-              daily=Math.round(mw/241.6*14);
+              daily=payHolMonthly(n0,mw);
             }
             if(!daily)continue;
             for(const c0 of timeCols){
@@ -9911,7 +9911,7 @@ function payHolCompactAuto(hd,em){
     if(cfg0&&(cfg0.hm==="m"||cfg0.hm==="h")){ /* v457: 계산법을 고른 사람 */
       const vv=payMkVal(hd,hEd0);let mw=Math.round(Number(vv("C"+r))||0);
       if(!mw&&em){const emp0=em.rows.find(x=>x.name.replace(/\s+/g,"")===n0);if(emp0)mw=em.val(em.cm.pay+emp0.r);}
-      const rt=payHolRates(cfg0,mw,Math.round(Number(vv("D"+r))||0),(((P.edits||{})["__oth"])||{})[n0]);
+      const rt=payHolRates(cfg0,mw,Math.round(Number(vv("D"+r))||0),(((P.edits||{})["__oth"])||{})[n0],n0);
       const AS9=((P.autoSet=P.autoSet||{})["휴일근무수당"]=(P.autoSet["휴일근무수당"]||{}));
       const putA=(ref,v)=>{const E9=(P.edits["휴일근무수당"]=P.edits["휴일근무수당"]||{});if(E9[ref]!==undefined&&!AS9[ref])return;E9[ref]=v;AS9[ref]=1;}; /* v459: 파일 값과 같아도 자동 칸(초록)으로 */
       if(rt){const eC=hd.cells["E"+r],hC=hd.cells["H"+r];
@@ -9927,7 +9927,7 @@ function payHolCompactAuto(hd,em){
       let mw=0;const cCell=hd.cells["C"+r];if(cCell&&cCell.typ==="num"&&cCell.v!=="")mw=Number(cCell.v);
       const cEd9=hEd0["C"+r];if(cEd9!==undefined&&cEd9!==""&&!isNaN(Number(String(cEd9).replace(/,/g,""))))mw=Number(String(cEd9).replace(/,/g,""));
       if(!mw&&em){const emp0=em.rows.find(x=>x.name.replace(/\s+/g,"")===n0);if(emp0)mw=em.val(em.cm.pay+emp0.r);}
-      if(mw)daily=Math.round(mw/241.6*14);
+      if(mw)daily=payHolMonthly(n0,mw);
     }
     const eC=hd.cells["E"+r];
     if(daily&&!(eC&&typeof eC.f==="string"))payEdit("휴일근무수당","E"+r,daily,true);
@@ -9951,7 +9951,7 @@ window.payHolOth=function(el){
   const nm=el.dataset.n,P=window.__pay;if(!nm)return;P.edits=P.edits||{};
   const t=String(el.textContent||"").replace(/[^\d.]/g,"");const n=Number(t);
   const o=(P.edits["__oth"]=P.edits["__oth"]||{});
-  if(!t||isNaN(n)||n<=0||n===8)delete o[nm];else o[nm]=n;
+  if(!t||isNaN(n)||n<=0)delete o[nm];else o[nm]=n; /* v733: 비우면 기본(정리표 1일 근로시간, 없으면 8) */
   if(!Object.keys(o).length)delete P.edits["__oth"];
   try{payAutoFill();}catch(e){}paySchedSave();renderPay();
 };
@@ -9961,17 +9961,117 @@ window.payHolOtm=function(v){
   toast(v==="old"?"이 달 초과근무수당을 원래 산식으로 계산해요 (예: 3,800,000 ÷ 241.6 × 11.1 = 174,586)":"이 달 초과근무수당을 새 산식으로 계산해요 (예: 15,728 × 1.5 × 9 = 212,328)");
 };
 window.payHolJh=function(nm,on){payHolCfgSet(nm,c=>{if(on)c.jh=1;else delete c.jh;});try{payAutoFill();}catch(e){}paySchedSave();renderPay();};
-function payHolRates(cfg,mw,hr,oh){
-  const hm=cfg&&cfg.hm,jh=!!(cfg&&cfg.jh);
-  /* v459: 초과근무 하루 시간(그 달에 적은 값, 비우면 8시간) — 8시간까지 기본(주휴 포함이면 ×1.2), 넘는 시간은 연장 ×1.5 */
-  const h=Number(oh)>0?Number(oh):8,base=Math.min(h,8),over=Math.max(h-8,0);
-  /* v469: 초과근무 = 통상시급(월급÷241.6) × 1.5 × 근무시간 — 주휴 포함/미포함 구분 없음 */
-  /* v471: 이 달 초과근무 산식 선택 — 원래 산식(8시간까지 ×1.2(주휴 포함) + 넘는 시간 ×1.5) / 새 산식(통상시급 × 1.5 × 시간) */
+function payHolRates(cfg,mw,hr,oh,nm){
+  const hm=cfg&&cfg.hm;
+  /* v733: 일급·수당 정리표(상무님 산식) — 사람마다 주근로시간·근무일수로 적용시급·1일 근로시간을 구해 계산 */
+  const row=nm?payWageFind(nm):null;
   const otOld=((((window.__pay||{}).edits||{})["__otm"])==="old");
-  if(hm==="m"&&mw>0)return {hol:Math.round(mw/241.6*14),ot:otOld?Math.round(mw/241.6*(base*1.2+over*1.5)):Math.round(Math.round(mw/241.6)*1.5*h)}; /* v470: 통상시급을 원 단위로 반올림한 뒤 곱함 (15,728 × 1.5 × 9 = 212,328) */
-  /* v468: 시급제는 휴일근무수당에도 같은 하루 시간 적용 (예: 4시간 → 시급×4×0.5) · 8시간 넘는 시간은 휴일연장 가산 1.0 */
-  if(hm==="h"&&hr>0)return {hol:Math.round(hr*(base*0.5+over*1.0)),ot:Math.round(hr*0.5*h)};
+  if(hm==="m"&&mw>0){
+    const c=payWageCalc({mon:mw,wh:(row&&row.wh)||45,wd:row&&row.wd});
+    const h=Number(oh)>0?Number(oh):(row&&c&&c.K?c.K:8),base=Math.min(h,8),over=Math.max(h-8,0);
+    return {hol:c.O,ot:otOld?Math.round(mw/241.6*(base*1.2+over*1.5)):Math.round(c.I*1.5*h)};
+  }
+  if(hm==="h"){
+    let I=hr,K=0;
+    if(row){const c=payWageCalc(row);if(c&&c.I&&!row.mon)I=c.I;if(c&&c.K)K=c.K;}
+    if(I>0){const h=Number(oh)>0?Number(oh):(K||8);return {hol:Math.round(I*(Math.min(h,8)*0.5+Math.max(h-8,0)*1.0)),ot:Math.round(I*0.5*h)};}
+  }
   return null;
+}
+/* ===== v733: 일급·수당 정리표 (상무님 정리 엑셀과 같은 산식) — 휴일근무수당 탭 아래 표 + 휴일/초과 1일수당 계산에 사용
+   노란 칸(월급제·일급제·주근로시간·근무일수·미사용연차)만 적으면 나머지는 자동.  저장: payMonthly / taxConfig.wage = {min, rows:[{n,mon,day,wh,wd,ul}]}
+   설정값(엑셀 '설정' 시트): 월 4.345주 · 주 40시간 · 주휴 8시간(주 15시간 이상) · 월 소정 209시간 · 연장 가산 0.5(월환산에 포함) · 기본 근무일수 5일
+                            휴일 가산 8시간까지 0.5 / 넘는 시간 1.0 · 월환산시간은 소수 첫째 자리 반올림 ===== */
+const PAY_WAGE={wk:4.345,ext:true,extAdd:0.5,days:5,holAdd:0.5,holOver:1.0,holBase:8,week:40,jhH:8,jhMin:15,mon209:209};
+function payWageCfg(){S.data.payTax=S.data.payTax||{byName:{}};const W=S.data.payTax.wage=S.data.payTax.wage||{min:10320,rows:[]};W.rows=W.rows||[];return W;}
+const payWageR1=x=>Math.round(x*10)/10;
+/* 한 사람 계산 — 엑셀 G~T 열과 같은 순서 */
+function payWageCalc(o){
+  const C=PAY_WAGE,mon=Number(o.mon)||0,day=Number(o.day)||0,E=Number(o.wh)||0,F=Number(o.wd)||C.days,ul=Number(o.ul)||0;
+  if(!E)return null;
+  const E40=Math.min(E,C.week);
+  const G=E>=C.jhMin?E40/C.week*C.jhH:0;                                                     /* 주휴시간 */
+  const H=mon?((E40>=C.week?C.mon209:payWageR1((E40+G)*C.wk))+(C.ext?payWageR1(Math.max(E-C.week,0)*(1+C.extAdd)*C.wk):0)):null; /* 월환산시간 */
+  const K=E/F,L=G/F;                                                                          /* 1일 근로·주휴시간 */
+  const I=mon?Math.round(mon/H):day?Math.round(day/(K+L)):null;                               /* 적용시급 */
+  if(!I)return {G,H,K,L};
+  const M=Math.round(I*K);                                                                    /* 통상일급 */
+  const N=(!mon&&day)?day:Math.round(I*(K+L));                                                /* 주휴포함 일급 */
+  const O=Math.round(I*(Math.min(K,C.holBase)*(1+C.holAdd)+Math.max(K-C.holBase,0)*(1+C.holOver))); /* 휴일근무수당 */
+  const Q=O+((!mon&&day)?N:0);                                                                /* 공휴일근무 */
+  const R=Math.round(I*E40/F);                                                                /* 1일 연차수당 */
+  return {G,H,I,K,L,M,N,O,P:O,Q,R,T:ul?Math.round(R*ul):null,ok:I>=(Number(payWageCfg().min)||0)};
+}
+/* 휴일 시트 이름 ↔ 표 이름 (띄어쓰기 무시, '사키' ↔ '키하라 사키'처럼 한쪽이 끝에 붙어도) */
+function payWageFind(nm){
+  const k=ptxN(nm);if(!k)return null;const rows=payWageCfg().rows;
+  return rows.find(r=>ptxN(r.n)===k)||rows.find(r=>{const t=ptxN(r.n);return t.length>=2&&(k.endsWith(t)||t.endsWith(k));})||null;
+}
+/* 월급제 휴일 1일수당 (임원 일급 등에서도 사용) */
+function payHolMonthly(nm,mw){const row=payWageFind(nm);const c=payWageCalc({mon:mw,wh:row&&row.wh||45,wd:row&&row.wd});return c&&c.O?c.O:Math.round(mw/241.6*14);}
+window.payWageSet=function(i,f,v){
+  const W=payWageCfg(),r=W.rows[i];if(!r)return;
+  const t=String(v==null?"":v).trim();
+  if(f==="n")r.n=t;else{const n=Number(t.replace(/[^\d.]/g,""));if(!t||isNaN(n))delete r[f];else r[f]=n;}
+  try{payTaxSaveCfg();}catch(e){}try{payAutoFill();}catch(e){}paySchedSave();renderPay();
+};
+window.payWageMin=function(v){const n=Number(String(v).replace(/[^\d]/g,""));const W=payWageCfg();if(n)W.min=n;try{payTaxSaveCfg();}catch(e){}renderPay();};
+window.payWageAdd=function(){payWageCfg().rows.push({n:"",wh:45});try{payTaxSaveCfg();}catch(e){}renderPay();
+  setTimeout(()=>{const L=document.querySelectorAll('#payWageTbl input[data-f="n"]');if(L.length)L[L.length-1].focus();},60);};
+window.payWageDel=function(i){const W=payWageCfg();const r=W.rows[i];if(!r)return;if(r.n&&!confirm(r.n+" 줄을 지울까요?"))return;W.rows.splice(i,1);try{payTaxSaveCfg();}catch(e){}try{payAutoFill();}catch(e){}paySchedSave();renderPay();};
+/* 엑셀 올리기 — '월급제' '일급제' 머리글 줄을 찾아 이름(그 왼쪽 칸)·월급·일급·주근로시간·근무일수·미사용연차일수 */
+window.payWagePick=async function(inp){
+  const f=inp.files&&inp.files[0];inp.value="";if(!f)return;
+  try{
+    const aoa=await payReadX(f);const W=payWageCfg();
+    const s=x=>String(x==null?"":x).replace(/\s+/g,"");
+    let hr=-1;for(let i=0;i<Math.min(aoa.length,15)&&hr<0;i++)if((aoa[i]||[]).some(x=>s(x)==="월급제"))hr=i;
+    if(hr<0)throw new Error("'월급제' 머리글을 찾지 못했어요");
+    const H=aoa[hr].map(s),ix=t=>H.findIndex(x=>x.indexOf(t)===0);
+    const cM=ix("월급제"),cD=ix("일급제"),cE=ix("주근로"),cF=ix("근무일수"),cU=ix("미사용"),cN=cM-1;
+    for(let i=0;i<hr;i++){const R=aoa[i]||[];if(R.some(x=>/최저시급/.test(String(x||"")))){const v=R.find(x=>typeof x==="number"&&x>1000);if(v)W.min=v;}}
+    const num=x=>{const n=Number(String(x==null?"":x).replace(/[^\d.]/g,""));return String(x==null?"":x).trim()&&!isNaN(n)?n:null;};
+    const rows=[];
+    for(let i=hr+1;i<aoa.length;i++){const R=aoa[i]||[];const n=String(R[cN]==null?"":R[cN]).trim();if(!n||/^(계|합계)$/.test(n))continue;
+      const o={n};const put=(k,c)=>{if(c>=0){const v=num(R[c]);if(v)o[k]=v;}};put("mon",cM);put("day",cD);put("wh",cE);put("wd",cF);put("ul",cU);
+      if(o.mon||o.day||o.wh)rows.push(o);}
+    if(!rows.length)throw new Error("직원 줄을 찾지 못했어요");
+    W.rows=rows;await payTaxSaveCfg();try{payAutoFill();}catch(e){}paySchedSave();renderPay();
+    toast(`일급·수당 정리표 ${rows.length}명을 불러왔어요 — 휴일/초과 1일수당이 이 산식으로 계산돼요`);
+  }catch(e){console.error(e);toast(e.message||String(e),true);}
+};
+function payWageCardHtml(){
+  const W=payWageCfg(),rows=W.rows;const f=v=>v==null||v===""?"":fmt(v);const f1=v=>v==null?"":String(Math.round(v*10)/10);
+  const inS="font:inherit;font-size:12px;padding:2px 4px;border:1px solid #e5d9a6;border-radius:4px;background:#fffbe6;text-align:right";
+  const inp=(i,k,w,v,ph)=>`<input data-f="${k}" style="${inS};width:${w}px${k==="n"?";text-align:left":""}" value="${v==null?"":(k==="n"?esc(v):(k==="mon"||k==="day"?fmt(v):v))}" placeholder="${ph||""}" onchange="payWageSet(${i},'${k}',this.value)">`;
+  const tr=rows.map((r,i)=>{const c=payWageCalc(r)||{};
+    return `<tr><td>${i+1}</td><td class="l">${inp(i,"n",70,r.n)}</td><td>${inp(i,"mon",82,r.mon)}</td><td>${inp(i,"day",66,r.day)}</td><td>${inp(i,"wh",40,r.wh)}</td><td>${inp(i,"wd",34,r.wd,"5")}</td>
+      <td>${f1(c.G)}</td><td>${c.H?f1(c.H):""}</td><td><b>${f(c.I)}</b></td><td>${c.I?(c.ok?'<span style="color:#15803d">충족</span>':'<b style="color:#b91c1c">미달</b>'):""}</td>
+      <td>${f1(c.K)}</td><td>${f1(c.L)}</td><td>${f(c.M)}</td><td>${f(c.N)}</td><td style="background:#eef6ff"><b>${f(c.O)}</b></td><td>${f(c.P)}</td><td>${f(c.Q)}</td><td>${f(c.R)}</td><td>${inp(i,"ul",34,r.ul)}</td><td>${f(c.T)}</td>
+      <td><a href="#" class="fi-del" onclick="event.preventDefault();payWageDel(${i})">✕</a></td></tr>`;}).join("");
+  const th=t=>`<th style="white-space:pre;font-size:11.5px;min-width:44px">${t}</th>`;
+  return `<div class="card" style="margin-top:14px"><div class="card-title">📋 일급·수당 정리표 <span class="unit">상무님 정리표와 같은 산식 · 노란 칸만 적으면 나머지는 자동 · 여기 '주근로시간·근무일수·일급'으로 위 휴일/초과 1일수당을 계산해요</span></div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0">
+      <span class="footnote" style="font-weight:700">최저시급</span><input style="${inS};width:70px" value="${fmt(W.min||0)}" onchange="payWageMin(this.value)"><span class="footnote">원/시간</span>
+      <label class="btn btn-sm" style="cursor:pointer">📂 정리표 엑셀 올리기<input type="file" accept=".xlsx,.xls" style="display:none" onchange="payWagePick(this)"></label>
+      <button class="btn btn-sm" onclick="payWageAdd()">➕ 사람 추가</button>
+      ${rows.length?"":`<span class="footnote" style="color:#b45309">아직 비어 있어요 — 상무님 '일급,수당정리표' 엑셀을 올리면 한 번에 들어와요 (비어 있으면 월급제는 주 45시간·5일로 계산)</span>`}</div>
+    ${rows.length?`<div class="table-wrap"><table id="payWageTbl" class="rpt" data-nosort style="font-size:12.5px;width:auto"><thead><tr>${th("No")}${th("이름")}${th("월급제")}${th("일급제")}${th("주근로\n시간")}${th("근무일수\n(주)")}${th("주휴\n시간")}${th("월환산\n시간")}${th("적용\n시급")}${th("최저시급\n충족")}${th("1일\n근로시간")}${th("1일\n주휴시간")}${th("통상\n일급")}${th("주휴포함\n일급")}${th("휴일근무\n수당")}${th("주휴일\n근무")}${th("공휴일\n근무")}${th("1일\n연차수당")}${th("미사용\n연차일수")}${th("연차수당\n합계")}<th></th></tr></thead><tbody>${tr}</tbody></table></div>`:""}
+    <details style="margin-top:8px"><summary style="cursor:pointer;font-weight:700;font-size:13px">💡 산식 (상무님 정리표)</summary>
+      <table class="rpt" data-nosort style="font-size:12.5px;margin-top:6px;width:auto"><tbody>
+        <tr><td class="l">주휴시간</td><td class="l">주 15시간 이상이면 <b>min(주근로시간, 40) ÷ 40 × 8</b>, 아니면 0</td></tr>
+        <tr><td class="l">월환산시간 (월급제)</td><td class="l">주 40시간 이상 = <b>209</b>, 미만 = (주근로시간 + 주휴시간) × 4.345 · 여기에 40시간 넘는 시간 × 1.5 × 4.345 를 더함 (예: 45시간 = 209 + 5 × 1.5 × 4.345 = 241.6)</td></tr>
+        <tr><td class="l">적용시급</td><td class="l">월급제 = <b>월급 ÷ 월환산시간</b> · 일급제 = <b>일급 ÷ (1일 근로시간 + 1일 주휴시간)</b> (원 단위 반올림)</td></tr>
+        <tr><td class="l">1일 근로·주휴시간</td><td class="l">주근로시간 ÷ 근무일수(비우면 5) · 주휴시간 ÷ 근무일수</td></tr>
+        <tr><td class="l">통상일급 / 주휴포함 일급</td><td class="l">적용시급 × 1일 근로시간 / 적용시급 × (1일 근로 + 1일 주휴) — 일급제는 적은 일급 그대로</td></tr>
+        <tr><td class="l">휴일근무수당</td><td class="l"><b>적용시급 × (8시간까지 × 1.5 + 8시간 넘는 시간 × 2.0)</b> (예: 하루 9시간 = 시급 × 14)</td></tr>
+        <tr><td class="l">주휴일 / 공휴일 근무</td><td class="l">주휴일 = 휴일근무수당 · 공휴일 = 휴일근무수당 + (일급제만) 주휴포함 일급</td></tr>
+        <tr><td class="l">1일 연차수당</td><td class="l">적용시급 × min(주근로시간, 40) ÷ 근무일수 · 연차수당 합계 = 1일 연차수당 × 미사용 연차일수</td></tr>
+      </tbody></table>
+      <div class="footnote" style="margin-top:6px;line-height:1.7"><b>위 휴일/초과 표에는 이렇게 들어가요</b><br>
+        · 월급제 휴일 1일수당 = 이 표의 <b>휴일근무수당</b> (월급은 이번 달 급여대장 값, 주근로시간·근무일수는 이 표) · 초과 1일수당 = 적용시급 × 1.5 × 하루 시간(비우면 1일 근로시간)<br>
+        · 시급제 휴일 1일수당 = 적용시급 × (8시간까지 × 0.5 + 넘는 시간 × 1.0) — 일한 시간 자체(×1.0)는 시급직급여로 받으니 가산분만 · 초과 = 적용시급 × 0.5 × 하루 시간</div>
+    </details></div>`;
 }
 /* v467: 보고용 — 수당(계 K)이 있는 사람만 표 모양 그대로 */
 function payHolRepHtml(){
@@ -10043,31 +10143,17 @@ function payHolCompactCtl(){
     <button class="btn btn-sm" onclick="payHolAdd()">➕ 휴일 추가</button>
     <span class="footnote" style="font-weight:700;margin-left:10px">초과근무 산식:</span>
     <select onchange="payHolOtm(this.value)" style="font:inherit;font-size:12.5px;padding:3px 6px;border:1px solid #d1d5db;border-radius:8px" title="이 달 월급제 초과근무 1일수당 계산 방식">
-      <option value="" ${(((window.__pay.edits||{})["__otm"])!=="old")?"selected":""}>새 산식 — 통상시급 × 1.5 × 시간</option>
+      <option value="" ${(((window.__pay.edits||{})["__otm"])!=="old")?"selected":""}>정리표 산식 — 적용시급 × 1.5 × 시간</option>
       <option value="old" ${(((window.__pay.edits||{})["__otm"])==="old")?"selected":""}>원래 산식 — 통상시급 × (8시간 × 1.2 + 넘는 시간 × 1.5)</option>
     </select>
     <span class="footnote">휴일 1일수당을 정해둔 사람은 일수가 휴일 수로 자동으로 들어가요 · 날짜는 엑셀 표 위에 한 줄로 적혀요</span>
     <span style="flex:1"></span>
     <button class="btn btn-sm" onclick="payHolRepCopy()" title="수당(계)이 있는 사람만 표 모양 그대로 이미지로 복사 — 보고 창에 Ctrl+V">📷 수당 받는 사람만 이미지 복사</button>
     <button class="btn btn-sm" onclick="payHolRepCopy('dl')" title="같은 이미지를 파일로 저장">💾 저장</button></div>
-  <details style="margin:0 0 10px;border:1px solid #c7d2fe;border-radius:10px;background:#f8faff;padding:8px 12px">
-    <summary style="cursor:pointer;font-weight:700;font-size:13px">💡 휴일 1일수당 계산법 (월급제 / 시급제가 달라요) — 표 오른쪽 '계산법'에서 직원마다 고르면 앱이 계산해요</summary>
-    <table class="rpt" style="font-size:12.5px;margin-top:8px;width:auto"><thead><tr><th class="l">구분</th><th class="l">1일수당 계산</th><th class="l">왜 그렇게</th><th class="l">예</th></tr></thead><tbody>
-      <tr><td class="l"><b>월급제</b><br><span class="unit">꽃밥이야기·마켓·보자기 등</span></td><td class="l"><b>월급 ÷ 241.6 × 14</b></td>
-        <td class="l">241.6 = 주 45시간(하루 9시간) 근무의 월 유급시간 (209 + 매일 1시간 연장분 32.6)<br>14 = 휴일 9시간 근무 = 8시간 × 1.5배 + 1시간 × 2.0배</td>
-        <td class="l">6,000,000 ÷ 241.6 × 14 = 347,682<br>3,800,000 ÷ 241.6 × 14 = 220,199</td></tr>
-      <tr><td class="l"><b>시급제</b><br><span class="unit">인사동 파트 등</span></td><td class="l"><b>시급 × 8시간 × 0.5</b><br><span class="unit">오른쪽 '하루 시간'을 적으면 그 시간으로 (예: 4시간 → 시급 × 4 × 0.5)</span><br><span class="unit">초과: 시급 × 0.5 × 근무시간</span></td>
-        <td class="l">휴일에 일한 시간 자체는 시급직급여로 이미 받으니, 휴일 가산분 50%만 더 줘요</td>
-        <td class="l">13,542 × 8 × 0.5 = 54,168</td></tr>
-    </tbody></table>
-    <div style="font-weight:700;font-size:12.5px;margin-top:10px">초과근무수당 1일수당 (월급제) = 통상시급 × 1.5 × 근무시간</div>
-    <table class="rpt" style="font-size:12.5px;margin-top:4px;width:auto"><tbody>
-      <tr><td class="l">통상시급</td><td class="l"><b>월급 ÷ 241.6</b> (원 단위 반올림)</td><td class="l">241.6 = 주 45시간(하루 9시간) = 기본 209시간 + 매일 1시간(한 달 32.6시간)</td><td class="l">3,800,000 ÷ 241.6 = 15,728</td></tr>
-      <tr><td class="l">9시간 (하루 시간 9)</td><td class="l"><b>통상시급 × 1.5 × 9</b></td><td class="l">초과한 근무시간 전부 1.5배 · 주휴 포함/미포함 구분 없음</td><td class="l">15,728 × 1.5 × 9 = 212,328</td></tr>
-      <tr><td class="l">8시간 (비워 두면)</td><td class="l">통상시급 × 1.5 × 8</td><td class="l"></td><td class="l">15,728 × 1.5 × 8 = 188,736</td></tr>
-    </tbody></table>
-    <div class="footnote" style="margin-top:6px">하루 시간은 표 오른쪽 '하루 시간' 칸에 적어요 (비우면 8시간) · 위 '초과근무 산식'에서 <b>원래 산식</b>을 고르면: 월급 ÷ 241.6 × (8시간 × 1.2(주휴 포함) + 넘는 시간 × 1.5) — 9시간이면 × 11.1 = 174,586</div>
-  </details>`;
+  <div class="footnote" style="margin:0 0 10px;padding:6px 10px;border:1px solid #c7d2fe;border-radius:8px;background:#f8faff;line-height:1.7">💡 <b>1일수당 계산법 (v733: 상무님 일급·수당 정리표 산식)</b> — 표 오른쪽 '계산법'에서 직원마다 월급제/시급제를 고르면 앱이 계산해요. 사람별 주근로시간·근무일수·일급은 맨 아래 <b>📋 일급·수당 정리표</b>에서.<br>
+    · <b>월급제</b> 휴일 = 적용시급(월급 ÷ 월환산시간) × (8시간까지 × 1.5 + 넘는 시간 × 2.0) — 주 45시간·5일이면 월급 ÷ 241.6 × 14 · 초과 = 적용시급 × 1.5 × 하루 시간(비우면 1일 근로시간)<br>
+    · <b>시급제</b> 휴일 = 적용시급 × (8시간까지 × 0.5 + 넘는 시간 × 1.0) (일한 시간 자체는 시급직급여로) · 초과 = 적용시급 × 0.5 × 하루 시간<br>
+    · 위 '초과근무 산식'에서 <b>원래 산식</b>을 고르면 월급 ÷ 241.6 × (8시간 × 1.2 + 넘는 시간 × 1.5)</div>`;
 }
 async function payNormHol(){
   return payBorderNormRun("휴일근무수당",(ctx)=>{
@@ -12692,7 +12778,7 @@ function renderPay(){
       ${sh.name==="시급직급여"&&P.pachHourlyNote?`<div class="footnote" style="margin-bottom:8px;padding:6px 10px;background:#F4F9F4;border:1px solid #c7e3cc;border-radius:8px">🧾 <b>파출</b> 줄은 파출비용 탭에서 자동으로 가져와요 (레몬·직접 지급 합산) — 북촌 <b>${fmt(P.pachHourlyNote.bc)}</b>원 · 인사동(피다) <b>${fmt(P.pachHourlyNote.ep)}</b>원. 지급총액과 ${P.pachHourlyNote.pre?"기지급액에 같은 금액을 넣어 실지급액은 0이에요":'<b style="color:#b45309">기지급액 열이 없어서</b> 지급총액만 채웠어요'}.</div>`:""}
       ${holCtl}${bjCtl}${sh.name==="상용직급여"?`${payEmpRegHtml()}<div class="footnote" style="margin-bottom:8px">위에서 이카운트 급여대장을 올리면 이 표가 이름으로 맞춰 채워져요. 급여대장에만 있는 직원은 줄을 새로 만들지 물어봐요.</div>`:pnlCtl}${payRowAddBar(sh.name)}${sh.name==="상여금"?payBjArrangeBar():""}
       ${titleText?`<div style="font-weight:700;font-size:15px;margin:2px 2px 8px">${esc(titleText)}</div>`:""}
-      <div class="table-wrap"><table class="payws web"><tbody>${trs}</tbody></table></div>${sh.name==="상여금"||sh.name==="상용직급여"?(()=>{try{return payEpcCheckHtml(sh.name);}catch(e9){console.warn("이카운트 대사",e9);return "";}})():""}`;
+      <div class="table-wrap"><table class="payws web"><tbody>${trs}</tbody></table></div>${sh.name==="휴일근무수당"?(()=>{try{return payWageCardHtml();}catch(e9){console.warn("일급표",e9);return "";}})():""}${sh.name==="상여금"||sh.name==="상용직급여"?(()=>{try{return payEpcCheckHtml(sh.name);}catch(e9){console.warn("이카운트 대사",e9);return "";}})():""}`;
     }
     wbBox=active==="__sum"?`<div class="paychips subtabs">${chips}</div>`:`<div class="card"><div class="paychips subtabs">${chips}</div>${body}</div>`;
   }
