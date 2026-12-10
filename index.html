@@ -577,7 +577,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v735</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v736</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -8645,6 +8645,10 @@ window.payOtCell=payOtCell;
 function payCellEdit(el){
   const shName=el.dataset.sh,ref=el.dataset.ref;
   let t=String(el.textContent||"").trim();
+  { /* v736: 앱이 넣은 수식 칸은 값이 그대로면(누르기만 했으면) 수식 유지 */
+    const P0=window.__pay,e0=((P0.edits||{})[shName]||{})[ref];
+    if(e0&&typeof e0==="object"&&e0.f&&t!==""){const sh0=paySheetByName(shName);const cur=Math.round(Number(payMkVal(sh0,P0.edits[shName])(ref))||0);if(Number(t.replace(/,/g,""))===cur)return;}
+  }
   if(shName==="급여품의"&&window.__pay.dueRefs&&window.__pay.dueRefs[ref]&&t!==""){
     /* 날짜 칸(지급일): 날짜로 적으면 날짜 값으로 저장 */
     const P9=window.__pay,m9=t.match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
@@ -9913,7 +9917,11 @@ function payHolCompactAuto(hd,em){
       if(wr){const vvD=payMkVal(hd,P.edits["휴일근무수당"]||{});const mwD=Math.max(Math.round(Number(vvD("C"+r))||0),Number(wr.mon)||0); /* v735: 중도 입·퇴사로 줄어든 달은 정리표 월급 기준 */
         const cD=payWageCalc(wr.mon?{mon:mwD,wh:wr.wh,wd:wr.wd}:wr);
         if(cD&&cD.I){const E9=(P.edits["휴일근무수당"]=P.edits["휴일근무수당"]||{}),A9=((P.autoSet=P.autoSet||{})["휴일근무수당"]=(P.autoSet["휴일근무수당"]||{}));
-          if(E9["D"+r]===undefined||A9["D"+r]){E9["D"+r]=cD.I;A9["D"+r]=1;}}}
+          if(E9["D"+r]===undefined||A9["D"+r]){ /* v736: 엑셀로 받아도 수식으로 (월급 ÷ 월환산시간) */
+            const q=x=>String(Math.round(x*10000)/10000);
+            const cv=Math.round(Number(vvD("C"+r))||0);
+            const f=wr.mon?`ROUND(${cv===mwD?"C"+r:mwD}/${q(cD.H)},0)`:`ROUND(${wr.day}/(${q(cD.K)}+${q(cD.L)}),0)`;
+            E9["D"+r]={f,v:cD.I};A9["D"+r]=1;}}}
     }
     if(cfg0&&(cfg0.hm==="m"||cfg0.hm==="h")){ /* v457: 계산법을 고른 사람 */
       const vv=payMkVal(hd,hEd0);let mw=Math.round(Number(vv("C"+r))||0);
@@ -9922,9 +9930,17 @@ function payHolCompactAuto(hd,em){
       const AS9=((P.autoSet=P.autoSet||{})["휴일근무수당"]=(P.autoSet["휴일근무수당"]||{}));
       const putA=(ref,v)=>{const E9=(P.edits["휴일근무수당"]=P.edits["휴일근무수당"]||{});if(E9[ref]!==undefined&&!AS9[ref])return;E9[ref]=v;AS9[ref]=1;}; /* v459: 파일 값과 같아도 자동 칸(초록)으로 */
       if(rt){const eC=hd.cells["E"+r],hC=hd.cells["H"+r];
-        if(!(eC&&typeof eC.f==="string"))putA("E"+r,rt.hol);
+        /* v736: 1일수당도 수식으로 (시급 칸 × 배수) — 엑셀로 받아도 수식이 남음 */
+        const q=x=>String(Math.round(x*10000)/10000);
+        const dE=(P.edits["휴일근무수당"]||{})["D"+r];
+        let dRef="D"+r;
+        if(rt.m&&!rt.row&&!(dE!==undefined)){const cv=Math.round(Number(vv("C"+r))||0);dRef=`ROUND(${cv===rt.base?"C"+r:rt.base}/${q(rt.H)},0)`;}
+        const hm9=rt.m?(rt.K<=8?`${q(rt.K)}*1.5`:`8*1.5+${q(rt.K-8)}*2`):(rt.h<=8?`${q(rt.h)}*0.5`:`8*0.5+${q(rt.h-8)}*1`);
+        const fHol={f:`ROUND(${dRef}*(${hm9}),0)`,v:rt.hol};
+        const fOt=rt.otOld?rt.ot:{f:`ROUND(${dRef}*${rt.m?"1.5":"0.5"}*${q(rt.h)},0)`,v:rt.ot};
+        if(!(eC&&typeof eC.f==="string"))putA("E"+r,fHol);
         /* v701: 초과 1일수당도 휴일 1일수당처럼 계산법을 고른 사람은 늘 채움 (새 달에도 바로 연동) — 일수를 적으면 총수당 계산 */
-        if(!(hC&&typeof hC.f==="string"))putA("H"+r,rt.ot);
+        if(!(hC&&typeof hC.f==="string"))putA("H"+r,fOt);
         }
       continue;
     }
@@ -9976,12 +9992,12 @@ function payHolRates(cfg,mw,hr,oh,nm){
   if(hm==="m"&&mw>0){
     const c=payWageCalc({mon:Math.max(mw,(row&&Number(row.mon))||0),wh:(row&&row.wh)||45,wd:row&&row.wd}); /* v735: 줄어든 달(중도 입·퇴사)은 정리표 월급 기준 */
     const h=Number(oh)>0?Number(oh):(row&&c&&c.K?c.K:8),base=Math.min(h,8),over=Math.max(h-8,0);
-    return {hol:c.O,ot:otOld?Math.round(mw/241.6*(base*1.2+over*1.5)):Math.round(c.I*1.5*h)};
+    return {hol:c.O,ot:otOld?Math.round(mw/241.6*(base*1.2+over*1.5)):Math.round(c.I*1.5*h),m:1,h,K:c.K,H:c.H,I:c.I,base:Math.max(mw,(row&&Number(row.mon))||0),row:!!row,otOld};
   }
   if(hm==="h"){
     let I=hr,K=0;
     if(row){const c=payWageCalc(row);if(c&&c.I&&!row.mon)I=c.I;if(c&&c.K)K=c.K;}
-    if(I>0){const h=Number(oh)>0?Number(oh):(K||8);return {hol:Math.round(I*(Math.min(h,8)*0.5+Math.max(h-8,0)*1.0)),ot:Math.round(I*0.5*h)};}
+    if(I>0){const h=Number(oh)>0?Number(oh):(K||8);return {hol:Math.round(I*(Math.min(h,8)*0.5+Math.max(h-8,0)*1.0)),ot:Math.round(I*0.5*h),h,I};}
   }
   return null;
 }
@@ -12675,12 +12691,12 @@ function renderPay(){
           const pct=cell&&payIsPct(ST,cell.s);
           const fv=(x)=>pct&&x!==""&&x!=null&&!isNaN(Number(x))&&String(x)!==""?(Math.round(Number(x)*10000)/100)+"%":payFmtCell(x);
           const edObjF=(edits[ref]&&typeof edits[ref]==="object"&&edits[ref].f)?edits[ref].f:"";
-          if(((cell&&typeof cell.f==="string")||edObjF)&&!(isHol&&holHide.payCols&&holHide.payCols.has(c))&&!(sh.name==="휴일근무수당"&&!edObjF&&edits[ref]!==undefined)){ /* v735: 휴일 시트 수식 칸도 앱이 채운 값이면 초록 테두리 */
+          if(((cell&&typeof cell.f==="string")||edObjF)&&!(isHol&&holHide.payCols&&holHide.payCols.has(c))&&!(sh.name==="휴일근무수당"&&edits[ref]!==undefined&&(!edObjF||(((P.autoSet||{})[sh.name]||{})[ref])))){ /* v735: 휴일 시트 수식 칸도 앱이 채운 값이면 초록 테두리 · v736: 앱이 넣은 수식도 */
             tds+=`<td class="fx"${span} style="${scss}" title="=${esc(edObjF||(cell?cell.f:""))}">${Math.round(val(ref)*100)===0?'<span style="color:#b9b7ad">-</span>':fv(val(ref))}</td>`;
           }else if(cell&&typeof cell.f==="string"){
             /* 휴일 수당 칸: 수식이지만 금액 직접 입력 가능 (지우면 수식 복원) */
             const edF=edits[ref];
-            tds+=`<td class="ec${edF!==undefined?((((P.autoSet||{})[sh.name]||{})[ref])?" autofill":" edited"):""}"${span} style="${scss}" title="직접 금액을 적으면 수식 대신 그 값이 쓰여요. 지우면 수식으로 돌아가요. (수식: =${esc(cell.f)})" contenteditable="true" data-sh="${esc(sh.name)}" data-ref="${ref}" onblur="payCellEdit(this)" onkeydown="payKeyDown(event,this)">${edF!==undefined?fv(edF):fv(val(ref))}</td>`;
+            tds+=`<td class="ec${edF!==undefined?((((P.autoSet||{})[sh.name]||{})[ref])?" autofill":" edited"):""}"${span} style="${scss}" title="직접 금액을 적으면 수식 대신 그 값이 쓰여요. 지우면 수식으로 돌아가요. (수식: =${esc(edF&&typeof edF==="object"&&edF.f?edF.f:cell.f)})" contenteditable="true" data-sh="${esc(sh.name)}" data-ref="${ref}" onblur="payCellEdit(this)" onkeydown="payKeyDown(event,this)">${edF!==undefined&&!(edF&&typeof edF==="object")?fv(edF):fv(val(ref))}</td>`;
           }else if(cell&&cell.typ==="err"){
             tds+=`<td class="fx"${span} style="${scss}color:#b45309">오류</td>`;
           }else if(isHrs&&curKind==="head"&&cell&&cell.typ==="str"&&String(cell.v).trim()==="시급"&&edits[ref]===undefined){
@@ -12690,8 +12706,9 @@ function renderPay(){
             const ed=edits[ref];
             const isAuto=ed!==undefined&&((P.autoSet||{})[sh.name]||{})[ref];
             const isDue=sh.name==="급여품의"&&P.dueRefs&&P.dueRefs[ref];
-            const disp=isDue?payDateTxt(ed!==undefined?ed:cell.v):(ed!==undefined?fv(ed):(cell?(cell.typ==="str"?cell.v:fv(cell.v)):""));
-            const isStr=isDue?true:(ed!==undefined?typeof ed!=="number":(cell?cell.typ==="str":false));
+            const edFo=ed&&typeof ed==="object"&&ed.f; /* v736: 앱이 넣은 수식 칸 (휴일 시트) */
+            const disp=isDue?payDateTxt(ed!==undefined?ed:cell.v):(edFo?fv(val(ref)):ed!==undefined?fv(ed):(cell?(cell.typ==="str"?cell.v:fv(cell.v)):""));
+            const isStr=isDue?true:(edFo?false:ed!==undefined?typeof ed!=="number":(cell?cell.typ==="str":false));
             const hInp=holCompact&&/^[EFHI]\d+$/.test(ref)&&otHeadRow&&Number(ref.replace(/[A-Z]+/,""))>otHeadRow+1&&ed===undefined&&cell&&cell.typ==="num"&&cell.v!==""&&Number(cell.v)!==0; /* v460: 파일에 들어 있는 1일수당·일수도 입력 칸(노랑) */
             const afHit=ed===undefined&&P.__af&&P.__af[sh.name+"!"+ref]&&cell&&cell.typ==="num"&&cell.v!=="";
             tds+=`<td class="ec${isStr?" ls":""}${ed!==undefined&&ed!==""?(isAuto?(typeof ed==="string"&&!isDue?"":" autofill"):" edited"):(hInp?" edited":(afHit?" autofill":""))}"${span} style="${scss}" title="${isAuto?"자동 채움 — 직접 고치면 그 값이 우선돼요":""}" contenteditable="true" data-sh="${esc(sh.name)}" data-ref="${ref}" onblur="payCellEdit(this)" onkeydown="payKeyDown(event,this)">${esc(disp)}</td>`;
