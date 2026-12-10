@@ -577,7 +577,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v745</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v746</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -17729,6 +17729,26 @@ function btaxListCore(){
     <div class="footnote" style="margin-top:6px">줄에 마우스를 올리면 대표자·승인번호·수량/단가·비고가 보여요 · 머리글을 누르면 정렬 · 빨간 금액 = 마이너스(수정) 계산서</div>`;
 }
 window.renderBuyTax=renderBuyTax;
+/* v746: 다른 창(이카운트)을 누르는 순간 이 화면 스크롤이 위로 튀는 것 막기 —
+   창이 포커스를 잃을 때 위치를 기억해 두고, 그 뒤 잠깐(그리고 다시 돌아올 때) 사용자가 직접 굴린 게 아니면 원래 자리로 */
+(function(){
+  const on=()=>{const t=document.getElementById("tab-buytax");return t&&!t.classList.contains("hidden")&&t.offsetParent;};
+  let keepY=null,until=0,user=0;
+  const mark=()=>{user=Date.now();};
+  ["wheel","touchmove","keydown","mousedown"].forEach(e=>addEventListener(e,mark,{passive:true,capture:true}));
+  const hold=(ms)=>{if(!on()||keepY==null)return;until=Date.now()+ms;};
+  addEventListener("blur",()=>{if(!on())return;keepY=window.scrollY;hold(2500);});
+  document.addEventListener("visibilitychange",()=>{if(document.hidden&&on()){keepY=window.scrollY;}else hold(1500);});
+  addEventListener("focus",()=>hold(1500));
+  addEventListener("scroll",()=>{
+    if(keepY==null||Date.now()>until||Date.now()-user<800||!on())return;
+    if(Math.abs(window.scrollY-keepY)>2){const L=document.getElementById("btaxList");
+      if(L&&document.documentElement.scrollHeight<keepY+innerHeight)L.style.minHeight=(L.offsetHeight+keepY+innerHeight-document.documentElement.scrollHeight)+"px";
+      window.scrollTo(0,keepY);}
+  },{passive:true});
+  /* 사용자가 직접 굴리면 그 자리를 새로 기억 */
+  addEventListener("scroll",()=>{if(Date.now()-user<800)keepY=window.scrollY;},{passive:true});
+})();
 </script>
 <script>
 /* === buy4.js — ⑨ 매입정산 (매출확정 연동) === */
