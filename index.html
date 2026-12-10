@@ -577,7 +577,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v746</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v747</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -17357,7 +17357,7 @@ function btaxParse(wb,fname){
 async function btaxFiles(files){
   if(!files||!files.length)return;
   try{await loadScript("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js");}catch(e){toast(e.message,true);return;}
-  const H=btaxStore(),msgs=[];
+  const H=btaxStore(),msgs=[];const batch=Date.now();window.__btax.hadAny=Object.keys(H).length>0;
   for(const f of files){
     try{
       const P=btaxParse(XLSX.read(new Uint8Array(await f.arrayBuffer()),{type:"array"}),f.name);
@@ -17368,12 +17368,13 @@ async function btaxFiles(files){
         const doc=H[id]=H[id]||{rows:[]};
         const key=x=>x.a?"A"+x.a:"K"+x.t+"|"+x.d+"|"+x.b+"|"+x.s+"|"+x.i;
         const old=doc.rows.find(x=>key(x)===key(r));
-        if(old){const keep={ok:old.ok,m:old.m};Object.keys(old).forEach(k=>delete old[k]);Object.assign(old,r,keep);if(!keep.ok)delete old.ok;if(!keep.m)delete old.m;upd++;}
-        else{doc.rows.push(r);add++;}
+        /* v747: 다시 올리면 덧입힘 — 확인·메모·사업장·계정·처음 들어온 때는 그대로 두고 홈택스 내용만 새것으로 */
+        if(old){const keep={};["ok","m","dp","ac","nw"].forEach(k=>{if(old[k]!=null&&old[k]!=="")keep[k]=old[k];});Object.keys(old).forEach(k=>delete old[k]);Object.assign(old,r,keep);upd++;}
+        else{if(window.__btax.hadAny)r.nw=batch;doc.rows.push(r);add++;}
         window.__btax.dirty[id]=1;
       }
       const chk=P.total!=null?(P.total===sum?" · 총 합계금액 일치 ✓":` · ⚠ 파일 총 합계금액 ${fmt(P.total)}원과 읽은 합계 ${fmt(sum)}원이 달라요`):"";
-      msgs.push(`${BTAX_CO[P.co]} ${BTAX_KIND[P.kind]} ${P.rows.length}건 (새로 ${add}건${upd?`, 기존 ${upd}건 갱신`:""})${chk}`);
+      msgs.push(`${BTAX_CO[P.co]} ${BTAX_KIND[P.kind]} ${P.rows.length}건 — 새로 들어온 것 ${add}건${upd?`, 이미 있던 ${upd}건은 겹치지 않고 덧입힘(확인·메모·사업장·계정 그대로)`:""}${chk}`);
     }catch(e){console.error(e);msgs.push("⚠ "+(e.message||f.name));}
   }
   window.__btax.lastMsg=msgs.join("<br>");
@@ -17425,7 +17426,8 @@ window.btaxSet=btaxSet;window.btaxFiles=btaxFiles;
 function btaxFiltered(withQ){
   const u=window.__btax.ui;
   let R=btaxAll().filter(r=>(u.co==="all"||r._co===u.co)&&(u.kind==="all"||r.t===u.kind)&&(!u.ym||r.d.slice(2,4)+r.d.slice(5,7)===u.ym));
-  if(u.st==="no")R=R.filter(r=>!r.ok);else if(u.st==="ok")R=R.filter(r=>r.ok);else if(u.st==="memo")R=R.filter(r=>r.m);
+  if(u.st==="new"){const L=btaxLastBatch();R=R.filter(r=>L&&r.nw===L);}
+  else if(u.st==="no")R=R.filter(r=>!r.ok);else if(u.st==="ok")R=R.filter(r=>r.ok);else if(u.st==="memo")R=R.filter(r=>r.m);
   if(withQ!==false){
     const toks=String(u.q||"").toLowerCase().split(/\s+/).filter(Boolean);
     if(toks.length)R=R.filter(r=>{
@@ -17514,6 +17516,7 @@ function btaxAcHtml(r,i){
 function btaxUsualEm(co){const C=window.__btax.emC=window.__btax.emC||{};const all=btaxAll().filter(r=>r._co===co);const sig=all.length+":"+co;
   if(C[co]&&C[co].sig===sig)return C[co].set;const n={};all.forEach(r=>[r.em,r.em2].forEach(e=>{if(e){e=e.toLowerCase();n[e]=(n[e]||0)+1;}}));
   const set=new Set(Object.keys(n).filter(e=>n[e]>=Math.max(2,all.length*0.05)));C[co]={sig,set};return set;}
+function btaxLastBatch(){let m=0;btaxAll().forEach(r=>{if(r.nw>m)m=r.nw;});return m;}
 function renderBuyTax(){
   const el=document.getElementById("tab-buytax");if(!el)return;
   const u=window.__btax.ui,yms=btaxYms();
@@ -17557,6 +17560,7 @@ function renderBuyTax(){
 #tab-buytax table.btx td.nm{white-space:normal;min-width:110px}
 #tab-buytax .bdg{display:inline-block;font-size:12px;padding:1px 6px;border-radius:6px;margin-right:3px;font-weight:700}
 #tab-buytax .bdg.kk{background:#e8f1ea;color:#2a6b46}#tab-buytax .bdg.ep{background:#f3e9f7;color:#7b3a99}
+#tab-buytax .bdg.nw{background:#c0392b;color:#fff}
 #tab-buytax .bdg.T{background:#eaf1fb;color:#2f5fd0}#tab-buytax .bdg.F{background:#fdf0e3;color:#b8650f}
 #tab-buytax input.mm{width:120px;font-size:12.5px;padding:3px 6px;border:1px solid #d8d6cc;border-radius:5px}
 #tab-buytax tr.tot td{font-weight:700;background:#f7f6f1}
@@ -17631,7 +17635,7 @@ function renderBuyTax(){
       <select class="ctl" onchange="btaxSet('ym',this.value)"><option value="" ${!u.ym?"selected":""}>전체 기간</option>${yms.map(y=>`<option value="${y}" ${y===u.ym?"selected":""}>${ymLb(y)}</option>`).join("")}</select>
       ${seg("co",[["all","전체"],["kk","이야기"],["ep","피다"]])}
       ${seg("kind",[["all","전체"],["T","세금계산서"],["F","계산서"]])}
-      ${seg("st",[["all","전체"],["no","미확인"],["ok","확인함"],["memo","메모 있음"]])}
+      ${seg("st",[["all","전체"],["no","미확인"],["ok","확인함"],["memo","메모 있음"]].concat(btaxLastBatch()?[["new",`새로 들어온 것 ${btaxAll().filter(r=>r.nw===btaxLastBatch()).length}`]]:[]))}
       ${seg("view",[["card","카드"],["list","표"],["vendor","거래처별"]])}
       ${u.ym?`<button class="btn btn-sm btn-ghost" style="margin-left:auto" onclick="btaxDelMonth()">🗑 이 달 자료 지우기</button>`:""}
     </div>
@@ -17689,7 +17693,7 @@ function btaxListCore(){
       const sub=[r.sp,r.q&&"수량 "+r.q,r.u&&"단가 "+r.u,r.nt&&"비고 "+r.nt,r.pn].filter(Boolean).join(" · ");
       const ci='<span class="cpi">복사</span>';
       return `<div class="btc ${r.t}${r.ok?" ok":""}">
-        <div class="btc-top"><span class="btc-date">${r.d} <small>(${dw})</small></span><span class="bdg ${r._co}">${BTAX_CO[r._co]}</span><span class="bdg ${r.t}">매입 ${BTAX_KIND[r.t]}</span>
+        <div class="btc-top"><span class="btc-date">${r.d} <small>(${dw})</small></span><span class="bdg ${r._co}">${BTAX_CO[r._co]}</span><span class="bdg ${r.t}">매입 ${BTAX_KIND[r.t]}</span>${r.nw&&r.nw===btaxLastBatch()?'<span class="bdg nw">새로</span>':""}
           <label class="btc-ok"><input type="checkbox" ${r.ok?"checked":""} onchange="btaxOk('${r._id}',${i},this.checked)">${r.ok?"입력함":"이카운트 입력"}</label></div>
         <div class="btc-row"><span class="btc-lb">거래처</span><div style="min-width:0">${cp(r.n,esc(r.n)+ci,"btc-nm blk")}${cp(r.b.replace(/-/g,""),esc(r.b)+ci,"btc-bn")}</div></div>
         ${(()=>{const E=window.__btax.splitEd,k=btaxSplitKey(r);
