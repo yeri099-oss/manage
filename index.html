@@ -577,7 +577,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v741</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v742</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -12247,12 +12247,12 @@ function pxBoxHtml(){
   const left=X.items.filter(it=>!D[it.id]);
   const tot=X.items.reduce((t,it)=>t+(Number(it.amt)||0),0);
   const rows=X.items.map(it=>{const dn=D[it.id];return `<tr style="${dn?"":"background:#FFFBEB"}">
-    <td style="text-align:center"><input type="checkbox" ${dn?"checked":""} onchange="pxDone('${it.id}',this.checked)" title="이번 달에 냈으면 체크"></td>
+    <td style="text-align:center;cursor:pointer;padding:6px 14px" onclick="pxDone('${it.id}',${dn?0:1})" title="칸 아무 데나 눌러 체크/해제"><input type="checkbox" ${dn?"checked":""} style="pointer-events:none;width:16px;height:16px"></td>
     <td class="l"><input style="${inS};width:150px;font-weight:700" value="${esc(it.n)}" onchange="pxEdit('${it.id}','n',this.value)"></td>
     <td><input style="${inS};width:100px;text-align:right" value="${it.amt?fmt(it.amt):""}" onchange="pxEdit('${it.id}','amt',this.value)"></td>
     <td>${acSel(it.acct,`onchange="pxEdit('${it.id}','acct',this.value)"`)}</td>
     <td class="l"><input style="${inS};width:200px" value="${esc(it.memo||"")}" placeholder="메모 (예: 복리후생비)" onchange="pxEdit('${it.id}','memo',this.value)"></td>
-    <td class="l" style="white-space:nowrap">${dn?`<span style="color:#2F6B3F;font-weight:700">✅ ${esc(dn)} 냄</span>`:`<span style="color:#b45309;font-weight:700">아직</span>`}</td>
+    <td class="l" style="white-space:nowrap;cursor:pointer" onclick="pxDone('${it.id}',${dn?0:1})" title="눌러서 체크/해제">${dn?`<span style="color:#2F6B3F;font-weight:700">✅ ${esc(dn)} 냄</span>`:`<span style="color:#b45309;font-weight:700">아직</span>`}</td>
     <td><a href="#" class="fi-del" onclick="event.preventDefault();pxDel('${it.id}')">삭제</a></td></tr>`;}).join("");
   return `<div style="margin-top:12px;padding:10px 12px;border-radius:10px;background:${left.length?"#FFF7E6":"rgba(47,107,63,.06)"};border:1px solid ${left.length?"#F0C674":"rgba(47,107,63,.25)"}">
     <div style="font-weight:700;font-size:13px;margin-bottom:6px">📌 급여 외 매달 내는 것 ${X.items.length?(left.length?`<span style="color:#b45309">— ${ym?ym.m+"월 ":""}아직 안 낸 것 ${left.length}건 (${fmt(left.reduce((t,it)=>t+(Number(it.amt)||0),0))}원)</span>`:`<span style="color:#2F6B3F">— ${ym?ym.m+"월 ":""}모두 냈어요 ✅</span>`):""} <span class="unit" style="font-weight:400">급여 시트에 없는 지출 · 위 검산 합계에는 안 들어가요 · 달마다 체크</span></div>
