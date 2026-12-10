@@ -188,6 +188,12 @@ body.menu-top .topbar .tab + .tab::before { content: ""; position: absolute; lef
 body.menu-top .topbar .tab:hover { background: none; color: #111827; text-decoration: underline; text-underline-offset: 5px; }
 body.menu-top .topbar .tab.active { background: none; color: var(--brand); font-weight: 700; }
 @media (max-width: 1100px) { body.menu-top .topbar .brand-sub { display: none; } }
+/* v727: 창이 좁아 탭이 넘치면 탭줄을 아래로 내려 여러 줄로 다 보이게 */
+body.menu-top.tb-wrap .topbar { flex-wrap: wrap; row-gap: 4px; }
+body.menu-top.tb-wrap .topbar .tabbar { order: 3; flex: 1 1 100%; flex-wrap: wrap; overflow: visible; justify-content: center; row-gap: 2px; }
+body.menu-top.tb-wrap .topbar .tabbar::after { display: none; }
+body.menu-top.tb-wrap .topbar .tab:first-child { margin-left: 0; }
+body.menu-top.tb-wrap .topbar .tab { padding: 4px 11px; font-size: 14px; }
 /* v661: 다른 탭 하위탭도 포스매출처럼 맨 위 메뉴 아래 고정 줄에 (같은 회색 칸 모양) */
 #subBar { display: none; }
 body.menu-top.has-subbar:not(.pos-on) #subBar { display: flex; position: sticky; top: var(--tbh, 49px); z-index: 28; justify-content: flex-start; padding: 8px max(16px, calc((100% - 1760px) / 2 + 16px)); background: var(--surface-1, #faf9f5); border-bottom: 1px solid var(--grid, #e5e2d5); }
@@ -546,7 +552,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v726</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v727</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -14729,6 +14735,8 @@ function menuPosApply(){const top=true; /* v664: 메뉴는 위쪽 가로로 고�
   const b=document.getElementById("menuPosBtn");if(b){b.innerHTML='☰<span class="mp-tx"> '+(top?"메뉴 왼쪽으로":"메뉴 위로")+'</span>';b.title=top?"메뉴를 왼쪽 세로로":"메뉴를 위쪽 가로로";}try{relocateSubtabs();}catch(e){}tbhSync();}
 window.menuPosToggle=function(){let top=document.body.classList.contains("menu-top");try{localStorage.setItem("menuPos",top?"left":"top");}catch(e){}menuPosApply();};
 /* 맨 위 줄 높이(포스매출 버튼이 들어가면 두 줄이 됨)에 맞춰 메뉴 줄이 바로 아래 붙게 */
+function tbWrapSync(){try{const b=document.body,tb=document.getElementById("tabbar");if(!b.classList.contains("menu-top")||!tb){b.classList.remove("tb-wrap");return;}b.classList.remove("tb-wrap");if(tb.scrollWidth>tb.clientWidth+2)b.classList.add("tb-wrap");tbhSync();}catch(e){}}
+let __tbwR=0;try{window.addEventListener("resize",()=>{cancelAnimationFrame(__tbwR);__tbwR=requestAnimationFrame(tbWrapSync);});[300,1000,3000].forEach(t=>setTimeout(tbWrapSync,t));}catch(e){}
 function tbhSync(){const t=document.querySelector(".topbar");if(t)document.documentElement.style.setProperty("--tbh",t.offsetHeight+"px");}
 try{window.addEventListener("resize",tbhSync);document.addEventListener("DOMContentLoaded",()=>{menuPosApply();try{const t=document.querySelector(".topbar");if(t&&window.ResizeObserver)new ResizeObserver(tbhSync).observe(t);}catch(e){}});}catch(e){}
 /* v663: 하위탭 줄을 가운데 대신 지금 고른 위쪽 탭 바로 아래에 (넘치면 안쪽으로) */
@@ -24072,7 +24080,7 @@ async function showApp() {
     `${esc(S.user.username)}<span class="role ${S.user.role === "admin" ? "role-admin" : "role-user"}">${S.user.role === "admin" ? "관리자" : "일반"}</span>`;
   document.querySelectorAll(".admin-only").forEach((n) => n.classList.toggle("hidden", S.user.role !== "admin"));
   { const ok = S.user.role === "admin" ? null : userTabs(); document.querySelectorAll("#tabbar .tab:not(.admin-only)").forEach((n) => n.classList.toggle("hidden", !!ok && ok.indexOf(n.dataset.tab) < 0)); } /* v669: 일반 계정 메뉴 (설정에서 고름) */
-  document.body.classList.toggle("is-admin", S.user.role === "admin"); /* v603: 요약 보고용 버튼(.adm-rpt)은 관리자만 */
+  document.body.classList.toggle("is-admin", S.user.role === "admin"); setTimeout(()=>{try{tbWrapSync();}catch(e){}},50); /* v603: 요약 보고용 버튼(.adm-rpt)은 관리자만 */
   if(!document.getElementById("admRptCss")){const st=document.createElement("style");st.id="admRptCss";st.textContent="body:not(.is-admin) .adm-rpt{display:none!important}";document.head.appendChild(st);}
   // 패널 초기화
   document.getElementById("main").innerHTML = `
