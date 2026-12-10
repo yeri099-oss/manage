@@ -577,7 +577,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v729</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v730</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -18836,7 +18836,7 @@ async function ptxBuild(file){
     emps.forEach(x=>{if(!before.has(ptxN(x.name)))ent.push({name:x.name,memo:"입사"});});
     Q.forEach(q=>ent.push({name:q.name,memo:"퇴사",leave:quitDot(q.date),note:q.note||"",quit:1}));
     prevNames.forEach(n=>{const k=ptxN(n);if(!now.has(k)&&!gone.has(k)&&!qDone.has(k))ent.push({name:n.replace(/\s*\d+월$/,""),memo:"퇴사"});});
-    if(Q.length)notes.push("퇴사자 등록: "+Q.map(q=>q.name+" "+quitDot(q.date)+(q.file?"":" (⚠ 사직서 파일 없음)")).join(", ")+" — 입사및퇴사에 넣었어요");
+    if(Q.length)notes.push("퇴사자 등록: "+Q.map(q=>q.name+" "+quitDot(q.date)).join(", ")+" — 입사및퇴사에 넣었어요");
     const s3={};for(const L of["A","B","C","D","E","F","G","H"])s3[L]=T.sOf(L+"3");
     for(let r=3;r<=endR;r++)for(const L of["B","C","D","E","F","G","H"])T.setCell(L+r,null,s3[L]);
     ent.forEach((e,i)=>{const r=3+i;if(r>endR){notes.push("입사및퇴사: 줄이 모자라 "+e.name+" 님은 직접 적어주세요");return;}
@@ -18954,13 +18954,9 @@ window.payTaxGo=async function(which){
       out.push(`<div style="margin:6px 0"><b>✅ ${esc(R.name)}</b> <span class="unit">상용직 ${R.n}명 · 일용직 ${R.h}명</span>${R.notes.length?`<ul style="margin:4px 0 0 18px;font-size:12.5px;color:#92400e">${R.notes.map(n=>`<li>${esc(n)}</li>`).join("")}</ul>`:""}</div>`);
     }catch(e){console.error(e);out.push(`<div style="color:#b91c1c">⚠ ${lb}: ${esc(e.message||String(e))}</div>`);}
   }
-  /* v728: 이번 달 퇴사자 사직서도 같이 받기 */
+  /* v728: 이번 달 퇴사자 */
   const QL=quitOfMonth(cur);
-  if(QL.length){
-    const R=which?{n:0,miss:[]}:await quitDownload(QL);
-    out.push(`<div style="margin:6px 0;padding:6px 10px;background:#fef3c7;border-radius:8px">🚪 <b>이번 달 퇴사자</b>: ${QL.map(q=>esc(q.name)+" "+esc(quitDot(q.date))).join(", ")} — 입사및퇴사 시트에 넣었어요.
-      ${which?`<button class="btn btn-sm" onclick="quitDownloadMonth()">📎 사직서 받기</button>`:R.n?`📎 사직서 ${R.n}개도 받았어요 — 메일에 같이 첨부하세요.`:""}${R.miss.length?` <span style="color:#b91c1c">⚠ 사직서 파일 없음: ${R.miss.map(esc).join(", ")}</span>`:""}</div>`);
-  }
+  if(QL.length)out.push(`<div style="margin:6px 0;padding:6px 10px;background:#fef3c7;border-radius:8px">🚪 <b>이번 달 퇴사자</b>: ${QL.map(q=>esc(q.name)+" "+esc(quitDot(q.date))).join(", ")} — 입사및퇴사 시트에 넣었어요.</div>`);
   const box=document.getElementById("payTaxOut");if(box)box.innerHTML=out.join("");
 };
 window.payTaxInfoEdit=function(k,f,v){S.data.payTax=S.data.payTax||{byName:{}};S.data.payTax.byName=S.data.payTax.byName||{};const c=S.data.payTax.byName[k]||{};const t=String(v||"").trim();if(t)c[f]=t;else delete c[f];S.data.payTax.byName[k]=c;payTaxSaveCfg();};
@@ -18994,9 +18990,8 @@ function payTaxBody(){
     <div style="margin-top:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="btn btn-sm" style="cursor:pointer">📂 보낸 최종 파일 올리기 (고친 내용을 다음 달 틀로 · 주민번호·주소 등 기억)<input type="file" accept=".xlsx" multiple style="display:none" onchange="payTaxTplPick(this)"></label></div>
   </div>`+(typeof ptxCrossHtml==="function"?ptxCrossHtml():"");
 }
-/* ===== v728: 퇴사자 · 사직서 — 사직서를 받으면 이름·퇴사일·사직서 파일을 등록해 두면
-   퇴사일이 속한 달의 세무사무실 급여자료 '입사및퇴사' 시트에 자동으로 들어가고, 자료 받을 때 사직서 파일도 같이 받아요
-   저장: payMonthly / quitList = {rows:[{id,name,date(YYYY-MM-DD),biz(""|mi|ep),note,file:{name,type,size}}]} · quitFile_{id} = {name,type,b64} ===== */
+/* ===== v728·v730: 퇴사자 — 사직서를 받으면 이름·퇴사일을 등록해 두면 퇴사일이 속한 달의 세무사무실 급여자료 '입사및퇴사' 시트에 자동으로 들어가요
+   (v730: 사직서 파일 저장은 뺌) 저장: payMonthly / quitList = {rows:[{id,name,date(YYYY-MM-DD),biz(""|mi|ep),note}]} ===== */
 function quitDoc(){S.data.payQuit=S.data.payQuit||{rows:[]};S.data.payQuit.rows=S.data.payQuit.rows||[];return S.data.payQuit;}
 async function quitSave(){
   if(IS_DEMO)return;
@@ -19006,78 +19001,19 @@ async function quitSave(){
 function quitYm(r){const m=String((r&&r.date)||"").match(/^(\d{4})-(\d{2})/);return m?m[1].slice(2)+m[2]:"";}
 function quitOfMonth(k){k=k||pachKey();return quitDoc().rows.filter(r=>quitYm(r)===k);}
 function quitDot(d){const m=String(d||"").match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[1]+"-"+m[2]+"-"+m[3]:String(d||"");}
-/* 사직서 파일 → base64 (사진은 줄여서 저장, PDF 등은 그대로 · 한 파일 약 650KB까지) */
-async function quitFileB64(f){
-  const LIM=900000;
-  if(/^image\//.test(f.type)&&!/gif|svg/.test(f.type)){
-    const url=URL.createObjectURL(f);
-    try{
-      const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error("사진을 읽지 못했어요"));i.src=url;});
-      for(const [mx,q] of [[2000,0.85],[1600,0.8],[1300,0.75],[1000,0.7]]){
-        const s=Math.min(1,mx/Math.max(img.naturalWidth,img.naturalHeight));
-        const c=document.createElement("canvas");c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);
-        const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);
-        const b64=c.toDataURL("image/jpeg",q).split(",")[1];
-        if(b64.length<=LIM)return {b64,type:"image/jpeg",name:f.name.replace(/\.[^.]+$/,"")+".jpg"};
-      }
-      throw new Error("사진이 너무 커요");
-    }finally{URL.revokeObjectURL(url);}
-  }
-  const b64=ptxB64(new Uint8Array(await f.arrayBuffer()));
-  if(b64.length>LIM)throw new Error("파일이 너무 커요 (약 650KB까지) — 사진으로 찍어 올리거나 PDF 크기를 줄여주세요");
-  return {b64,type:f.type||"application/octet-stream",name:f.name};
-}
-async function quitFilePut(id,f){
-  const o=await quitFileB64(f);
-  if(!IS_DEMO)await fsCol("payMonthly").doc("quitFile_"+id).set(o);
-  window.__quitFiles=window.__quitFiles||{};window.__quitFiles[id]=o;
-  return {name:o.name,type:o.type,size:Math.round(o.b64.length*3/4)};
-}
-async function quitFileGet(id){
-  window.__quitFiles=window.__quitFiles||{};
-  if(window.__quitFiles[id])return window.__quitFiles[id];
-  if(IS_DEMO)return null;
-  const d=await fsCol("payMonthly").doc("quitFile_"+id).get();
-  const o=d&&d.exists?d.data():null;if(o)window.__quitFiles[id]=o;return o;
-}
-function quitBlob(o){return new Blob([ptxU8(o.b64)],{type:o.type||"application/octet-stream"});}
-function quitDlName(r,o){const ext=((o&&o.name)||"").match(/\.[A-Za-z0-9]+$/);return "사직서_"+String(r.name||"").replace(/\s+/g,"")+"_"+quitYm(r)+(ext?ext[0]:"");}
-window.quitView=async function(id){
-  const r=quitDoc().rows.find(x=>x.id===id);if(!r)return;
-  const w=window.open("","_blank");
-  try{const o=await quitFileGet(id);if(!o)throw new Error("파일을 찾지 못했어요");const u=URL.createObjectURL(quitBlob(o));if(w)w.location.href=u;else window.open(u,"_blank");setTimeout(()=>URL.revokeObjectURL(u),60000);}
-  catch(e){if(w)w.close();toast(e.message||String(e),true);}
-};
-async function quitDownload(list){
-  let n=0;const miss=[];
-  for(const r of list){
-    if(!r.file){miss.push(r.name);continue;}
-    try{const o=await quitFileGet(r.id);if(!o){miss.push(r.name);continue;}
-      const a=document.createElement("a");a.href=URL.createObjectURL(quitBlob(o));a.download=quitDlName(r,o);document.body.appendChild(a);a.click();
-      setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);n++;await new Promise(ok=>setTimeout(ok,350));}
-    catch(e){console.error(e);miss.push(r.name);}
-  }
-  return {n,miss};
-}
-window.quitDownloadMonth=async function(){
-  const L=quitOfMonth();if(!L.length){toast("이번 달 퇴사자가 없어요");return;}
-  const R=await quitDownload(L);toast(R.n?`사직서 ${R.n}개 받았어요${R.miss.length?" · 파일 없음: "+R.miss.join(", "):""}`:"사직서 파일이 없어요: "+R.miss.join(", "),!R.n);
-};
 window.quitAdd=async function(){
   const g=id=>document.getElementById(id);
   const name=String((g("quitName")||{}).value||"").trim(),date=String((g("quitDate")||{}).value||"").trim();
   const biz=(g("quitBiz")||{}).value||"",note=String((g("quitNote")||{}).value||"").trim();
-  const f=g("quitFile")&&g("quitFile").files&&g("quitFile").files[0];
   if(!name){toast("이름을 적어주세요",true);return;}
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){toast("퇴사일을 골라주세요",true);return;}
   const r={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,date,biz,note,at:Date.now()};
   const btn=g("quitAddBtn");if(btn){btn.disabled=true;btn.textContent="저장 중…";}
   try{
-    if(f)r.file=await quitFilePut(r.id,f);
     quitDoc().rows.push(r);quitDoc().rows.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
     await quitSave();
     try{payTaxInfoEdit(name.replace(/\s+/g,""),"leave",date);}catch(e){}
-    toast(`${name} 님 퇴사 등록 (${quitYm(r).slice(0,2)}년 ${+quitYm(r).slice(2)}월 세무사무실 자료에 들어가요)${f?"":" · 사직서 파일은 나중에 올려도 돼요"}`);
+    toast(`${name} 님 퇴사 등록 (${quitYm(r).slice(0,2)}년 ${+quitYm(r).slice(2)}월 세무사무실 자료에 들어가요)`);
   }catch(e){console.error(e);toast(e.message||String(e),true);if(btn){btn.disabled=false;btn.textContent="등록";}return;}
   window.__quitPre="";renderPay();
 };
@@ -19088,17 +19024,11 @@ window.quitEdit=async function(id,f,v){
   if((f==="date"||f==="name")&&r.name&&r.date){try{payTaxInfoEdit(r.name.replace(/\s+/g,""),"leave",r.date);}catch(e){}}
   await quitSave();if(f==="date"||f==="biz")renderPay();
 };
-window.quitFilePick=async function(id,inp){
-  const f=inp.files&&inp.files[0];inp.value="";if(!f)return;
-  const r=quitDoc().rows.find(x=>x.id===id);if(!r)return;
-  try{r.file=await quitFilePut(id,f);await quitSave();toast(r.name+" 님 사직서를 저장했어요");renderPay();}
-  catch(e){console.error(e);toast(e.message||String(e),true);}
-};
 window.quitDel=async function(id){
   const D=quitDoc(),i=D.rows.findIndex(x=>x.id===id);if(i<0)return;
-  if(!confirm(D.rows[i].name+" 님 퇴사 등록(사직서 포함)을 지울까요?"))return;
+  if(!confirm(D.rows[i].name+" 님 퇴사 등록을 지울까요?"))return;
   const had=!!D.rows[i].file;D.rows.splice(i,1);await quitSave();
-  if(had&&!IS_DEMO){try{await fsCol("payMonthly").doc("quitFile_"+id).delete();}catch(e){console.warn(e);}}
+  if(had&&!IS_DEMO){try{await fsCol("payMonthly").doc("quitFile_"+id).delete();}catch(e){console.warn(e);}} /* v728에 올렸던 파일 정리 */
   renderPay();
 };
 window.quitPrefill=function(nm){window.__quitPre=nm;renderPay();setTimeout(()=>{const d=document.getElementById("quitDate");if(d){d.scrollIntoView({block:"center"});d.focus();}},60);};
@@ -19118,25 +19048,21 @@ function quitCardHtml(){
   const row=r=>`<tr><td class="l"><input style="${inS};width:90px" value="${esc(r.name)}" onchange="quitEdit('${r.id}','name',this.value)"></td>
     <td><input type="date" style="${inS}" value="${esc(r.date)}" onchange="quitEdit('${r.id}','date',this.value)"></td>
     <td>${bizSel(r.biz,`onchange="quitEdit('${r.id}','biz',this.value)"`)}</td>
-    <td class="l">${r.file?`<a href="#" onclick="event.preventDefault();quitView('${r.id}')">📄 ${esc(r.file.name)}</a>`:`<span style="color:#b91c1c;font-weight:700">⚠ 사직서 없음</span>`}
-      <label class="btn btn-sm" style="cursor:pointer;margin-left:6px">${r.file?"바꾸기":"📎 올리기"}<input type="file" accept="image/*,.pdf,.hwp,.hwpx,.doc,.docx" style="display:none" onchange="quitFilePick('${r.id}',this)"></label></td>
     <td><input style="${inS};width:160px" value="${esc(r.note||"")}" placeholder="비고 (세무사무실 자료에 들어감)" onchange="quitEdit('${r.id}','note',this.value)"></td>
     <td><a href="#" class="fi-del" onclick="event.preventDefault();quitDel('${r.id}')">삭제</a></td></tr>`;
-  const tbl=(L,empty)=>L.length?`<div class="table-wrap"><table class="rpt" data-nosort style="font-size:12.5px;width:auto;margin:0"><thead><tr><th class="l">이름</th><th>퇴사일</th><th>사업장</th><th class="l">사직서</th><th>비고</th><th></th></tr></thead><tbody>${L.map(row).join("")}</tbody></table></div>`:`<div class="hint" style="margin:4px 0">${empty}</div>`;
+  const tbl=(L,empty)=>L.length?`<div class="table-wrap"><table class="rpt" data-nosort style="font-size:12.5px;width:auto;margin:0"><thead><tr><th class="l">이름</th><th>퇴사일</th><th>사업장</th><th>비고</th><th></th></tr></thead><tbody>${L.map(row).join("")}</tbody></table></div>`:`<div class="hint" style="margin:4px 0">${empty}</div>`;
   const cur=D.rows.filter(r=>quitYm(r)===k),next=D.rows.filter(r=>quitYm(r)>k),past=D.rows.filter(r=>quitYm(r)&&quitYm(r)<k).reverse();
   const pre=window.__quitPre||"";
-  return `<div class="card" id="quitCard"><div class="card-title">🚪 퇴사자 · 사직서 <span class="unit">사직서를 받으면 바로 등록 → 퇴사일이 속한 달의 세무사무실 급여자료(입사및퇴사)에 자동으로 들어가고, 자료 받을 때 사직서 파일도 같이 받아져요</span></div>
+  return `<div class="card" id="quitCard"><div class="card-title">🚪 퇴사자 <span class="unit">사직서를 받으면 바로 등록 → 퇴사일이 속한 달의 세무사무실 급여자료(입사및퇴사)에 자동으로 들어가요</span></div>
     ${hid.length?`<div style="margin:8px 0;padding:8px 12px;background:#fef3c7;border:1px solid #fcd34d;border-radius:8px;font-size:13px">⚠ 상용직급여에서 뺀(퇴사) 직원인데 퇴사 등록이 안 됐어요: ${hid.map(n=>`<button class="btn btn-sm" style="margin-left:4px" onclick="quitPrefill('${esc(n).replace(/'/g,"\\'")}')">${esc(n)} 등록</button>`).join("")}</div>`:""}
     <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0;padding:10px;background:#f8fafc;border-radius:8px">
       <input id="quitName" style="${inS};width:100px" placeholder="이름" value="${esc(pre)}">
       <input id="quitDate" type="date" style="${inS}" title="퇴사일 (마지막 근무일)">
       <select id="quitBiz" style="${inS}" title="사업장 — 자동이면 급여자료 틀에 있던 사업장으로">${[["","사업장 자동"],["mi","꽃밥이야기"],["ep","꽃밥에피다"]].map(([a,b])=>`<option value="${a}">${b}</option>`).join("")}</select>
       <input id="quitNote" style="${inS};width:150px" placeholder="비고 (선택)">
-      <label class="btn btn-sm" style="cursor:pointer">📎 사직서 파일<input id="quitFile" type="file" accept="image/*,.pdf,.hwp,.hwpx,.doc,.docx" style="display:none" onchange="const s=document.getElementById('quitFileNm');if(s)s.textContent=this.files[0]?this.files[0].name:''"></label>
-      <span id="quitFileNm" class="unit"></span>
       <button id="quitAddBtn" class="btn btn-primary btn-sm" onclick="quitAdd()">등록</button>
     </div>
-    <div style="font-weight:700;margin:10px 0 4px">${ym?ym.y+"년 "+ym.m+"월":"이번 달"} 퇴사 (${cur.length}명) ${cur.some(r=>r.file)?`<button class="btn btn-sm" style="margin-left:6px" onclick="quitDownloadMonth()">📎 사직서 받기</button>`:""}</div>
+    <div style="font-weight:700;margin:10px 0 4px">${ym?ym.y+"년 "+ym.m+"월":"이번 달"} 퇴사 (${cur.length}명)</div>
     ${tbl(cur,"이번 달 퇴사자는 없어요.")}
     ${next.length?`<div style="font-weight:700;margin:10px 0 4px">다음 달 이후 퇴사 예정 (${next.length}명)</div>${tbl(next,"")}`:""}
     ${past.length?`<details style="margin-top:8px"><summary style="cursor:pointer;font-size:13px">지난 퇴사자 (${past.length}명)</summary>${tbl(past,"")}</details>`:""}
