@@ -546,7 +546,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v721</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v722</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -16875,8 +16875,8 @@ function btaxKeepTop(){const st=document.getElementById("btaxStick"),L=document.
 function btaxFind(r){const H=btaxStore()[r._id];return H?H.rows.indexOf(r):-1;}
 function btaxRowById(id,i){const H=btaxStore()[id];return H&&H.rows[i];}
 window.btaxOk=function(id,i,on){const r=btaxRowById(id,i);if(!r)return;if(on)r.ok=1;else delete r.ok;
-  if(on&&!r.dp&&typeof btaxDeptMap==="function"){const rec=btaxDeptMap()[id.split("_")[0]+"|"+btaxBkey(r.b)];if(rec&&!btaxSplitOf(r))r.dp=rec;} /* v718: 추천 사업장으로 자동 체크 */
-  if(on&&!r.ac&&typeof btaxAcMap==="function"){const rec=btaxAcMap()[id.split("_")[0]+"|"+btaxBkey(r.b)];if(rec)r.ac=rec;}window.__btax.dirty[id]=1;btaxSave();
+  if(on&&!r.dp&&typeof btaxDeptMap==="function"){const rec=btaxRec(btaxDeptMap(),id.split("_")[0],r.b,r.t);if(rec&&!btaxSplitOf(r))r.dp=rec;} /* v718: 추천 사업장으로 자동 체크 */
+  if(on&&!r.ac&&typeof btaxAcMap==="function"){const rec=btaxRec(btaxAcMap(),id.split("_")[0],r.b,r.t);if(rec)r.ac=rec;}window.__btax.dirty[id]=1;btaxSave();
   /* v714: 입력함 체크하면 검색어를 비우고 검색창에 커서 — 바로 다음 거래처를 칠 수 있게 */
   const u=window.__btax.ui;if(on&&u.q){u.q="";const q=document.getElementById("btaxQ");if(q){q.value="";q.focus();}}
   btaxList();if(on)btaxKeepTop();};
@@ -16906,10 +16906,16 @@ function btaxFiltered(withQ){
   return R;
 }
 /* v716: 거래처별 '부서로 나눠 적기' 규칙 (예: 북촌 임대료 → 꽃밥마켓 4,700,000 + 보자기꽃밥 2,700,000) — 사업자번호마다 한 번 정하면 매달 계산서에 적용 */
-function btaxSplits(){const B=bd();B.htsSplit=B.htsSplit||{};return B.htsSplit;}
+function btaxSplits(){const B=bd();B.htsSplit=B.htsSplit||{};const M=B.htsSplit;
+  /* v722: 나누기 규칙은 세금계산서/계산서 따로 (예: 에덴 임대료=세금계산서만 나눔, 수도세=계산서는 안 나눔) — 예전 규칙은 세금계산서용으로 옮김 */
+  let mv=0;Object.keys(M).forEach(k=>{if(k.indexOf(":")<0){if(!M["T:"+k])M["T:"+k]=M[k];delete M[k];mv=1;}});if(mv&&typeof btaxSplitSave==="function")setTimeout(btaxSplitSave,0);return M;}
+function btaxSplitKey(r){return (r.t||"T")+":"+btaxBkey(r.b);}
+/* 사업장·계정 추천: 같은 사업자라도 세금계산서/계산서 따로 기억 (없으면 사업자 전체 기록) */
+function btaxRec(M,co,b,t){const k=co+"|"+btaxBkey(b);return M[k+"|"+t]||M[k];}
+function btaxRecSet(M,co,b,t,v){const k=co+"|"+btaxBkey(b);M[k+"|"+t]=v;M[k]=v;}
 function btaxBkey(b){return String(b||"").replace(/\D/g,"");}
 function btaxSplitOf(r){
-  const L=btaxSplits()[btaxBkey(r.b)];if(!L||L.length<2)return null;
+  const L=btaxSplits()[btaxSplitKey(r)];if(!L||L.length<2)return null;
   const W=L.map(x=>Number(x.w)||0),sw=W.reduce((a,b)=>a+b,0);if(!sw)return null;
   const exact=sw===r.g;let gl=r.g,vl=r.v;
   return L.map((x,k)=>{const last=k===L.length-1;
@@ -16921,8 +16927,8 @@ function btaxSplitSave(){
   if(IS_DEMO)return;clearTimeout(window.__btax.st);
   window.__btax.st=setTimeout(async()=>{try{await fsCol("buy").doc("htsSplit").set({map:JSON.parse(JSON.stringify(btaxSplits())),savedAt:Date.now()});}catch(e){console.error(e);toast("나눠 적기 저장 실패",true);}},400);
 }
-window.btaxSplitOpen=function(b,g){
-  const k=btaxBkey(b),cur=btaxSplits()[k];
+window.btaxSplitOpen=function(b,g,t){
+  const k=(t||"T")+":"+btaxBkey(b),cur=btaxSplits()[k];
   window.__btax.splitEd={k,g,rows:cur?cur.map(x=>({dept:x.dept,w:x.w})):[{dept:"꽃밥마켓",w:Math.round(g/2)},{dept:"보자기꽃밥",w:g-Math.round(g/2)}]};btaxList();
 };
 window.btaxSplitIn=function(j,f,v){const E=window.__btax.splitEd;if(!E||!E.rows[j])return;E.rows[j][f]=f==="w"?btaxNum(v):String(v).trim();
@@ -16944,10 +16950,10 @@ function btaxDeptSave(){if(IS_DEMO)return;clearTimeout(window.__btax.dt);
   window.__btax.dt=setTimeout(async()=>{try{await fsCol("buy").doc("htsDept").set({map:JSON.parse(JSON.stringify(btaxDeptMap())),savedAt:Date.now()});}catch(e){console.error(e);toast("사업장 기억 저장 실패",true);}},400);}
 window.btaxDept=function(id,i,dp){const r=btaxRowById(id,i);if(!r)return;
   if(dp==="__new"){dp=prompt("사업장(부서) 이름을 적어주세요 (이카운트 부서명과 같게)","");if(!dp)return;dp=dp.trim();if(!dp)return;}
-  if(r.dp===dp)delete r.dp;else{r.dp=dp;r._co=id.split("_")[0];btaxDeptMap()[btaxDeptKey(r)]=dp;btaxDeptSave();}
+  if(r.dp===dp)delete r.dp;else{r.dp=dp;r._co=id.split("_")[0];btaxRecSet(btaxDeptMap(),r._co,r.b,r.t,dp);btaxDeptSave();}
   window.__btax.dirty[id]=1;btaxSave();btaxList();};
 function btaxDeptHtml(r,i){
-  const rec=btaxDeptMap()[btaxDeptKey(r)];const opts=btaxDeptOpts(r._co);if(rec&&!opts.includes(rec))opts.push(rec);
+  const rec=btaxRec(btaxDeptMap(),r._co,r.b,r.t);const opts=btaxDeptOpts(r._co);if(rec&&!opts.includes(rec))opts.push(rec);
   return `<div class="btc-row btc-dprow"><span class="btc-lb">사업장</span><div class="btc-dps">${opts.map(o=>{const on=r.dp===o,sug=!r.dp&&rec===o;
     return `<button class="btc-dp${on?" on":""}${sug?" sug":""}" onclick="btaxDept('${r._id}',${i},'${esc(o).replace(/'/g,"\\'")}')">${on?"✓ ":""}${esc(o)}${sug?' <small>추천</small>':""}</button>`;}).join("")}<button class="btc-dp add" onclick="btaxDept('${r._id}',${i},'__new')">＋</button>
     ${!r.dp&&rec?`<span class="btc-dpn">지난번에 ${esc(rec)}(으)로 잡았어요</span>`:""}</div></div>`;
@@ -16963,10 +16969,10 @@ function btaxAcParse(t){const m=String(t||"").trim().match(/^(\d+)\s*(.*)$/);ret
 window.btaxAc=function(id,i,v){const r=btaxRowById(id,i);if(!r)return;
   if(v==="__new"){const a=btaxAcParse(prompt("매입계정 코드와 이름 (예: 8399 판매수수료(판))",""));if(!a)return;
     const b=btaxAcParse(prompt("출금계좌 코드와 이름 (예: 1089 외상매출금 / 2519 외상매입금)","2519 외상매입금"));if(!b)return;v=[a[0],a[1],b[0],b[1]].join("|");}
-  if(r.ac===v)delete r.ac;else{r.ac=v;btaxAcMap()[id.split("_")[0]+"|"+btaxBkey(r.b)]=v;btaxAcSave();}
+  if(r.ac===v)delete r.ac;else{r.ac=v;btaxRecSet(btaxAcMap(),id.split("_")[0],r.b,r.t,v);btaxAcSave();}
   window.__btax.dirty[id]=1;btaxSave();btaxList();};
 function btaxAcHtml(r,i){
-  const rec=btaxAcMap()[r._co+"|"+btaxBkey(r.b)];const opts=btaxAcOpts(r._co);if(rec&&!opts.includes(rec))opts.push(rec);
+  const rec=btaxRec(btaxAcMap(),r._co,r.b,r.t);const opts=btaxAcOpts(r._co);if(rec&&!opts.includes(rec))opts.push(rec);
   const sh=v=>{const x=v.split("|");return x[1]+" · "+x[3];};
   const cur=r.ac||rec;const X=cur?cur.split("|"):null;
   const cp=(v,show)=>`<span class="cp" onclick="event.stopPropagation();btaxCopy('${esc(String(v)).replace(/'/g,"\\'")}')">${show}</span>`;
@@ -17155,16 +17161,16 @@ function btaxList(){
         <div class="btc-top"><span class="btc-date">${r.d} <small>(${dw})</small></span><span class="bdg ${r._co}">${BTAX_CO[r._co]}</span><span class="bdg ${r.t}">매입 ${BTAX_KIND[r.t]}</span>
           <label class="btc-ok"><input type="checkbox" ${r.ok?"checked":""} onchange="btaxOk('${r._id}',${i},this.checked)">${r.ok?"입력함":"이카운트 입력"}</label></div>
         <div class="btc-row"><span class="btc-lb">거래처</span><div style="min-width:0">${cp(r.n,esc(r.n)+ci,"btc-nm blk")}${cp(r.b.replace(/-/g,""),esc(r.b)+ci,"btc-bn")}</div></div>
-        ${(()=>{const E=window.__btax.splitEd,k=btaxBkey(r.b);
-          if(E&&E.k===k&&E.g===r.g)return `<div class="btc-sped"><div style="font-size:12.5px;font-weight:700;margin-bottom:4px">부서별로 나눠 적기 <span style="font-weight:400;color:#888">— 이 거래처(${esc(r.b)}) 계산서는 앞으로 매번 이렇게 나눠 보여요</span></div>
+        ${(()=>{const E=window.__btax.splitEd,k=btaxSplitKey(r);
+          if(E&&E.k===k&&E.g===r.g)return `<div class="btc-sped"><div style="font-size:12.5px;font-weight:700;margin-bottom:4px">부서별로 나눠 적기 <span style="font-weight:400;color:#888">— 이 거래처(${esc(r.b)})의 <b>${BTAX_KIND[r.t]}</b>만 앞으로 매번 이렇게 나눠 보여요</span></div>
             ${E.rows.map((x,j)=>`<div class="btc-spr"><input value="${esc(x.dept)}" placeholder="부서명 (예: 꽃밥마켓)" autocomplete="off" oninput="btaxSplitIn(${j},'dept',this.value)"><input class="w" inputmode="numeric" value="${x.w?fmt(x.w):""}" placeholder="공급가액 또는 비율" autocomplete="off" oninput="btaxSplitIn(${j},'w',this.value)" onchange="this.value=this.value?fmt(btaxNum(this.value)):''">${E.rows.length>2?`<button class="btn btn-sm btn-ghost" onclick="btaxSplitRow(0,${j})">×</button>`:""}</div>`).join("")}
             <div id="btaxSpSum" class="footnote" style="margin:4px 0">${(()=>{const t=E.rows.reduce((a,x)=>a+(Number(x.w)||0),0);return t===E.g?`합 ${fmt(t)} = 공급가액 ✓`:`합 ${fmt(t)} — 공급가액(${fmt(E.g)})과 달라서 <b>비율</b>로 나눠요`;})()}</div>
             <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-sm btn-primary" onclick="btaxSplitDone(1)">저장</button><button class="btn btn-sm" onclick="btaxSplitRow(1)">＋ 부서 추가</button><button class="btn btn-sm" onclick="btaxSplitDone(0)">취소</button>${btaxSplits()[k]?`<button class="btn btn-sm btn-danger" style="margin-left:auto" onclick="btaxSplitDone(-1)">나누기 없애기</button>`:""}</div></div>`;
           const P=btaxSplitOf(r);
           const whole=`<div class="btc-amt"><div class="${r.g<0?"neg":""}">${cp(r.g,`<span>공급가액</span><b>${fmt(r.g)}</b>`,"blk")}</div><div class="${r.v<0?"neg":""}">${cp(r.v,`<span>부가세</span><b>${fmt(r.v)}</b>`,"blk")}</div><div class="sum ${r.s<0?"neg":""}">${cp(r.s,`<span>합계</span><b>${fmt(r.s)}</b>`,"blk")}</div></div>`;
-          if(!P)return whole+`<div style="text-align:right;margin:-2px 0 2px"><span class="btc-splk" onclick="btaxSplitOpen('${esc(r.b)}',${r.g})">부서별로 나눠 적기</span></div>`;
+          if(!P)return whole+`<div style="text-align:right;margin:-2px 0 2px"><span class="btc-splk" onclick="btaxSplitOpen('${esc(r.b)}',${r.g},'${r.t}')">부서별로 나눠 적기</span></div>`;
           return `<div class="btc-split">${P.map(x=>`<div class="btc-spl"><div class="dp">${cp(x.dept,esc(x.dept))}</div><div class="a">${cp(x.g,`<span>공급가액</span><b>${fmt(x.g)}</b>`,"blk")}</div><div class="a">${cp(x.v,`<span>부가세</span><b>${fmt(x.v)}</b>`,"blk")}</div><div class="a sm">${cp(x.s,`<span>합계</span><b>${fmt(x.s)}</b>`,"blk")}</div></div>`).join("")}
-            <div class="btc-spt">계산서 전체 ${fmt(r.g)} + ${fmt(r.v)} = ${fmt(r.s)} <span class="btc-splk" onclick="btaxSplitOpen('${esc(r.b)}',${r.g})">나누기 수정</span></div></div>`;})()}
+            <div class="btc-spt">계산서 전체 ${fmt(r.g)} + ${fmt(r.v)} = ${fmt(r.s)} <span class="btc-splk" onclick="btaxSplitOpen('${esc(r.b)}',${r.g},'${r.t}')">나누기 수정</span></div></div>`;})()}
         ${btaxSplitOf(r)?"":btaxDeptHtml(r,i)}
         ${btaxAcHtml(r,i)}
         <div class="btc-row"><span class="btc-lb">적요(품목)</span><div class="btc-it">${cp(r.i,esc(r.i||"-")+ci)}${sub?`<small>${esc(sub)}</small>`:""}</div></div>
