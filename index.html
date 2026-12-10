@@ -577,7 +577,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v734</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v735</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -9910,7 +9910,7 @@ function payHolCompactAuto(hd,em){
     const cfg0=byT[n0];
     { /* v734: 시급 칸(D) = 일급·수당 정리표의 적용시급 (월급제는 이번 달 월급여액 ÷ 월환산시간) — 정리표에 있는 사람만, 직접 고친 칸은 그대로 */
       const wr=typeof payWageFind==="function"?payWageFind(n0):null;
-      if(wr){const vvD=payMkVal(hd,P.edits["휴일근무수당"]||{});const mwD=Math.round(Number(vvD("C"+r))||0)||Number(wr.mon)||0;
+      if(wr){const vvD=payMkVal(hd,P.edits["휴일근무수당"]||{});const mwD=Math.max(Math.round(Number(vvD("C"+r))||0),Number(wr.mon)||0); /* v735: 중도 입·퇴사로 줄어든 달은 정리표 월급 기준 */
         const cD=payWageCalc(wr.mon?{mon:mwD,wh:wr.wh,wd:wr.wd}:wr);
         if(cD&&cD.I){const E9=(P.edits["휴일근무수당"]=P.edits["휴일근무수당"]||{}),A9=((P.autoSet=P.autoSet||{})["휴일근무수당"]=(P.autoSet["휴일근무수당"]||{}));
           if(E9["D"+r]===undefined||A9["D"+r]){E9["D"+r]=cD.I;A9["D"+r]=1;}}}
@@ -9974,7 +9974,7 @@ function payHolRates(cfg,mw,hr,oh,nm){
   const row=nm?payWageFind(nm):null;
   const otOld=((((window.__pay||{}).edits||{})["__otm"])==="old");
   if(hm==="m"&&mw>0){
-    const c=payWageCalc({mon:mw,wh:(row&&row.wh)||45,wd:row&&row.wd});
+    const c=payWageCalc({mon:Math.max(mw,(row&&Number(row.mon))||0),wh:(row&&row.wh)||45,wd:row&&row.wd}); /* v735: 줄어든 달(중도 입·퇴사)은 정리표 월급 기준 */
     const h=Number(oh)>0?Number(oh):(row&&c&&c.K?c.K:8),base=Math.min(h,8),over=Math.max(h-8,0);
     return {hol:c.O,ot:otOld?Math.round(mw/241.6*(base*1.2+over*1.5)):Math.round(c.I*1.5*h)};
   }
@@ -12675,7 +12675,7 @@ function renderPay(){
           const pct=cell&&payIsPct(ST,cell.s);
           const fv=(x)=>pct&&x!==""&&x!=null&&!isNaN(Number(x))&&String(x)!==""?(Math.round(Number(x)*10000)/100)+"%":payFmtCell(x);
           const edObjF=(edits[ref]&&typeof edits[ref]==="object"&&edits[ref].f)?edits[ref].f:"";
-          if(((cell&&typeof cell.f==="string")||edObjF)&&!(isHol&&holHide.payCols&&holHide.payCols.has(c))){
+          if(((cell&&typeof cell.f==="string")||edObjF)&&!(isHol&&holHide.payCols&&holHide.payCols.has(c))&&!(sh.name==="휴일근무수당"&&!edObjF&&edits[ref]!==undefined)){ /* v735: 휴일 시트 수식 칸도 앱이 채운 값이면 초록 테두리 */
             tds+=`<td class="fx"${span} style="${scss}" title="=${esc(edObjF||(cell?cell.f:""))}">${Math.round(val(ref)*100)===0?'<span style="color:#b9b7ad">-</span>':fv(val(ref))}</td>`;
           }else if(cell&&typeof cell.f==="string"){
             /* 휴일 수당 칸: 수식이지만 금액 직접 입력 가능 (지우면 수식 복원) */
