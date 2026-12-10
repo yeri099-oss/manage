@@ -577,7 +577,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v736</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v737</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -7701,9 +7701,10 @@ function payAutoFill(){
           if(!emp)continue;
           const hcp=payHolIsCompact(hd); /* v453: 새 모양은 계(K) = 휴일 + 초과 */
           const ot=hcp?Math.round(Number(hv("J"+r))||0):Number(((P.edits||{})["__ot"]||{})[String(emp.r)]||0);
-          const hol=hcp?Math.round(hv(tcol+r))-ot:Math.round(hv(tcol+r));
+          const yc9=hcp&&tcol==="N"?Math.round(Number(hv("M"+r))||0):0; /* v737: 연차수당은 휴일수당이 아니라 품의 '제수당' 쪽 */
+          const hol=hcp?Math.round(hv(tcol+r))-ot-yc9:Math.round(hv(tcol+r));
           P.holOf[emp.r]=hol;
-          const v=hol+Math.round(ot);
+          const v=hol+Math.round(ot)+yc9;
           /* 업로드된 완성 파일 보호: 파일에 이미 제수당 값이 있고, 이 사람에 대해
              앱에서 새로 입력(휴일 시간·수당, 초과입력)하거나 이전에 자동으로 채운 적이 없으면 안 덮음 */
           const alwRef=em.cm.alw+emp.r;
@@ -8661,7 +8662,7 @@ function payCellEdit(el){
     return;
   }
   /* v454: 휴일근무수당(새 모양) 1일수당·일수 칸은 비우면 빈칸 (파일 값으로 되돌리지 않음) */
-  if(t===""&&shName==="휴일근무수당"&&/^[EFHI]\d+$/.test(ref)&&payHolIsCompact()){
+  if(t===""&&shName==="휴일근무수당"&&(/^[EFHI]\d+$/.test(ref)||(/^[KL]\d+$/.test(ref)&&payHolYc()))&&payHolIsCompact()){
     const P0=window.__pay,c0=(paySheetByName(shName)||{cells:{}}).cells[ref];
     if(c0&&c0.typ==="num"&&c0.v!==""){if((P0.autoSet||{})[shName])delete P0.autoSet[shName][ref];P0.edits=P0.edits||{};(P0.edits[shName]=P0.edits[shName]||{})[ref]="";}
     else if(((P0.edits||{})[shName]||{})[ref]!==undefined){delete P0.edits[shName][ref];if((P0.autoSet||{})[shName])delete P0.autoSet[shName][ref];}
@@ -9411,6 +9412,8 @@ async function payColsSync(){
     try{
       if(!P.wb.__gb){
         if(paySheetByName("휴일근무수당")){try{if(await payHolCompact())ch=true;}catch(e8){console.warn("휴일 새 모양",e8);}}
+        if(paySheetByName("휴일근무수당")){try{if(await payHolYcAdd())ch=true;}catch(e8){console.warn("연차수당 열",e8);}}
+        if(paySheetByName("휴일근무수당")){try{if(await payHolRelabel())ch=true;}catch(e8){console.warn("공휴일·주휴근무 이름",e8);}}
         if(paySheetByName("휴일근무수당")){try{if(await payHolTidy())ch=true;}catch(e8){console.warn("휴일/초과 제목",e8);}}
         if(paySheetByName("휴일근무수당")){try{if(await payHolSumSplit())ch=true;}catch(e8){console.warn("휴일 합계 열",e8);}}
         if(paySheetByName("휴일근무수당")){try{if(await payHolSumMerge())ch=true;}catch(e8){console.warn("휴일 합계 병합",e8);}}
@@ -9784,6 +9787,64 @@ function payHolHdr(sh){
   return {hdr,hEnd,tot,tx};
 }
 function payHolDaysText(){const d=((window.__pay.edits||{})["__holDays"])||[];return d.length?"휴일: "+d.join(", ")+"  ("+d.length+"일)":"";}
+/* v737: 연차수당 묶음(1일수당·일수·총수당) — K~M, 계·합계·비고는 N~P */
+function payHolYc(sh){sh=sh||paySheetByName("휴일근무수당");if(!sh)return false;const H=payHolHdr(sh);return !!(H&&H.tx("K"+H.hdr).replace(/\s+/g,"")==="연차수당");}
+function payHolCols(sh){return payHolYc(sh)?{yc:1,gye:"N",hap:"O",bigo:"P",last:16}:{yc:0,gye:"K",hap:"L",bigo:"M",last:13};}
+async function payHolYcAdd(){
+  const P=window.__pay;let sh=paySheetByName("휴일근무수당");if(!sh||!P.wb||!payHolIsCompact(sh)||payHolYc(sh))return false;
+  let H=payHolHdr(sh);if(!H||!H.tot||H.hEnd<=H.hdr)return false;
+  if(H.tx("K"+H.hdr).replace(/\s+/g,"")!=="계")return false;
+  for(let i=0;i<3;i++)await payInsertColBefore("휴일근무수당",11);
+  sh=paySheetByName("휴일근무수당");H=payHolHdr(sh);if(!H||!H.tot)return true;
+  const {hdr,hEnd,tot}=H;
+  const zip=await JSZip.loadAsync(P.wb.zipBuf.slice(0));const par=new DOMParser(),ser=new XMLSerializer();
+  const doc=par.parseFromString(await zip.file(sh.path).async("string"),"application/xml");
+  const T=ptxSheetTools(doc);
+  const R1=hEnd+1,R2=tot-1;
+  for(let r=hdr;r<=tot;r++){
+    const sH=T.sOf("H"+r),sI=T.sOf("I"+r),sJ=T.sOf("J"+r),sN=T.sOf("N"+r);
+    if(r===hdr){T.setCell("K"+r,"연차수당",sH);T.setCell("L"+r,"",sI);T.setCell("M"+r,"",sJ);}
+    else if(r<=hEnd){T.setCell("K"+r,r===hEnd?"1일수당":"",sH);T.setCell("L"+r,r===hEnd?"일수":"",sI);T.setCell("M"+r,r===hEnd?"총수당":"",sJ);}
+    else if(r<tot){T.setCell("K"+r,"",sH);T.setCell("L"+r,"",sI);T.setCell("M"+r,{f:`K${r}*L${r}`},sJ);
+      const nc=sh.cells["N"+r];if(nc&&typeof nc.f==="string"&&nc.f.replace(/\s+/g,"")===`G${r}+J${r}`)T.setCell("N"+r,{f:`G${r}+J${r}+M${r}`},sN);}
+    else{T.setCell("K"+r,"",sH);T.setCell("L"+r,{f:`SUM(L${R1}:L${R2})`},sI);T.setCell("M"+r,{f:`SUM(M${R1}:M${R2})`},sJ);}
+  }
+  const ml=[];
+  for(const m of [...doc.getElementsByTagName("mergeCell")]){const mm=/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(m.getAttribute("ref")||"");if(!mm){continue;}
+    const c1=payColIdx(mm[1]),c2=payColIdx(mm[3]),r1=+mm[2],r2=+mm[4];
+    if(c1>=11&&c1<=13&&r2>=hdr&&r1<=tot)continue; /* 새 칸(K~M)에 딸려 온 병합은 버림 */
+    if(c1<11&&c2>=11&&c2<16&&r2<hdr){ml.push(mm[1]+r1+":P"+r2);continue;} /* 제목·휴일 줄은 비고(P)까지 */
+    ml.push(m.getAttribute("ref"));}
+  ml.push(`K${hdr}:M${hdr}`);
+  T.setMerges([...new Set(ml)]);
+  const colsEl=doc.getElementsByTagName("cols")[0];
+  if(colsEl){
+    for(const co of [...colsEl.getElementsByTagName("col")]){const mn=+co.getAttribute("min"),mx=+co.getAttribute("max");if(mn>=11)colsEl.removeChild(co);else if(mx>=11)co.setAttribute("max","10");}
+    [11,7,12,12,12,28].forEach((w,i)=>{const n=doc.createElementNS(colsEl.namespaceURI,"col");n.setAttribute("min",String(11+i));n.setAttribute("max",String(11+i));n.setAttribute("width",String(w));n.setAttribute("customWidth","1");colsEl.appendChild(n);});
+  }
+  T.setDim();
+  zip.file(sh.path,ser.serializeToString(doc));
+  const E0=((P.edits||{})["휴일근무수당"])||{},A0=((P.autoSet||{})["휴일근무수당"])||{};
+  for(const ref of Object.keys(E0)){const ci=payColIdx(ref.replace(/\d+/g,"")),rn=+ref.replace(/[A-Z]/g,"");if(ci>=11&&ci<=13&&rn>=hdr&&rn<=tot){delete E0[ref];delete A0[ref];}}
+  await payAdoptBuf(await zip.generateAsync({type:"arraybuffer",compression:"DEFLATE"}));
+  return true;
+}
+/* v737: 묶음 이름 — 휴일근무수당 → 공휴일, 초과근무수당 → 주휴근무 */
+async function payHolRelabel(){
+  const P=window.__pay,sh=paySheetByName("휴일근무수당");if(!sh||!P.wb||!payHolIsCompact(sh))return false;
+  const H=payHolHdr(sh);if(!H)return false;
+  const want={["E"+H.hdr]:"공휴일",["H"+H.hdr]:"주휴근무"};
+  const E0=((P.edits||{})["휴일근무수당"])||{};
+  const need=Object.keys(want).filter(k=>H.tx(k).replace(/\s+/g,"")!==want[k]||E0[k]!==undefined);
+  if(!need.length)return false;
+  const zip=await JSZip.loadAsync(P.wb.zipBuf.slice(0));const par=new DOMParser(),ser=new XMLSerializer();
+  const doc=par.parseFromString(await zip.file(sh.path).async("string"),"application/xml");
+  const T=ptxSheetTools(doc);
+  for(const k of need){T.setCell(k,want[k],T.sOf(k));delete E0[k];}
+  zip.file(sh.path,ser.serializeToString(doc));
+  await payAdoptBuf(await zip.generateAsync({type:"arraybuffer",compression:"DEFLATE"}));
+  return true;
+}
 async function payHolCompact(){
   const P=window.__pay;const sh=paySheetByName("휴일근무수당");if(!sh||!P.wb)return false;
   if(payHolIsCompact(sh))return false;
@@ -9835,8 +9896,8 @@ async function payHolCompact(){
     const st=S0[r];const sNum=st.D,sG=st.G||st.D,sS=st.S||sG,sB=st.B||st.D;
     if(r===hdr){
       const sh0=st.hd||st.G||st.D;
-      T.setCell("E"+r,"휴일근무수당",sh0);T.setCell("F"+r,"",sh0);T.setCell("G"+r,"",sh0);
-      T.setCell("H"+r,"초과근무수당",sh0);T.setCell("I"+r,"",sh0);T.setCell("J"+r,"",sh0);
+      T.setCell("E"+r,"공휴일",sh0);T.setCell("F"+r,"",sh0);T.setCell("G"+r,"",sh0);
+      T.setCell("H"+r,"주휴근무",sh0);T.setCell("I"+r,"",sh0);T.setCell("J"+r,"",sh0);
       T.setCell("K"+r,"계",st.G||sh0);T.setCell("L"+r,"합계",st.S||st.G||sh0);T.setCell("M"+r,"비고",st.B||st.G||sh0);
     }else if(r<=hEnd){
       const ss=st.sub||st.D;
@@ -9921,7 +9982,14 @@ function payHolCompactAuto(hd,em){
             const q=x=>String(Math.round(x*10000)/10000);
             const cv=Math.round(Number(vvD("C"+r))||0);
             const f=wr.mon?`ROUND(${cv===mwD?"C"+r:mwD}/${q(cD.H)},0)`:`ROUND(${wr.day}/(${q(cD.K)}+${q(cD.L)}),0)`;
-            E9["D"+r]={f,v:cD.I};A9["D"+r]=1;}}}
+            E9["D"+r]={f,v:cD.I};A9["D"+r]=1;}}
+        /* v737: 연차 1일수당(K) = 적용시급 × 1일 소정근로시간 (주 근로시간(최대 40) ÷ 근무일수) — 일수(L)는 그 달에 직접 */
+        if(cD&&cD.I&&payHolYc(hd)){const E9=(P.edits["휴일근무수당"]=P.edits["휴일근무수당"]||{}),A9=((P.autoSet=P.autoSet||{})["휴일근무수당"]=(P.autoSet["휴일근무수당"]||{}));
+          const cK=hd.cells["K"+r];
+          if(!(cK&&typeof cK.f==="string")&&(E9["K"+r]===undefined||A9["K"+r])){
+            const hd1=Math.min(Number(wr.wh)||0,PAY_WAGE.week)/(Number(wr.wd)||PAY_WAGE.days);
+            const dv=Math.round(Number(payMkVal(hd,E9)("D"+r))||0);
+            E9["K"+r]={f:`ROUND(D${r}*${Math.round(hd1*10000)/10000},0)`,v:Math.round(dv*hd1)};A9["K"+r]=1;}}}
     }
     if(cfg0&&(cfg0.hm==="m"||cfg0.hm==="h")){ /* v457: 계산법을 고른 사람 */
       const vv=payMkVal(hd,hEd0);let mw=Math.round(Number(vv("C"+r))||0);
@@ -9937,7 +10005,8 @@ function payHolCompactAuto(hd,em){
         if(rt.m&&!rt.row&&!(dE!==undefined)){const cv=Math.round(Number(vv("C"+r))||0);dRef=`ROUND(${cv===rt.base?"C"+r:rt.base}/${q(rt.H)},0)`;}
         const hm9=rt.m?(rt.K<=8?`${q(rt.K)}*1.5`:`8*1.5+${q(rt.K-8)}*2`):(rt.h<=8?`${q(rt.h)}*0.5`:`8*0.5+${q(rt.h-8)}*1`);
         const fHol={f:`ROUND(${dRef}*(${hm9}),0)`,v:rt.hol};
-        const fOt=rt.otOld?rt.ot:{f:`ROUND(${dRef}*${rt.m?"1.5":"0.5"}*${q(rt.h)},0)`,v:rt.ot};
+        const hmO=rt.m?(rt.h<=8?`${q(rt.h)}*1.5`:`8*1.5+${q(rt.h-8)}*2`):hm9; /* v737: 주휴근무 = 정리표 주휴일근무 산식 */
+        const fOt=rt.otOld?rt.ot:{f:`ROUND(${dRef}*(${hmO}),0)`,v:rt.ot};
         if(!(eC&&typeof eC.f==="string"))putA("E"+r,fHol);
         /* v701: 초과 1일수당도 휴일 1일수당처럼 계산법을 고른 사람은 늘 채움 (새 달에도 바로 연동) — 일수를 적으면 총수당 계산 */
         if(!(hC&&typeof hC.f==="string"))putA("H"+r,fOt);
@@ -9981,7 +10050,7 @@ window.payHolOth=function(el){
 window.payHolOtm=function(v){
   const P=window.__pay;P.edits=P.edits||{};if(v==="old")P.edits["__otm"]="old";else delete P.edits["__otm"];
   try{payAutoFill();}catch(e){}paySchedSave();renderPay();
-  toast(v==="old"?"이 달 초과근무수당을 원래 산식으로 계산해요 (예: 3,800,000 ÷ 241.6 × 11.1 = 174,586)":"이 달 초과근무수당을 새 산식으로 계산해요 (예: 15,728 × 1.5 × 9 = 212,328)");
+  toast(v==="old"?"이 달 주휴근무 1일수당을 원래 산식으로 계산해요 (예: 3,800,000 ÷ 241.6 × 11.1 = 174,586)":"이 달 주휴근무 1일수당을 정리표 주휴일근무 산식으로 계산해요 (예: 15,728 × (8 × 1.5 + 1 × 2) = 220,192)");
 };
 window.payHolJh=function(nm,on){payHolCfgSet(nm,c=>{if(on)c.jh=1;else delete c.jh;});try{payAutoFill();}catch(e){}paySchedSave();renderPay();};
 function payHolRates(cfg,mw,hr,oh,nm){
@@ -9992,12 +10061,13 @@ function payHolRates(cfg,mw,hr,oh,nm){
   if(hm==="m"&&mw>0){
     const c=payWageCalc({mon:Math.max(mw,(row&&Number(row.mon))||0),wh:(row&&row.wh)||45,wd:row&&row.wd}); /* v735: 줄어든 달(중도 입·퇴사)은 정리표 월급 기준 */
     const h=Number(oh)>0?Number(oh):(row&&c&&c.K?c.K:8),base=Math.min(h,8),over=Math.max(h-8,0);
-    return {hol:c.O,ot:otOld?Math.round(mw/241.6*(base*1.2+over*1.5)):Math.round(c.I*1.5*h),m:1,h,K:c.K,H:c.H,I:c.I,base:Math.max(mw,(row&&Number(row.mon))||0),row:!!row,otOld};
+    /* v737: 주휴근무(정리표 '주휴일근무' P = 휴일근무수당 O) = 적용시급 × (8시간까지 × 1.5 + 넘는 시간 × 2.0) — 하루 시간(비우면 1일 근로시간) */
+    return {hol:c.O,ot:otOld?Math.round(mw/241.6*(base*1.2+over*1.5)):Math.round(c.I*(base*(1+PAY_WAGE.holAdd)+over*(1+PAY_WAGE.holOver))),m:1,h,K:c.K,H:c.H,I:c.I,base:Math.max(mw,(row&&Number(row.mon))||0),row:!!row,otOld};
   }
   if(hm==="h"){
     let I=hr,K=0;
     if(row){const c=payWageCalc(row);if(c&&c.I&&!row.mon)I=c.I;if(c&&c.K)K=c.K;}
-    if(I>0){const h=Number(oh)>0?Number(oh):(K||8);return {hol:Math.round(I*(Math.min(h,8)*0.5+Math.max(h-8,0)*1.0)),ot:Math.round(I*0.5*h),h,I};}
+    if(I>0){const h=Number(oh)>0?Number(oh):(K||8);const hv9=Math.round(I*(Math.min(h,8)*0.5+Math.max(h-8,0)*1.0));return {hol:hv9,ot:hv9,h,I};} /* v737: 주휴근무 = 공휴일과 같은 1일수당 */
   }
   return null;
 }
@@ -10113,29 +10183,32 @@ function payHolRepHtml(){
   const lab=(L,r)=>esc(t(L+r)||"");
   let hd1="",hd2="";
   for(const L of["A","B","C","D"])hd1+=`<td style="${th}"${two?' rowspan="2"':''}>${lab(L,r1)}</td>`;
-  hd1+=`<td style="${th}" colspan="3">${lab("E",r1)||"휴일근무"}</td><td style="${th}" colspan="3">${lab("H",r1)||"초과근무"}</td>`;
-  for(const L of["K","L","M"])hd1+=`<td style="${th}"${two?' rowspan="2"':''}>${lab(L,r1)}</td>`;
-  if(two)for(const L of["E","F","G","H","I","J"])hd2+=`<td style="${th}">${lab(L,r2)}</td>`;
+  const HC=payHolCols(sh),GY=HC.gye,BG=HC.bigo; /* v737: 연차수당 묶음이 있으면 계·합계·비고는 N~P */
+  hd1+=`<td style="${th}" colspan="3">${lab("E",r1)||"공휴일"}</td><td style="${th}" colspan="3">${lab("H",r1)||"주휴근무"}</td>`;
+  if(HC.yc)hd1+=`<td style="${th}" colspan="3">${lab("K",r1)||"연차수당"}</td>`;
+  for(const L of[GY,HC.hap,BG])hd1+=`<td style="${th}"${two?' rowspan="2"':''}>${lab(L,r1)}</td>`;
+  if(two)for(const L of(HC.yc?["E","F","G","H","I","J","K","L","M"]:["E","F","G","H","I","J"]))hd2+=`<td style="${th}">${lab(L,r2)}</td>`;
   /* 받는 사람만, 부서별로 */
   const groups=[];let dept="",cur=null;
   for(let r=H.hEnd+1;r<H.tot;r++){
     const a=t("A"+r);if(a){dept=a;cur=null;}
     if(HID[r])continue;
-    const nm=t("B"+r);if(!nm||n("K"+r)<=0)continue;
+    const nm=t("B"+r);if(!nm||n(GY+r)<=0)continue;
     if(!cur){cur={dept,rows:[]};groups.push(cur);}
     cur.rows.push(r);
   }
   if(!groups.length)return "";
-  const tot={F:0,G:0,I:0,J:0,K:0};let body="";
+  const tot={F:0,G:0,I:0,J:0,L:0,M:0,Y:0};let body="";
   groups.forEach(g=>{
-    const gs=g.rows.reduce((s9,r)=>s9+n("K"+r),0);
+    const gs=g.rows.reduce((s9,r)=>s9+n(GY+r),0);
     g.rows.forEach((r,i)=>{
-      for(const L in tot)tot[L]+=n(L+r);
-      body+=`<tr>${i===0?`<td style="${bd};text-align:center;font-weight:700" rowspan="${g.rows.length}">${esc(g.dept)}</td>`:""}<td style="${bd};text-align:center">${esc(t("B"+r))}</td>${num(n("C"+r))}${num(n("D"+r))}${num(n("E"+r))}<td style="${bd};text-align:center">${n("F"+r)||""}</td>${num(n("G"+r))}${num(n("H"+r))}<td style="${bd};text-align:center">${n("I"+r)||""}</td>${num(n("J"+r))}${num(n("K"+r),1)}${i===0?`<td style="${bd};text-align:right;font-weight:700" rowspan="${g.rows.length}">${fmt(gs)}</td>`:""}<td style="${bd}">${esc(t("M"+r))}</td></tr>`;
+      for(const L in tot)tot[L]+=n((L==="Y"?GY:L)+r);
+      const ycTd=HC.yc?`${num(n("K"+r))}<td style="${bd};text-align:center">${n("L"+r)||""}</td>${num(n("M"+r))}`:"";
+      body+=`<tr>${i===0?`<td style="${bd};text-align:center;font-weight:700" rowspan="${g.rows.length}">${esc(g.dept)}</td>`:""}<td style="${bd};text-align:center">${esc(t("B"+r))}</td>${num(n("C"+r))}${num(n("D"+r))}${num(n("E"+r))}<td style="${bd};text-align:center">${n("F"+r)||""}</td>${num(n("G"+r))}${num(n("H"+r))}<td style="${bd};text-align:center">${n("I"+r)||""}</td>${num(n("J"+r))}${ycTd}${num(n(GY+r),1)}${i===0?`<td style="${bd};text-align:right;font-weight:700" rowspan="${g.rows.length}">${fmt(gs)}</td>`:""}<td style="${bd}">${esc(t(BG+r))}</td></tr>`;
     });
   });
   const tb=bd+";background:#fff7e6;font-weight:700";
-  body+=`<tr><td style="${tb};text-align:center" colspan="2">계</td><td style="${tb}"></td><td style="${tb}"></td><td style="${tb}"></td><td style="${tb};text-align:center">${tot.F||""}</td><td style="${tb};text-align:right">${fmt(tot.G)}</td><td style="${tb}"></td><td style="${tb};text-align:center">${tot.I||""}</td><td style="${tb};text-align:right">${fmt(tot.J)}</td><td style="${tb};text-align:right">${fmt(tot.K)}</td><td style="${tb};text-align:right">${fmt(tot.K)}</td><td style="${tb}"></td></tr>`;
+  body+=`<tr><td style="${tb};text-align:center" colspan="2">계</td><td style="${tb}"></td><td style="${tb}"></td><td style="${tb}"></td><td style="${tb};text-align:center">${tot.F||""}</td><td style="${tb};text-align:right">${fmt(tot.G)}</td><td style="${tb}"></td><td style="${tb};text-align:center">${tot.I||""}</td><td style="${tb};text-align:right">${fmt(tot.J)}</td>${HC.yc?`<td style="${tb}"></td><td style="${tb};text-align:center">${tot.L||""}</td><td style="${tb};text-align:right">${fmt(tot.M)}</td>`:""}<td style="${tb};text-align:right">${fmt(tot.Y)}</td><td style="${tb};text-align:right">${fmt(tot.Y)}</td><td style="${tb}"></td></tr>`;
   const title=t("A1")||"휴일/초과 근무수당",days=payHolDaysText();
   return `<div style="background:#fff;padding:16px 18px;font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif;color:#000;display:inline-block">
     <div style="font-weight:800;font-size:18px;text-align:center;margin-bottom:6px">${esc(title)}</div>
@@ -10164,19 +10237,20 @@ function payHolCompactCtl(){
     ${d.map((x,i)=>`<span class="paychip" style="cursor:default">${esc(x)} <b style="cursor:pointer;color:#b45309" onclick="payHolDel(${i})" title="이 휴일 지우기">✕</b></span>`).join("")||'<span class="footnote">아직 없음</span>'}
     <input id="holNewDate" placeholder="예: 9월 6일" style="width:110px;padding:4px 8px;border:1px solid rgba(0,0,0,.2);border-radius:8px;font-family:inherit">
     <button class="btn btn-sm" onclick="payHolAdd()">➕ 휴일 추가</button>
-    <span class="footnote" style="font-weight:700;margin-left:10px">초과근무 산식:</span>
-    <select onchange="payHolOtm(this.value)" style="font:inherit;font-size:12.5px;padding:3px 6px;border:1px solid #d1d5db;border-radius:8px" title="이 달 월급제 초과근무 1일수당 계산 방식">
-      <option value="" ${(((window.__pay.edits||{})["__otm"])!=="old")?"selected":""}>정리표 산식 — 적용시급 × 1.5 × 시간</option>
+    <span class="footnote" style="font-weight:700;margin-left:10px">주휴근무 산식:</span>
+    <select onchange="payHolOtm(this.value)" style="font:inherit;font-size:12.5px;padding:3px 6px;border:1px solid #d1d5db;border-radius:8px" title="이 달 월급제 주휴근무 1일수당 계산 방식">
+      <option value="" ${(((window.__pay.edits||{})["__otm"])!=="old")?"selected":""}>정리표 산식 — 주휴일근무 (공휴일과 같음)</option>
       <option value="old" ${(((window.__pay.edits||{})["__otm"])==="old")?"selected":""}>원래 산식 — 통상시급 × (8시간 × 1.2 + 넘는 시간 × 1.5)</option>
     </select>
-    <span class="footnote">휴일 1일수당을 정해둔 사람은 일수가 휴일 수로 자동으로 들어가요 · 날짜는 엑셀 표 위에 한 줄로 적혀요</span>
+    <span class="footnote">공휴일 1일수당을 정해둔 사람은 일수가 휴일 수로 자동으로 들어가요 · 날짜는 엑셀 표 위에 한 줄로 적혀요</span>
     <span style="flex:1"></span>
     <button class="btn btn-sm" onclick="payHolRepCopy()" title="수당(계)이 있는 사람만 표 모양 그대로 이미지로 복사 — 보고 창에 Ctrl+V">📷 수당 받는 사람만 이미지 복사</button>
     <button class="btn btn-sm" onclick="payHolRepCopy('dl')" title="같은 이미지를 파일로 저장">💾 저장</button></div>
   <div class="footnote" style="margin:0 0 10px;padding:6px 10px;border:1px solid #c7d2fe;border-radius:8px;background:#f8faff;line-height:1.7">💡 <b>1일수당 계산법 (v733: 상무님 일급·수당 정리표 산식)</b> — 표 오른쪽 '계산법'에서 직원마다 월급제/시급제를 고르면 앱이 계산해요. 사람별 주근로시간·근무일수·일급은 맨 아래 <b>📋 일급·수당 정리표</b>에서.<br>
-    · <b>월급제</b> 휴일 = 적용시급(월급 ÷ 월환산시간) × (8시간까지 × 1.5 + 넘는 시간 × 2.0) — 주 45시간·5일이면 월급 ÷ 241.6 × 14 · 초과 = 적용시급 × 1.5 × 하루 시간(비우면 1일 근로시간)<br>
-    · <b>시급제</b> 휴일 = 적용시급 × (8시간까지 × 0.5 + 넘는 시간 × 1.0) (일한 시간 자체는 시급직급여로) · 초과 = 적용시급 × 0.5 × 하루 시간<br>
-    · 위 '초과근무 산식'에서 <b>원래 산식</b>을 고르면 월급 ÷ 241.6 × (8시간 × 1.2 + 넘는 시간 × 1.5)</div>`;
+    · <b>월급제</b> 공휴일 = 적용시급(월급 ÷ 월환산시간) × (8시간까지 × 1.5 + 넘는 시간 × 2.0) — 주 45시간·5일이면 월급 ÷ 241.6 × 14 · <b>주휴근무</b> = 정리표 '주휴일근무'와 같은 산식 (하루 시간을 적으면 그 시간으로, 비우면 1일 근로시간)<br>
+    · <b>시급제</b> 공휴일·주휴근무 = 적용시급 × (8시간까지 × 0.5 + 넘는 시간 × 1.0) (일한 시간 자체는 시급직급여로)<br>
+    · <b>연차수당</b> 1일수당 = 적용시급 × 1일 소정근로시간 (주 근로시간(최대 40) ÷ 근무일수 — 정리표 '1일 연차수당'), 일수만 그 달에 적으면 총수당 · 계에 더해져 급여품의 제수당으로<br>
+    · 위 '주휴근무 산식'에서 <b>원래 산식</b>을 고르면 월급 ÷ 241.6 × (8시간 × 1.2 + 넘는 시간 × 1.5)</div>`;
 }
 async function payNormHol(){
   return payBorderNormRun("휴일근무수당",(ctx)=>{
@@ -10249,22 +10323,22 @@ async function payNormHol(){
 async function payHolTidy(){
   if(!payHolIsCompact())return false;
   const P=window.__pay,sh=paySheetByName("휴일근무수당");const H=payHolHdr(sh);if(!H||!H.tot)return false;
-  const TITLE="휴일/초과 근무수당";
+  const TITLE="휴일/초과 근무수당";const HC=payHolCols(sh),LC=HC.last,LL=HC.bigo;
   const a1=sh.cells["A1"];const titleOk=a1&&a1.typ==="str"&&String(a1.v).trim()===TITLE;
-  let extra=false;for(const ref in sh.cells){const ci=payColIdx(ref.replace(/\d+/g,"")),rn=+ref.replace(/[A-Z]+/g,"");if(ci>13&&rn<=H.tot){extra=true;break;}}
-  const m1=(sh.merges||{})["A1"];const mOk=m1&&m1.cs===13;
+  let extra=false;for(const ref in sh.cells){const ci=payColIdx(ref.replace(/\d+/g,"")),rn=+ref.replace(/[A-Z]+/g,"");if(ci>LC&&rn<=H.tot){extra=true;break;}}
+  const m1=(sh.merges||{})["A1"];const mOk=m1&&m1.cs===LC;
   if(titleOk&&!extra&&mOk)return false;
   const zip=await JSZip.loadAsync(P.wb.zipBuf.slice(0));const par=new DOMParser(),ser=new XMLSerializer();
   const doc=par.parseFromString(await zip.file(sh.path).async("string"),"application/xml");
   const T=ptxSheetTools(doc);
   if(!titleOk)T.setCell("A1",TITLE);
   for(const rw of [...T.sd.getElementsByTagName("row")]){const rn=+rw.getAttribute("r");if(rn>H.tot)continue;
-    for(const c of [...rw.getElementsByTagName("c")])if(payColIdx(c.getAttribute("r").replace(/\d+/g,""))>13)rw.removeChild(c);}
+    for(const c of [...rw.getElementsByTagName("c")])if(payColIdx(c.getAttribute("r").replace(/\d+/g,""))>LC)rw.removeChild(c);}
   const ml=[];
   for(const m of [...doc.getElementsByTagName("mergeCell")]){const mm=/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(m.getAttribute("ref")||"");if(!mm)continue;
     if(+mm[2]===1)continue;
-    if(payColIdx(mm[3])>13&&+mm[2]<=H.tot)ml.push(mm[1]+mm[2]+":M"+mm[4]);else ml.push(m.getAttribute("ref"));}
-  ml.push("A1:M1");
+    if(payColIdx(mm[3])>LC&&+mm[2]<=H.tot)ml.push(mm[1]+mm[2]+":"+LL+mm[4]);else ml.push(m.getAttribute("ref"));}
+  ml.push("A1:"+LL+"1");
   T.setMerges([...new Set(ml)]);T.setDim();
   { /* 같은 이름으로 앱 수정값에 남은 제목은 지움 */ const E9=((P.edits||{})["휴일근무수당"])||{};if(E9.A1!==undefined)delete E9.A1;}
   zip.file(sh.path,ser.serializeToString(doc));
@@ -10276,10 +10350,10 @@ async function payHolGroupBorders(){
   if(!payHolIsCompact())return false;
   return payBorderNormRun("휴일근무수당",(ctx)=>{
     const H=payHolHdr(ctx.sh);if(!H||!H.tot)return null;
-    const thick=payMediumEl(ctx.stDoc);const cells=[];
+    const thick=payMediumEl(ctx.stDoc);const cells=[];const yc9=payHolYc(ctx.sh);
     for(let r=H.hdr;r<=H.tot;r++){
-      for(const c of [4,7,10])cells.push({r,c,fill:true,spec:{right:thick}});
-      for(const c of [5,8,11])cells.push({r,c,fill:true,spec:{left:thick}});
+      for(const c of (yc9?[4,7,10,13]:[4,7,10]))cells.push({r,c,fill:true,spec:{right:thick}});
+      for(const c of (yc9?[5,8,11,14]:[5,8,11]))cells.push({r,c,fill:true,spec:{left:thick}});
     }
     const donor=(r,c,cx2)=>{const L=payIdxCol(c);for(let d=1;d<=H.tot-H.hdr;d++){if(r-d>=H.hdr&&cx2.has(L+(r-d)))return L+(r-d);if(r+d<=H.tot&&cx2.has(L+(r+d)))return L+(r+d);}return null;};
     return {cells,donor};
@@ -11082,7 +11156,7 @@ function payResetPlan(o){
   const em=payEmpRows();
   if(o.hol&&payHolIsCompact()){ /* v453: 새 모양 — 1일수당·일수와 휴일 날짜 비우기 */
     const hd=paySheetByName("휴일근무수당");const H=payHolHdr(hd);
-    if(H&&H.tot){for(let r=H.hEnd+1;r<H.tot;r++){clr(hd,"E"+r,"hol");clr(hd,"F"+r,"hol");}
+    if(H&&H.tot){const yc9=payHolYc(hd);for(let r=H.hEnd+1;r<H.tot;r++){clr(hd,"E"+r,"hol");clr(hd,"F"+r,"hol");if(yc9){clr(hd,"K"+r,"hol");clr(hd,"L"+r,"hol");}}
       const dd=((P.edits||{})["__holDays"])||[];if(dd.length){plan.note.hol="휴일 "+dd.join(", ");plan.n.holDays=dd.length;}plan.holDaysClear=true;}
   }
   if(o.ot&&payHolIsCompact()){
@@ -12547,6 +12621,7 @@ function renderPay(){
       /* 휴일근무수당 시트: 앱 전용 '초과근무수당(직접)' 열 준비 */
       const isHol=sh.name==="휴일근무수당";
       const holCompact=isHol&&payHolIsCompact(sh); /* v453 */
+      const holYc=holCompact&&payHolYc(sh); /* v737: 연차수당 묶음 */
       let otHeadRow=null,otEmpOf={};const holNm={};
       if(isHol){
         for(let r=1;r<=4;r++){const b0=sh.cells["B"+r];if(b0&&b0.typ==="str"&&String(b0.v).trim()==="성명"){otHeadRow=r;break;}}
@@ -12686,7 +12761,7 @@ function renderPay(){
           if(hasTxt(cell)||edits[ref]!==undefined)hasAny=true;
           /* v461: 휴일/초과 큰 묶음 사이 굵은 세로선 (D|E, G|H, J|K) — 받는 엑셀과 같게 */
           const gEnd=m?c+m.cs-1:c,gRow=Number(ref.replace(/[A-Z]+/,""));
-          const gB=holCompact&&otHeadRow&&gRow>=otHeadRow?((gEnd===4||gEnd===7||gEnd===10)?"border-right:2px solid #555;":"")+((c===5||c===8||c===11)?"border-left:2px solid #555;":""):"";
+          const gB=holCompact&&otHeadRow&&gRow>=otHeadRow?((gEnd===4||gEnd===7||gEnd===10||(holYc&&gEnd===13))?"border-right:2px solid #555;":"")+((c===5||c===8||c===11||(holYc&&c===14))?"border-left:2px solid #555;":""):"";
           const scss=(KCSS[curKind]||"")+gB;
           const pct=cell&&payIsPct(ST,cell.s);
           const fv=(x)=>pct&&x!==""&&x!=null&&!isNaN(Number(x))&&String(x)!==""?(Math.round(Number(x)*10000)/100)+"%":payFmtCell(x);
@@ -12709,7 +12784,7 @@ function renderPay(){
             const edFo=ed&&typeof ed==="object"&&ed.f; /* v736: 앱이 넣은 수식 칸 (휴일 시트) */
             const disp=isDue?payDateTxt(ed!==undefined?ed:cell.v):(edFo?fv(val(ref)):ed!==undefined?fv(ed):(cell?(cell.typ==="str"?cell.v:fv(cell.v)):""));
             const isStr=isDue?true:(edFo?false:ed!==undefined?typeof ed!=="number":(cell?cell.typ==="str":false));
-            const hInp=holCompact&&/^[EFHI]\d+$/.test(ref)&&otHeadRow&&Number(ref.replace(/[A-Z]+/,""))>otHeadRow+1&&ed===undefined&&cell&&cell.typ==="num"&&cell.v!==""&&Number(cell.v)!==0; /* v460: 파일에 들어 있는 1일수당·일수도 입력 칸(노랑) */
+            const hInp=holCompact&&(holYc?/^[EFHIKL]\d+$/:/^[EFHI]\d+$/).test(ref)&&otHeadRow&&Number(ref.replace(/[A-Z]+/,""))>otHeadRow+1&&ed===undefined&&cell&&cell.typ==="num"&&cell.v!==""&&Number(cell.v)!==0; /* v460: 파일에 들어 있는 1일수당·일수도 입력 칸(노랑) */
             const afHit=ed===undefined&&P.__af&&P.__af[sh.name+"!"+ref]&&cell&&cell.typ==="num"&&cell.v!=="";
             tds+=`<td class="ec${isStr?" ls":""}${ed!==undefined&&ed!==""?(isAuto?(typeof ed==="string"&&!isDue?"":" autofill"):" edited"):(hInp?" edited":(afHit?" autofill":""))}"${span} style="${scss}" title="${isAuto?"자동 채움 — 직접 고치면 그 값이 우선돼요":""}" contenteditable="true" data-sh="${esc(sh.name)}" data-ref="${ref}" onblur="payCellEdit(this)" onkeydown="payKeyDown(event,this)">${esc(disp)}</td>`;
           }
@@ -12746,8 +12821,8 @@ function renderPay(){
         }
         if(holCompact){ /* v457: 직원별 수당 계산법 (월급제 / 시급제 / 직접) + 주휴 포함 */
           const byH=((S.data.payTax||{}).byName)||{};
-          if(r===otHeadRow)tds+=`<td class="ot" style="font-weight:700;text-align:center" title="휴일근무수당 1일수당 계산 방식 — 월급제: 월급÷241.6×14 · 시급제: 시급×하루 시간(비우면 8)×0.5">휴일근무수당 ✍</td><td class="ot" style="font-weight:700;text-align:center" title="초과근무수당 1일수당 — 월급제: 월급÷241.6 × 1.5 × 근무시간 · 시급제: 시급 × 0.5 × 근무시간 · 초과 일수를 적은 사람만 계산">초과근무수당 ✍</td>`;
-          else if(otHeadRow&&r===otHeadRow+1)tds+=`<td class="ot" style="font-weight:700;text-align:center">계산 방식</td><td class="ot" style="font-weight:700;text-align:center" title="초과근무한 날 하루 일한 시간 (비우면 8시간) — 월급제: 통상시급×1.5×시간 · 시급제: 시급×0.5×시간 · 시급제는 휴일근무수당에도 이 시간이 적용돼요">하루 시간</td>`;
+          if(r===otHeadRow)tds+=`<td class="ot" style="font-weight:700;text-align:center" title="공휴일·주휴근무 1일수당 계산 방식 — 월급제: 적용시급×(8시간×1.5+넘는 시간×2.0) · 시급제: 시급×하루 시간(비우면 1일 근로시간)×0.5">수당 계산 ✍</td><td class="ot" style="font-weight:700;text-align:center" title="주휴근무한 날 하루 일한 시간 — 비우면 정리표 1일 근로시간">주휴근무 ✍</td>`;
+          else if(otHeadRow&&r===otHeadRow+1)tds+=`<td class="ot" style="font-weight:700;text-align:center">계산 방식</td><td class="ot" style="font-weight:700;text-align:center" title="주휴근무한 날 하루 일한 시간 (비우면 정리표 1일 근로시간) — 월급제: 적용시급×(8시간까지×1.5+넘는 시간×2.0) · 시급제는 공휴일에도 이 시간이 적용돼요">하루 시간</td>`;
           else if(holNm[r]){
             const cf=byH[holNm[r]]||{},hm=cf.hm||"";
             tds+=`<td class="ot"><select style="font:inherit;font-size:12px;padding:2px 4px;border:1px solid #d1d5db;border-radius:6px" onchange="payHolMethod('${esc(holNm[r])}',this.value)">${[["","선택"],["m","월급제"],["h","시급제"],["x","직접"]].map(([k,n])=>`<option value="${k}" ${hm===k?"selected":""}>${n}</option>`).join("")}</select></td>${(()=>{const oh9=(((P.edits||{})["__oth"])||{})[holNm[r]];return `<td class="ec ot${oh9?" edited":""}" contenteditable="true" data-n="${esc(holNm[r])}" onblur="payHolOth(this)" onkeydown="payKeyDownOt(event,this)" style="text-align:center;min-width:48px" title="초과근무한 날 하루 몇 시간 일했는지 (비우면 8시간) — 이 달에만 적용">${oh9?esc(String(oh9)):'<span style="color:#b9b7ad">8</span>'}</td>`;})()}`;
@@ -12760,7 +12835,7 @@ function renderPay(){
       {const hr=Object.keys(hideR);if(hr.length){const nmOf=r=>{const a9=sh.cells["A"+r];return a9&&a9.typ==="str"?String(a9.v).trim():(r+"행");};
         bjNote+=` <span style="color:#6b7280">· 손익은 상용직급여를 그대로 따라가요. 이번 달 상용직급여에 없어 숨긴 줄 (엑셀에서도 숨김): <b>${hr.map(r=>esc(nmOf(r))).join(", ")}</b></span>`;}}
       if(sh.name==="휴일근무수당"&&holCompact){
-        bjNote=` <b style="color:#2F6B3F">휴일근무수당·초과근무수당 모두 1일수당과 일수를 적으면 총수당이 계산되고, 계(휴일+초과)가 상용직급여 제수당에 자동 반영돼요.</b> <span style="color:#6b7280">휴일 1일수당을 바꾸면 다음 달에도 그 금액으로 채워져요 · 총수당 칸에 금액을 바로 적어도 돼요</span>`;
+        bjNote=` <b style="color:#2F6B3F">공휴일·주휴근무·연차수당 모두 1일수당과 일수를 적으면 총수당이 계산되고, 계가 상용직급여 제수당에 자동 반영돼요.</b> <span style="color:#6b7280">공휴일 1일수당을 바꾸면 다음 달에도 그 금액으로 채워져요 · 총수당 칸에 금액을 바로 적어도 돼요</span>`;
       }else if(sh.name==="휴일근무수당"){
         bjNote=` <b style="color:#2F6B3F">시간을 적으면 수당이 계산되고, 맨 오른쪽 '초과근무수당 직접입력' 열(다른 엑셀에서 정리한 값)과 합쳐져 상용직급여 제수당에 자동 반영돼요.</b> <span style="color:#6B5B95"><b style="color:#2F6B3F">'휴일 일급'을 정해둔 사람은 휴일을 추가하면 수당이 바로 계산돼요(1일 기준). 그날 근무하지 않았으면 시간 칸에 0, 이틀 치면 2를 적어요.</b> 임원 일급: 시간 칸에 <b>일수</b>만 적으면 1일 = 월급여÷241.6×14 (8h×1.5+초과1h×2)로 수당이 자동 계산돼요. 평일 초과근무는 1일 = 월급여÷241.6×9.5 — 초과근무수당 직접입력 열에 금액으로 적어주세요.</span>`;
       }
