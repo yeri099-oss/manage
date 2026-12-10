@@ -577,7 +577,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v730</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v731</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -7003,7 +7003,8 @@ async function payPick(which,inp){
       const aoa=await payReadX(f);
       window.__pay.epc=payParseEpc(aoa);
       toast("이카운트 급여대장 "+window.__pay.epc.emps.length+"명 읽음 — 급여탭에 반영돼요");
-      if(window.__pay.wb){payApplyEpc();paySchedSave();setTimeout(()=>{try{payEmpAddDialog(true);}catch(e){console.warn(e);}},80);}
+      if(window.__pay.wb){payApplyEpc();paySchedSave();
+        {const F=window.__pay.bjFill;if(F&&(F.n||F.keep.length||F.multi))toast(`상여금 탭 ${F.month}${F.sp?"·"+F.sp:""} 열을 이카운트 값으로 ${F.n}칸 채웠어요${F.keep.length?" · 직접 고친 칸은 그대로: "+F.keep.join(", "):""}${F.multi?" · 특별상여 항목이 여러 개라 특별상여금은 직접 넣어주세요":""}`);}setTimeout(()=>{try{payEmpAddDialog(true);}catch(e){console.warn(e);}},80);}
     }else{
       const buf=await f.arrayBuffer();
       window.__pay.wb=await pumParse(buf);
@@ -7895,8 +7896,32 @@ function payAutoFill(){
     try{if(typeof payDueFill==="function")payDueFill();}catch(e3){console.warn("지급일",e3);}
   }catch(e){console.warn("autofill",e);}
 }
+/* v731: 이카운트 급여대장 → 상여금 탭 이번 달 열(상여금) · 특별상여 항목이 하나뿐이면 그 열(특별상여금)도 — 자동(초록)으로 채움, 직접 고친 노란 칸은 그대로 */
+function payEpcFillBj(){
+  const P=window.__pay;if(!P||!P.epc||!P.wb)return null;
+  const BJ=payBjCols();if(!BJ||!BJ.monthCol)return null;
+  const sh=BJ.sheet,ed=(P.edits||{})["상여금"]||{},as=((P.autoSet||{})["상여금"])||{};
+  const HID=(((P.edits||{})["__hide"]||{})["상여금"])||{};
+  const by={};P.epc.emps.forEach(e=>{by[String(e.name||"").replace(/\s+/g,"")]=e;});
+  const sp=BJ.added.filter(a=>a.col!==BJ.monthCol),spCol=sp.length===1?sp[0].col:null;
+  const val=payMkVal(sh,ed);let n=0;const keep=[];
+  for(let r=BJ.hdrRow+1;r<=sh.maxR;r++){
+    if(HID[r])continue;
+    const b=sh.cells["B"+r];const nm=b&&b.typ==="str"?String(b.v).replace(/\s+/g,""):"";
+    if(!nm||/^(계|합계|소계)$/.test(nm))continue;
+    const e=by[nm];if(!e)continue;
+    const put=(L,v)=>{v=Math.round(v||0);const ref=L+r,c=sh.cells[ref];if(c&&typeof c.f==="string")return;
+      if(Math.round(Number(val(ref))||0)===v)return;
+      if(ed[ref]!==undefined&&ed[ref]!==""&&!as[ref]){keep.push(String(b.v).trim());return;}
+      payEdit("상여금",ref,v||"",true);n++;};
+    put(BJ.monthCol,e.bonus1);
+    if(spCol)put(spCol,e.sbonus);
+  }
+  return {n,keep:[...new Set(keep)],multi:sp.length>1,month:BJ.ym?BJ.ym.m+"월":"",sp:spCol?sp[0].label:""};
+}
 function payApplyEpc(){
   const P=window.__pay;
+  try{P.bjFill=payEpcFillBj();}catch(e){console.warn("상여금 채우기",e);P.bjFill=null;}
   const em=payEmpRows();
   if(!em||!P.epc)return;
   const byName={};P.epc.emps.forEach(e=>byName[e.name.replace(/\s+/g,"")]=e);
