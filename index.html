@@ -577,7 +577,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v737</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v738</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -8094,27 +8094,9 @@ function payEpcCheckHtml(shName){
         <table style="border-collapse:collapse;font-size:12.5px;margin:6px 0 0"><thead><tr><th ${th}>성명</th><th ${th}>상여 (앱)</th><th ${th}>상여 (이카운트)</th><th ${th}>특별상여 (앱)</th><th ${th}>특별상여 (이카운트)</th><th ${th}>결과</th></tr></thead><tbody>${rows.join("")}</tbody></table></details>`;
     }
   }
-  /* 3. 공제 대사 */
-  if(epc&&(shName==="상용직급여"||shName==="상여금")){
-    const by=((S.data.payTax||{}).byName)||{};
-    const F=[["tax","소득세","tax"],["ltax","지방세","ltax"],["np","국민연금","pension"],["hi","건강보험","health"],["ltc","장기요양","care"],["ei","고용보험","employ"]];
-    const rows=[];let bad=0,noCfg=[];
-    for(const e of epc){
-      const c=by[e.name.replace(/\s+/g,"")];
-      if(!c){noCfg.push(e.name);continue;}
-      const D=payTaxCompute(Math.round(e.total||0),c);
-      let rb=0;
-      const cells=F.map(([k,,ek])=>{const ev=Math.round(e[ek]||0),av=D[k],d=ev-av;const diff=Math.abs(d)>10;if(diff)rb++;
-        return `<td ${td}${diff?' title="앱 계산 '+fmt(av)+'"':""}>${diff?`<span style="color:#B3261E;font-weight:700">${fmt(ev)}</span><div class="unit" style="font-size:11px">앱 ${fmt(av)}</div>`:n0(ev)}</td>`;}).join("");
-      if(rb)bad++;
-      rows.push(`<tr${rb?' style="background:#FDF3F2"':""}><td ${tdl}>${esc(e.name)}</td><td ${td}>${fmt(e.total||0)}</td>${cells}<td ${tdl}>${rb?ng(rb+"칸"):ok}</td></tr>`);
-    }
-    html+=`<details ${bad?"open":""} style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">③ 공제 대사 — 이카운트 공제 ↔ 앱 계산 (지급총액 기준) ${bad?`<span style="color:#B3261E">❌ ${bad}명 확인</span>`:`<span style="color:#2F6B3F">✅ 모두 같음 (10원 이내)</span>`}</summary>
-      <div class="footnote" style="margin:4px 0">이카운트 지급총액으로 앱이 ⚙ 사원 설정(가족수·보험 기준)에 따라 다시 계산해 비교해요. 빨간 칸 = 10원 넘게 다름(아래 작은 글씨가 앱 값). ${S.data.payTaxTable?"소득세는 간이세액표 기준.":"<b style=\"color:#b45309\">간이세액표가 없어 소득세는 추정치</b>라 차이가 날 수 있어요."}${noCfg.length?` · 사원 설정 없음(비교 안 함): ${noCfg.map(esc).join(", ")}`:""}</div>
-      <table style="border-collapse:collapse;font-size:12.5px;margin:0"><thead><tr><th ${th}>성명</th><th ${th}>지급총액</th>${F.map(f=>`<th ${th}>${f[1]}</th>`).join("")}<th ${th}>결과</th></tr></thead><tbody>${rows.join("")}</tbody></table></details>`;
-  }
+  /* v738: ③ 공제 대사는 뺌 (간이세액표·사원 보험 기준을 안 넣으면 늘 달라서) */
   if(!html)return "";
-  return `<div style="margin-top:14px;padding:10px 14px;border:1px solid #e5e0d4;border-radius:12px;background:#FFFDF9"><div style="font-weight:800;font-size:14.5px;margin-bottom:2px">🧾 이카운트 상여·공제 확인</div>${html}</div>`;
+  return `<div style="margin-top:14px;padding:10px 14px;border:1px solid #e5e0d4;border-radius:12px;background:#FFFDF9"><div style="font-weight:800;font-size:14.5px;margin-bottom:2px">🧾 이카운트 상여 확인</div>${html}</div>`;
 }
 /* ---------- 상여금 시트 열 구조 (월 열 + 앱에서 추가한 특별상여 열) ---------- */
 function payBjCols(){
