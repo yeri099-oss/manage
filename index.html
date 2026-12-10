@@ -372,6 +372,31 @@ input[type=date]::-webkit-calendar-picker-indicator {
 input[type=date]::-webkit-calendar-picker-indicator:hover { background-color: #FBFAF7; }
 input[type=date]::-webkit-datetime-edit { padding: 0; }
 .form-field input[type=date] { font-size: 15px; padding: 6px 6px 6px 12px; min-height: 40px; border-radius: 10px; }
+/* v729: 날짜 고르는 창 (포스매출 달력과 같은 모양) */
+#dpk { position: fixed; z-index: 3000; width: 290px; background: #fff; border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.25); overflow: hidden; font-family: inherit; user-select: none; }
+#dpk .dpk-h { background: #0b84c6; color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; }
+#dpk .dpk-h span { cursor: pointer; font-size: 18px; padding: 0 6px; }
+#dpk .dpk-h b { cursor: pointer; font-size: 24px; }
+#dpk .dpk-h b:hover { text-decoration: underline; text-underline-offset: 4px; }
+#dpk .dpk-b { padding: 8px 10px 4px; }
+#dpk .dpk-w { display: grid; grid-template-columns: repeat(7,1fr); font-size: 12px; color: #64748b; text-align: center; margin-bottom: 4px; }
+#dpk .dpk-g { display: grid; grid-template-columns: repeat(7,1fr); gap: 3px; }
+#dpk .dpk-mg { display: grid; grid-template-columns: repeat(4,1fr); gap: 6px; padding: 12px; }
+#dpk .dpk-mg .dpk-c { padding: 12px 0; font-size: 14px; }
+#dpk .dpk-c { cursor: pointer; text-align: center; padding: 7px 0; font-size: 13px; border-radius: 6px; color: #333; background: #e0e7ff; }
+#dpk .dpk-c:hover { box-shadow: inset 0 0 0 1px #93c5fd; }
+#dpk .dpk-c.out { background: transparent; color: #cbd5e1; }
+#dpk .dpk-c.sun, #dpk .dpk-w .sun { color: #dc2626; }
+#dpk .dpk-c.sat, #dpk .dpk-w .sat { color: #2563eb; }
+#dpk .dpk-c.out.sun, #dpk .dpk-c.out.sat { color: #cbd5e1; }
+#dpk .dpk-c.td { outline: 1px solid #4a72f5; outline-offset: -1px; }
+#dpk .dpk-c.on { background: #4a72f5; color: #fff; font-weight: 700; }
+#dpk .dpk-c.dis { background: transparent; color: #d1d5db; cursor: not-allowed; box-shadow: none; }
+#dpk .dpk-f { display: flex; justify-content: flex-end; gap: 6px; padding: 6px 10px 10px; }
+#dpk .dpk-f button { border: 0; border-radius: 3px; padding: 3px 9px; font-size: 12px; cursor: pointer; font-family: inherit; }
+#dpk .dpk-t { background: #0b84c6; color: #fff; }
+#dpk .dpk-t:disabled { opacity: .4; cursor: not-allowed; }
+#dpk .dpk-x { background: #f1f5f9; color: #475569; }
 .form-field input:focus, .form-field select:focus { outline: 2px solid var(--s1); outline-offset: -1px; }
 .form-field input.num { text-align: right; font-variant-numeric: tabular-nums; }
 .form-hint { font-size: 12px; color: var(--ink-muted); margin: -6px 0 12px; }
@@ -552,7 +577,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v728</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v729</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -14804,7 +14829,65 @@ function perSrcEl(panel){if(!panel)return null;const vis=e=>e.offsetParent!==nul
   const sm=sels.find(x=>/\d+\s*월/.test(tx(x)));if(sm)return sm;
   const dt=[...panel.querySelectorAll('input[type="date"]')].filter(vis)[0];return dt||null;}
 /* v710: 날짜 칸 어디를 눌러도 달력이 뜸 (달력 버튼만이 아니라) */
-try{document.addEventListener("click",e=>{const t=e.target;if(t&&t.tagName==="INPUT"&&t.type==="date"&&!t.disabled&&!t.readOnly&&typeof t.showPicker==="function"){try{t.showPicker();}catch(x){}}},true);}catch(e){}
+/* v729: 모든 날짜 칸(input type=date) — 브라우저 기본 달력 대신 포스매출과 같은 달력 (파란 머리줄 · 월요일 시작 · 일요일 빨강 · 고른 날 파랑 · 금일)
+   제목(연·월)을 누르면 1~12월 고르기, 칸에 직접 숫자로 적는 것도 그대로 돼요 */
+(function(){
+  const P2=n=>String(n).padStart(2,"0");
+  const YMD=d=>d.getFullYear()+"-"+P2(d.getMonth()+1)+"-"+P2(d.getDate());
+  const K={inp:null,y:0,m:0,mode:"d"};
+  function box(){let el=document.getElementById("dpk");if(!el){el=document.createElement("div");el.id="dpk";el.style.display="none";document.body.appendChild(el);
+      el.addEventListener("mousedown",e=>e.preventDefault()); /* 칸의 포커스 유지 */
+      el.addEventListener("click",e=>{const t=e.target.closest("[data-a]");if(!t)return;e.stopPropagation();act(t.dataset.a,t.dataset.v);});}
+    return el;}
+  function close(){const el=document.getElementById("dpk");if(el)el.style.display="none";K.inp=null;}
+  window.dpkClose=close;
+  function set(v){const inp=K.inp;if(!inp)return;close();
+    if(inp.value!==v){inp.value=v;inp.dispatchEvent(new Event("input",{bubbles:true}));inp.dispatchEvent(new Event("change",{bubbles:true}));}
+    try{inp.focus({preventScroll:true});}catch(e){}}
+  function act(a,v){
+    if(a==="pick"){set(v);return;}
+    if(a==="nav"){const n=+v;if(K.mode==="m")K.y+=n;else{K.m+=n;if(K.m<0){K.m=11;K.y--;}if(K.m>11){K.m=0;K.y++;}}draw();return;}
+    if(a==="mode"){K.mode=K.mode==="d"?"m":"d";draw();return;}
+    if(a==="mon"){K.m=+v;K.mode="d";draw();return;}
+    if(a==="today"){set(YMD(new Date()));return;}
+    if(a==="clear"){set("");return;}
+  }
+  function draw(){const el=box(),inp=K.inp;if(!inp)return;
+    const sel=inp.value||"",mn=inp.min||"",mx=inp.max||"",td=YMD(new Date());
+    const ok=v=>(!mn||v>=mn)&&(!mx||v<=mx);
+    const head=t=>`<div class="dpk-h"><span data-a="nav" data-v="-1">◀</span><b data-a="mode" title="${K.mode==="d"?"월 고르기":"달력으로"}">${t}</b><span data-a="nav" data-v="1">▶</span></div>`;
+    let h="";
+    if(K.mode==="m"){
+      h=head(K.y+"년")+`<div class="dpk-mg">${[...Array(12)].map((_,i)=>`<div class="dpk-c${sel.slice(0,7)===K.y+"-"+P2(i+1)?" on":""}" data-a="mon" data-v="${i}">${i+1}월</div>`).join("")}</div>`;
+    }else{
+      const first=new Date(K.y,K.m,1),st=new Date(K.y,K.m,1-((first.getDay()+6)%7));let cells="";
+      for(let i=0;i<42;i++){const x=new Date(st.getFullYear(),st.getMonth(),st.getDate()+i);if(i>=35&&x.getMonth()!==K.m)break;
+        const v=YMD(x),out=x.getMonth()!==K.m,dis=!ok(v);
+        const c=["dpk-c"];if(v===sel)c.push("on");else{if(out)c.push("out");if(i%7===6)c.push("sun");if(i%7===5)c.push("sat");if(v===td)c.push("td");}if(dis)c.push("dis");
+        cells+=`<div class="${c.join(" ")}"${dis?"":` data-a="pick" data-v="${v}"`}>${x.getDate()}</div>`;}
+      h=head(`${K.y}년 ${K.m+1}월`)+`<div class="dpk-b"><div class="dpk-w">${"월화수목금토일".split("").map((x,i)=>`<div${i===6?' class="sun"':i===5?' class="sat"':""}>${x}</div>`).join("")}</div><div class="dpk-g">${cells}</div></div>`;
+    }
+    h+=`<div class="dpk-f">${inp.required?"":`<button type="button" class="dpk-x" data-a="clear">지우기</button>`}<button type="button" class="dpk-t" data-a="today"${ok(td)?"":" disabled"}>금일</button></div>`;
+    el.innerHTML=h;el.style.display="block";place();}
+  function place(){const el=document.getElementById("dpk"),inp=K.inp;if(!el||!inp)return;
+    const r=inp.getBoundingClientRect(),w=el.offsetWidth,hh=el.offsetHeight;
+    let top=r.bottom+4;if(top+hh>innerHeight-6&&r.top-hh-4>6)top=r.top-hh-4;top=Math.max(6,Math.min(top,innerHeight-hh-6));
+    el.style.top=top+"px";el.style.left=Math.max(6,Math.min(r.left,innerWidth-w-6))+"px";}
+  function open(inp){const v=inp.value||"";const d=/^\d{4}-\d{2}/.test(v)?new Date(+v.slice(0,4),+v.slice(5,7)-1,1):new Date();
+    K.inp=inp;K.y=d.getFullYear();K.m=d.getMonth();K.mode="d";draw();}
+  window.dpkOpen=open;
+  const isDate=t=>t&&t.tagName==="INPUT"&&t.type==="date"&&!t.disabled&&!t.readOnly&&!t.hasAttribute("data-native");
+  document.addEventListener("click",e=>{const t=e.target;if(!isDate(t))return;e.preventDefault();if(K.inp===t&&document.getElementById("dpk").style.display!=="none"){close();return;}open(t);},true);
+  document.addEventListener("keydown",e=>{const t=e.target;
+    if(isDate(t)&&(e.key===" "||(e.altKey&&e.key==="ArrowDown")||e.key==="F4")){e.preventDefault();open(t);return;}
+    if(e.key==="Escape"&&K.inp){close();}
+    if(e.key==="Tab"&&K.inp)close();},true);
+  document.addEventListener("mousedown",e=>{if(!K.inp)return;const el=document.getElementById("dpk");if(el&&el.contains(e.target))return;if(e.target===K.inp)return;close();},true);
+  window.addEventListener("resize",()=>{if(K.inp)close();});
+  document.addEventListener("scroll",e=>{if(!K.inp)return;const el=document.getElementById("dpk");if(el&&el.contains(e.target))return;if(!document.body.contains(K.inp)||K.inp.offsetParent===null){close();return;}place();},true);
+  /* 칸에 직접 적으면 달력도 그 달로 */
+  document.addEventListener("input",e=>{if(K.inp&&e.target===K.inp&&/^\d{4}-\d{2}/.test(K.inp.value)){K.y=+K.inp.value.slice(0,4);K.m=+K.inp.value.slice(5,7)-1;draw();}},true);
+})();
 /* 날짜 고르기가 화면에 보이면 위쪽 📅는 숨김 — 겹치지 않게 */
 function perChipSync(){const el=window.__perSrc;const top=(()=>{let b=0;for(const id of ["subBar","posBiz"]){const x=document.getElementById(id);if(x&&x.offsetParent){b=Math.max(b,x.getBoundingClientRect().bottom);}}const t=document.querySelector(".topbar");return Math.max(b,t?t.getBoundingClientRect().bottom:0);})();
   let show=true;if(el&&el.isConnected&&el.offsetParent!==null){const r=el.getBoundingClientRect();if(r.bottom>top&&r.top<innerHeight)show=false;}
