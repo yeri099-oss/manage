@@ -577,7 +577,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v733</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v734</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -9908,6 +9908,13 @@ function payHolCompactAuto(hd,em){
           if(pv){P.__af=P.__af||{};P.__af["휴일근무수당!C"+r]=1;}}}
     }
     const cfg0=byT[n0];
+    { /* v734: 시급 칸(D) = 일급·수당 정리표의 적용시급 (월급제는 이번 달 월급여액 ÷ 월환산시간) — 정리표에 있는 사람만, 직접 고친 칸은 그대로 */
+      const wr=typeof payWageFind==="function"?payWageFind(n0):null;
+      if(wr){const vvD=payMkVal(hd,P.edits["휴일근무수당"]||{});const mwD=Math.round(Number(vvD("C"+r))||0)||Number(wr.mon)||0;
+        const cD=payWageCalc(wr.mon?{mon:mwD,wh:wr.wh,wd:wr.wd}:wr);
+        if(cD&&cD.I){const E9=(P.edits["휴일근무수당"]=P.edits["휴일근무수당"]||{}),A9=((P.autoSet=P.autoSet||{})["휴일근무수당"]=(P.autoSet["휴일근무수당"]||{}));
+          if(E9["D"+r]===undefined||A9["D"+r]){E9["D"+r]=cD.I;A9["D"+r]=1;}}}
+    }
     if(cfg0&&(cfg0.hm==="m"||cfg0.hm==="h")){ /* v457: 계산법을 고른 사람 */
       const vv=payMkVal(hd,hEd0);let mw=Math.round(Number(vv("C"+r))||0);
       if(!mw&&em){const emp0=em.rows.find(x=>x.name.replace(/\s+/g,"")===n0);if(emp0)mw=em.val(em.cm.pay+emp0.r);}
