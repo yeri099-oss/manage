@@ -577,7 +577,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v739</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v740</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -19149,7 +19149,7 @@ window.payTaxGo=async function(which){
   const QL=quitOfMonth(cur);
   if(QL.length)out.push(`<div style="margin:6px 0;padding:6px 10px;background:#fef3c7;border-radius:8px">🚪 <b>이번 달 퇴사자</b>: ${QL.map(q=>esc(q.name)+" "+esc(quitDot(q.date))).join(", ")} — 입사및퇴사 시트에 넣었어요.</div>`);
   { /* v739: 보류 용역 알림 */ const YH=yhDoc().rows.filter(r=>!r.done);
-    if(YH.length)out.push(`<div style="margin:6px 0;padding:6px 10px;background:#fef3c7;border-radius:8px">⏸ <b>보류 용역 ${YH.length}건</b>: ${YH.map(r=>esc(r.name)+(r.amt?" "+fmt(r.amt)+"원":"")+(r.ym?" ("+yhYmTxt(r.ym)+" 분)":"")).join(", ")} — 이번 달에 신고할 거면 용역직급여 탭에서 '✔ 신고함'</div>`);}
+    if(YH.length)out.push(`<div style="margin:6px 0;padding:6px 10px;background:#fef3c7;border-radius:8px">⏸ <b>보류 용역 ${YH.length}건</b>: ${YH.map(r=>esc(r.name)+(yhCalc(r).tot?" "+fmt(yhCalc(r).tot)+"원":"")+(r.ym?" ("+yhYmTxt(r.ym)+" 분)":"")).join(", ")} — 이번 달에 신고할 거면 용역직급여 탭에서 '✔ 신고함'</div>`);}
   const box=document.getElementById("payTaxOut");if(box)box.innerHTML=out.join("");
 };
 window.payTaxInfoEdit=function(k,f,v){S.data.payTax=S.data.payTax||{byName:{}};S.data.payTax.byName=S.data.payTax.byName||{};const c=S.data.payTax.byName[k]||{};const t=String(v||"").trim();if(t)c[f]=t;else delete c[f];S.data.payTax.byName[k]=c;payTaxSaveCfg();};
@@ -19241,51 +19241,129 @@ async function yhSave(){
   catch(e){console.error(e);toast("보류 용역 저장 실패: "+(e.message||""),true);}
 }
 const yhYmTxt=k=>/^\d{4}$/.test(String(k||""))?"20"+String(k).slice(0,2)+"년 "+(+String(k).slice(2))+"월":"";
-window.yhAdd=async function(){
-  const g=id=>document.getElementById(id);
-  const name=String((g("yhName")||{}).value||"").trim(),amt=Number(String((g("yhAmt")||{}).value||"").replace(/[^\d]/g,""))||0;
-  const ymv=String((g("yhYm")||{}).value||""),note=String((g("yhNote")||{}).value||"").trim();
-  if(!name){toast("이름을 적어주세요",true);return;}
-  const m=ymv.match(/^(\d{4})-(\d{2})$/);
-  yhDoc().rows.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,amt,ym:m?m[1].slice(2)+m[2]:pachKey(),note,done:"",at:Date.now()});
-  await yhSave();toast(name+" 님 용역을 보류로 기록했어요");renderPay();
+/* v740: 용역직급여 시트 열 찾기 (머리글 글자로) */
+function yhCols(){
+  const P=window.__pay,ys=typeof paySheetByName==="function"?paySheetByName("용역직급여"):null;if(!P||!ys)return null;
+  const ed=(P.edits||{})["용역직급여"]||{};
+  const t0=ref=>{const e=ed[ref];if(e!==undefined&&typeof e==="string")return e.replace(/\s+/g,"");const c=ys.cells[ref];return c&&c.typ==="str"?String(c.v).replace(/\s+/g,""):"";};
+  let hR=0;for(let r=1;r<=8&&!hR;r++)for(let c=1;c<=ys.maxC;c++){const t=t0(payIdxCol(c)+r);if(t==="성명"||t==="이름"){hR=r;break;}}
+  if(!hR)return null;
+  const C={};
+  for(let c=1;c<=ys.maxC;c++){const L=payIdxCol(c),h=t0(L+hR);if(!h)continue;
+    const k=(h==="성명"||h==="이름")?"name":/주민/.test(h)?"rrn":/^(용역대금|지급액|용역비|용역료|대금)$/.test(h)?"pay":/상여/.test(h)?"bon":/지급총액/.test(h)?"tot":/지방/.test(h)?"ltax":/소득세/.test(h)?"tax":/기지급/.test(h)?"pre":/공제/.test(h)?"ded":/실지급/.test(h)?"net":/비고/.test(h)?"note":"";
+    if(k&&!C[k])C[k]=L;}
+  return {ys,hR,C,t0};
+}
+const yhN=v=>Number(String(v==null?"":v).replace(/[^\d.-]/g,""))||0;
+/* 엑셀과 같은 계산: 지급총액 = 용역대금 + 상여금 · 소득세 3% · 지방소득세 = 소득세의 10% (각각 10원 미만 버림) · 공제총액 = 세금 + 기지급액 · 실지급액 = 지급총액 − 공제총액 */
+function yhCalc(r){
+  const pay=yhN(r.pay!=null?r.pay:r.amt),bon=yhN(r.bon),pre=yhN(r.pre),tot=pay+bon;
+  const tax=tot>0?Math.floor(tot*0.03/10)*10:0,ltax=Math.floor(tax*0.1/10)*10,ded=tax+ltax+pre;
+  return {pay,bon,pre,tot,tax,ltax,ded,net:tot-ded};
+}
+const yhNewId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+window.yhAddBlank=async function(){
+  yhDoc().rows.push({id:yhNewId(),name:"",rrn:"",pay:0,bon:0,pre:0,note:"",ym:pachKey(),memo:"",done:"",at:Date.now()});
+  await yhSave();renderPay();
+  setTimeout(()=>{const ins=document.querySelectorAll('#yhCard input[data-f="name"]');if(ins.length)ins[ins.length-1].focus();},60);
+};
+/* 용역직급여 시트의 한 사람 → 보류로 (값을 옮겨 적고 그 줄은 이번 달에서 뺌) */
+window.yhFromSheet=async function(){
+  const sel=document.getElementById("yhPick");if(!sel||!sel.value){toast("보류로 뺄 사람을 골라주세요",true);return;}
+  const X=yhCols();if(!X){toast("용역직급여 시트 머리글(성명)을 못 찾았어요",true);return;}
+  const r=Number(sel.value),P=window.__pay,ys=X.ys,C=X.C;
+  const v=payMkVal(ys,(P.edits||{})["용역직급여"]||{});
+  const tx=L=>{if(!L)return "";const e=((P.edits||{})["용역직급여"]||{})[L+r];if(e!==undefined&&e!==null&&typeof e!=="object")return String(e).trim();const c=ys.cells[L+r];return c&&c.v!=null?String(c.v).trim():"";};
+  const nm=tx(C.name);if(!nm)return;
+  if(!confirm(nm+" 님을 이번 달 용역직급여에서 빼고 보류 용역으로 옮길까요?\n(금액은 보류 표에 그대로 옮겨 적고, 이번 달 신고·지급에서는 빠져요)"))return;
+  const rec={id:yhNewId(),name:nm,rrn:tx(C.rrn),pay:C.pay?Math.round(Number(v(C.pay+r))||0):0,bon:C.bon?Math.round(Number(v(C.bon+r))||0):0,pre:C.pre?Math.round(Number(v(C.pre+r))||0):0,note:tx(C.note),ym:pachKey(),memo:"",done:"",at:Date.now(),from:{ym:pachKey(),r}};
+  yhDoc().rows.push(rec);
+  /* 그 줄 빼기 (사람 빼기와 같은 방식 — 숨기고 금액 비움, 이름·주민번호는 남김) */
+  P.edits=P.edits||{};const H=(P.edits["__hide"]=P.edits["__hide"]||{});H["용역직급여"]=H["용역직급여"]||{};H["용역직급여"][r]=1;
+  const ed=(P.edits["용역직급여"]=P.edits["용역직급여"]||{});
+  for(let c=3;c<=ys.maxC;c++){const ref=payIdxCol(c)+r,cell=ys.cells[ref];if(cell&&typeof cell.f==="string")continue;
+    if(cell&&cell.typ==="str"&&ed[ref]===undefined)continue;
+    if((cell&&cell.typ==="num"&&cell.v!=="")||(ed[ref]!==undefined&&typeof ed[ref]!=="string")){ed[ref]="";if(P.autoSet&&P.autoSet["용역직급여"])delete P.autoSet["용역직급여"][ref];}}
+  try{payAutoFill();}catch(e){}
+  await yhSave();paySchedSave();renderPay();
+  toast(nm+" 님을 보류 용역으로 옮겼어요 — 신고할 달에 '↩ 이번 달에 넣기'");
+};
+/* 보류 → 지금 열어 둔 달의 용역직급여에 다시 넣기 */
+window.yhPut=async function(id){
+  const R=yhDoc().rows.find(x=>x.id===id);if(!R)return;
+  const X=yhCols();if(!X){toast("이번 달 급여 파일에 용역직급여 시트가 없어요",true);return;}
+  const ym=payYm();
+  if(!confirm(`${R.name} 님 보류 용역을 ${ym?ym.y+"년 "+ym.m+"월":"이번 달"} 용역직급여에 넣을까요?`))return;
+  const P=window.__pay;
+  const PR=payPeopleRows("용역직급여");if(!PR){toast("용역직급여 사람 줄을 못 찾았어요",true);return;}
+  const key=ptxN(R.name);
+  let hit=PR.rows.find(x=>ptxN(x.name)===key);
+  if(hit){const H=((P.edits||{})["__hide"]||{})["용역직급여"];if(H)delete H[hit.r];
+    const ed=(P.edits||{})["용역직급여"]||{};for(const ref in ed)if(Number(ref.replace(/[A-Z]+/,""))===hit.r&&ed[ref]==="")delete ed[ref];}
+  else{
+    if(!PR.rows.length){toast("용역직급여에 본뜰 줄이 없어요",true);return;}
+    const fill={};fill[PR.col]=R.name;
+    try{await payInsertRowAfter("용역직급여",PR.rows[PR.rows.length-1].r,fill,{sumSingle:true});}catch(e){console.error(e);toast("줄 추가 실패: "+(e.message||""),true);return;}
+    const PR2=payPeopleRows("용역직급여");hit=PR2&&PR2.rows.find(x=>ptxN(x.name)===key);
+    if(!hit){toast("넣은 줄을 못 찾았어요",true);return;}
+  }
+  const C=yhCols().C,r=hit.r,K=yhCalc(R);
+  const put=(L,val)=>{if(!L)return;const cell=yhCols().ys.cells[L+r];if(cell&&typeof cell.f==="string")return;payEdit("용역직급여",L+r,val);};
+  if(R.rrn)put(C.rrn,R.rrn);put(C.pay,K.pay||"");put(C.bon,K.bon||"");put(C.pre,K.pre||"");if(R.note)put(C.note,R.note);
+  R.done=new Date().toISOString().slice(0,10)+(pachKey()?" ("+yhYmTxt(pachKey())+" 신고분)":"");
+  try{payAutoFill();}catch(e){}
+  await yhSave();paySchedSave();renderPay();
+  toast(R.name+" 님을 이번 달 용역직급여에 넣었어요 (소득세·지방소득세 자동 계산)");
 };
 window.yhEdit=async function(id,f,v){
   const r=yhDoc().rows.find(x=>x.id===id);if(!r)return;
-  if(f==="amt")r.amt=Number(String(v).replace(/[^\d]/g,""))||0;
+  if(f==="pay"||f==="bon"||f==="pre"){r[f]=Math.round(yhN(v));if(f==="pay")delete r.amt;}
   else if(f==="ym"){const m=String(v||"").match(/^(\d{4})-(\d{2})$/);r.ym=m?m[1].slice(2)+m[2]:"";}
   else if(f==="done")r.done=v?new Date().toISOString().slice(0,10)+(pachKey()?" ("+yhYmTxt(pachKey())+" 신고분)":""):"";
   else r[f]=String(v==null?"":v).trim();
-  await yhSave();if(f==="done"||f==="amt")renderPay();
+  await yhSave();if(f!=="memo"&&f!=="rrn"&&f!=="note")renderPay();
 };
 window.yhDel=async function(id){
   const D=yhDoc(),i=D.rows.findIndex(x=>x.id===id);if(i<0)return;
-  if(!confirm(D.rows[i].name+" 님 보류 용역 기록을 지울까요?"))return;
+  if(!confirm((D.rows[i].name||"이")+" 님 보류 용역 기록을 지울까요?"))return;
   D.rows.splice(i,1);await yhSave();renderPay();
 };
 function yhCardHtml(){
-  const D=yhDoc();const inS="font:inherit;font-size:12.5px;padding:4px 7px;border:1px solid var(--line,#ddd);border-radius:6px";
+  const D=yhDoc();
   const ymIn=k=>/^\d{4}$/.test(String(k||""))?"20"+String(k).slice(0,2)+"-"+String(k).slice(2):"";
   const open=D.rows.filter(r=>!r.done),done=D.rows.filter(r=>r.done);
-  const row=r=>`<tr><td class="l"><input style="${inS};width:90px" value="${esc(r.name)}" onchange="yhEdit('${r.id}','name',this.value)"></td>
-    <td><input style="${inS};width:100px;text-align:right" value="${r.amt?fmt(r.amt):""}" placeholder="금액" onchange="yhEdit('${r.id}','amt',this.value)"></td>
-    <td><input type="month" style="${inS}" value="${ymIn(r.ym)}" onchange="yhEdit('${r.id}','ym',this.value)"></td>
-    <td><input style="${inS};width:220px" value="${esc(r.note||"")}" placeholder="보류 사유 · 언제 신고할지" onchange="yhEdit('${r.id}','note',this.value)"></td>
-    <td style="white-space:nowrap">${r.done?`<span class="unit">✔ ${esc(r.done)}</span> <a href="#" onclick="event.preventDefault();yhEdit('${r.id}','done','')">되돌리기</a>`:`<button class="btn btn-sm" onclick="yhEdit('${r.id}','done',1)" title="이번 달에 신고했으면 눌러서 완료로">✔ 신고함</button>`}</td>
-    <td><a href="#" class="fi-del" onclick="event.preventDefault();yhDel('${r.id}')">삭제</a></td></tr>`;
-  const tbl=L=>`<div class="table-wrap"><table class="rpt" data-nosort style="font-size:12.5px;width:auto;margin:0"><thead><tr><th class="l">이름</th><th>금액</th><th>귀속(일한) 달</th><th>메모</th><th>신고</th><th></th></tr></thead><tbody>${L.map(row).join("")}</tbody></table></div>`;
-  const sum=open.reduce((t,r)=>t+(Number(r.amt)||0),0);
-  return `<div class="card" id="yhCard" style="margin-top:14px"><div class="card-title">⏸ 보류 용역 <span class="unit">이번 달에 신고하지 않고 미뤄 둔 용역 — 잊지 않게 적어 두고, 신고하면 '✔ 신고함'</span></div>
-    ${open.length?`<div style="margin:8px 0;padding:8px 12px;background:#fef3c7;border:1px solid #fcd34d;border-radius:8px;font-size:13px">⚠ 아직 신고 안 한 보류 용역 <b>${open.length}건</b>${sum?` · 합계 <b>${fmt(sum)}원</b>`:""}</div>`:""}
-    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0;padding:10px;background:#f8fafc;border-radius:8px">
-      <input id="yhName" style="${inS};width:100px" placeholder="이름">
-      <input id="yhAmt" style="${inS};width:110px" placeholder="금액" inputmode="numeric">
-      <input id="yhYm" type="month" style="${inS}" value="${ymIn(pachKey())}" title="일한(귀속) 달">
-      <input id="yhNote" style="${inS};width:220px" placeholder="보류 사유 · 언제 신고할지 (선택)">
-      <button class="btn btn-primary btn-sm" onclick="yhAdd()">기록</button>
-    </div>
-    ${open.length?tbl(open):'<div class="footnote" style="margin:4px 0">보류 중인 용역이 없어요.</div>'}
-    ${done.length?`<details style="margin-top:8px"><summary style="cursor:pointer;font-size:13px">신고 끝난 보류 용역 (${done.length}건)</summary>${tbl(done)}</details>`:""}
+  const iS="font:inherit;font-size:12.5px;padding:3px 6px;border:1px solid #e5e0d4;border-radius:5px;background:#fffbea";
+  const th='style="background:#f3f4f6;font-weight:700;text-align:center;padding:6px 8px;border:1px solid #e5e7eb;white-space:nowrap"';
+  const td='style="padding:4px 6px;border:1px solid #e5e7eb;text-align:right;white-space:nowrap"';
+  const n0=x=>x?fmt(x):"-";
+  const inp=(r,f,val,w,num)=>`<input data-f="${f}" style="${iS};width:${w}px${num?";text-align:right":""}" value="${esc(num?(val?fmt(val):""):String(val||""))}" ${num?'inputmode="numeric"':""} onchange="yhEdit('${r.id}','${f}',this.value)">`;
+  const row=(r,ro)=>{const K=yhCalc(r);return `<tr>
+    <td ${td.replace("right","center")}>${ro?esc(r.name):inp(r,"name",r.name,80)}</td>
+    <td ${td.replace("right","center")}>${ro?esc(r.rrn||""):inp(r,"rrn",r.rrn,120)}</td>
+    <td ${td}>${ro?n0(K.pay):inp(r,"pay",K.pay,95,1)}</td>
+    <td ${td}>${ro?n0(K.bon):inp(r,"bon",K.bon,80,1)}</td>
+    <td ${td}>${n0(K.tot)}</td><td ${td}>${n0(K.tax)}</td><td ${td}>${n0(K.ltax)}</td>
+    <td ${td}>${ro?n0(K.pre):inp(r,"pre",K.pre,90,1)}</td>
+    <td ${td}>${n0(K.ded)}</td><td ${td}>${n0(K.net)}</td>
+    <td ${td.replace("right","left")}>${ro?esc(r.note||""):inp(r,"note",r.note,80)}</td>
+    <td ${td.replace("right","center")}>${ro?esc(yhYmTxt(r.ym)):`<input type="month" style="${iS}" value="${ymIn(r.ym)}" onchange="yhEdit('${r.id}','ym',this.value)">`}</td>
+    <td ${td.replace("right","left")}>${ro?esc(r.memo||""):inp(r,"memo",r.memo,150)}</td>
+    <td ${td.replace("right","left")}>${r.done?`<span class="unit">✔ ${esc(r.done)}</span> <a href="#" onclick="event.preventDefault();yhEdit('${r.id}','done','')">되돌리기</a>`:`<button class="btn btn-sm btn-primary" onclick="yhPut('${r.id}')" title="지금 열어 둔 달의 용역직급여에 이 사람 줄을 넣고(빼 둔 줄이면 되살리고) 금액을 채워요">↩ 이번 달에 넣기</button> <a href="#" style="font-size:12px" onclick="event.preventDefault();yhEdit('${r.id}','done',1)" title="시트에 넣지 않고 신고 끝남으로만 표시">완료만 표시</a>`} <a href="#" class="fi-del" style="font-size:12px" onclick="event.preventDefault();yhDel('${r.id}')">삭제</a></td></tr>`;};
+  const tbl=(L,ro)=>{const S0=L.reduce((t,r)=>{const K=yhCalc(r);for(const k in K)t[k]=(t[k]||0)+K[k];return t;},{});
+    const tf=`style="padding:6px 8px;border:1px solid #e5e7eb;text-align:right;font-weight:700;background:#e8f0e4;white-space:nowrap"`;
+    return `<div class="table-wrap"><table data-nosort style="border-collapse:collapse;font-size:12.5px;margin:4px 0"><thead><tr>${["성명","주민등록번호","용역대금","상여금","지급총액","소득세","지방소득세","기지급액","공제총액","실지급액","비고","귀속(일한) 달","보류 메모",""].map(h=>`<th ${th}>${h}</th>`).join("")}</tr></thead><tbody>${L.map(r=>row(r,ro)).join("")}
+      <tr><td ${tf.replace("right","left")}>계</td><td ${tf}></td>${["pay","bon","tot","tax","ltax","pre","ded","net"].map(k=>`<td ${tf}>${n0(S0[k])}</td>`).join("")}<td ${tf}></td><td ${tf}></td><td ${tf}></td><td ${tf}></td></tr></tbody></table></div>`;};
+  /* 용역직급여에서 보류로 뺄 사람 */
+  let pick="";
+  try{const PR=typeof payPeopleRows==="function"?payPeopleRows("용역직급여"):null;
+    if(PR&&PR.rows.length){const HR=(((window.__pay.edits||{})["__hide"]||{})["용역직급여"])||{};const vis=PR.rows.filter(x=>!HR[x.r]);
+      if(vis.length)pick=`<span class="footnote" style="font-weight:700">이번 달 용역직급여에서:</span><select id="yhPick" style="font:inherit;font-size:12.5px;padding:4px 7px;border:1px solid #ddd;border-radius:6px">${vis.map(x=>`<option value="${x.r}">${esc(x.name)}</option>`).join("")}</select><button class="btn btn-sm btn-primary" onclick="yhFromSheet()">⏸ 보류로 빼기</button><span style="width:12px"></span>`;}}catch(e){}
+  const sum=open.reduce((t,r)=>t+yhCalc(r).tot,0);
+  return `<div class="card" id="yhCard" style="margin-top:14px"><div class="card-title">⏸ 보류 용역 <span class="unit">이번 달에 신고하지 않고 미뤄 둔 용역 — 용역직급여와 같은 표, 세금은 자동 계산 · 신고할 달에 '↩ 이번 달에 넣기'</span></div>
+    ${open.length?`<div style="margin:8px 0;padding:8px 12px;background:#fef3c7;border:1px solid #fcd34d;border-radius:8px;font-size:13px">⚠ 아직 신고 안 한 보류 용역 <b>${open.length}건</b>${sum?` · 지급총액 <b>${fmt(sum)}원</b>`:""}</div>`:""}
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0">${pick}<button class="btn btn-sm" onclick="yhAddBlank()">➕ 빈 줄 추가 (직접 적기)</button></div>
+    ${open.length?tbl(open,false):'<div class="footnote" style="margin:4px 0">보류 중인 용역이 없어요.</div>'}
+    ${done.length?`<details style="margin-top:8px"><summary style="cursor:pointer;font-size:13px">신고 끝난 보류 용역 (${done.length}건)</summary>${tbl(done,true)}</details>`:""}
   </div>`;
 }
 function quitCardHtml(){
