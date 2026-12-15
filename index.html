@@ -577,7 +577,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v751</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v752</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -18944,13 +18944,18 @@ async function ptxBuild(file){
     /* v366: 특별상여금·기지급액 — 이번 달에 있으면 앱 상용직급여처럼 실지급액 뒤에 열을 붙임
        (지급총액 = 급여+제수당+상여금+특별상여금, 공제총액 = 공제 합+기지급액, 상여금 칸은 월 상여만) */
     const needSb=emps.some(x=>x&&x.sbon),needPre=emps.some(x=>x&&x.pre);
+    /* v752: 특별상여금·기지급액은 늘 실지급액 뒤 한 칸 띄우고 — 틀(지난달 파일)에 바로 붙어 있던 열은 지우고 다시 붙임 */
+    for(const t of["특별상여금","기지급액"])if(hdr[t]){const oL=hdr[t];T.setCell(oL+hr,null,T.sOf(oL+hr));delete hdr[t];
+      for(const k in fml)if(fml[k])fml[k]=fml[k].split("+"+oL+d0).join("").split("+$"+oL+"$"+d0).join("");} /* 지급총액·공제총액 수식에 붙어 있던 옛 열은 빼고 아래에서 새 열로 */
     const lastHdrI=Math.max(...Object.values(hdr).map(L=>payColIdx(L)));
     const hdrS=T.sOf(payIdxCol(lastHdrI)+hr),hdrRA=T.rowAttrs(hr);
-    let sbL=hdr["특별상여금"]||null,preL=hdr["기지급액"]||null,addI=lastHdrI+((!hdr["특별상여금"]&&!hdr["기지급액"])?1:0);/* 실지급액 뒤 한 칸 띄우고 (보낸 최종본처럼) */
+    let sbL=null,preL=null,addI=lastHdrI+1;/* 실지급액 뒤 한 칸 띄우고 (보낸 최종본처럼) */
     const newCols=[];
     if(needSb&&!sbL){sbL=payIdxCol(++addI);newCols.push([sbL,"특별상여금"]);}
     if(needPre&&!preL){preL=payIdxCol(++addI);newCols.push([preL,"기지급액"]);}
     for(const [L,t] of newCols){hdr[t]=L;for(let ci=lastHdrI+1;ci<=payColIdx(L);ci++){const L2=payIdxCol(ci);if(!cols.includes(L2))cols.push(L2);}const lastL=payIdxCol(lastHdrI);sty[L]=sty[lastL];stT[L]=stT[lastL];fml[L]=null;T.setCell(L+hr,t,hdrS);}
+    { /* v752: 실지급액 뒤 빈 칸(과 남은 옛 열)은 테두리 없이 비움 */ const hv=new Set(Object.values(hdr));
+      for(const L of cols){if(payColIdx(L)<=lastHdrI||hv.has(L))continue;sty[L]=null;stT[L]=null;const hc=T.cellOf(L+hr);if(hc&&hc.parentNode)hc.parentNode.removeChild(hc);}}
     const totL=hdr["지급총액"],dedL=hdr["공제총액"];
     if(sbL&&totL&&fml[totL]&&fml[totL].indexOf(sbL+d0)<0)fml[totL]=fml[totL]+"+"+sbL+d0;
     if(preL&&dedL&&fml[dedL]&&fml[dedL].indexOf(preL+d0)<0)fml[dedL]=fml[dedL]+"+"+preL+d0;
