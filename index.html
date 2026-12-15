@@ -577,7 +577,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v749</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v750</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -16765,7 +16765,7 @@ function buyStatEnsureYear(y){
   buyMark("stat_"+y);
   return D.stat[y];
 }
-function buyApplyOpen(){
+async function buyApplyOpen(){
   const D=bd(),key=buyCloseCur();
   if(!key)return;
   const doc=D.close[key];
@@ -16824,6 +16824,10 @@ function buyApplyOpen(){
     if(!ra.item){const it=brs.map(r2=>r2.item).find(x=>x);if(it)ra.item=it;}
     v.from.forEach(nm=>{if(nm!==t)D.vendorMap[nm]=t;});
   }
+  /* v750: 월마감 금액으로 새로 채웠으니 지난 매입정산 반영 기록은 지우고, 매입정산대로 사업장 배분 다시 */
+  if(d.jsApplied)delete d.jsApplied[mk];
+  let jsN=0;
+  try{if(typeof buyJsEnsure==="function"){const jm=await buyJsEnsure(key);if(jm){buyJsToStat(key,true);const ja=d.jsApplied&&d.jsApplied[mk];jsN=ja&&ja.list?ja.list.length:0;}}}catch(e){console.warn("매입정산 자동 배분",e);}
   d.savedAt=Date.now();
   buyMark("stat_"+y);buyMark("vendorMap");
   window.__buy.ui.sub="stat";window.__buy.ui.statYear=y;window.__buy.ui.statScope="all";window.__buy.ui.q="";
@@ -16831,6 +16835,7 @@ function buyApplyOpen(){
   const xs=buyXchecks(y).filter(x=>x.m===m);
   toast(Object.keys(tgt).length+"개 거래처를 "+m+"월에 반영했어요"
     +(newN?" · 새 거래처 "+newN+"곳(이름을 눌러 기존 거래처로 고치면 합쳐져요)":"")
+    +(jsN?" · 매입정산 "+jsN+"건 사업장 배분 자동":"")
     +(xs.length?" · 크로스체크 "+xs.length+"건":" · 크로스체크 통과 ✓"));
 }
 
@@ -17812,6 +17817,7 @@ async function buyJsSaveNow(ym){
   }
   const st=document.getElementById("buyJsSt");
   if(st)st.textContent=IS_DEMO?"미리보기(저장 안 됨)":(ok?"☁ 저장됨 ✓":"⚠ 저장 실패");
+  try{buyJsToStat(ym,true);}catch(e){console.warn("매입정산 자동 배분",e);} /* v750 */
   /* 매출확정 탭이 같은 달을 보고 있으면 화면 갱신 */
   try{const A=window.__cfmApp;const pnl=document.getElementById("tab-confirmapp");if(A&&A.CUR===ym&&pnl&&!pnl.classList.contains("hidden"))A.selectMonth(ym);}catch(e){}
 }
@@ -17851,8 +17857,9 @@ async function buyJsRender(ym){
     ${card('🛒','꽃밥마켓','#e6c36a','#FFF8E1','꽃밥에피다 이름으로 샀지만 마켓 매입 · 매입현황: 피다 칸 → 마켓 칸',rows(m.buyMarket,"buyMarket"),'buyMarket',sm,'합계')}
     </div>
     <div style="display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap">
-      <button class="btn btn-primary btn-sm" onclick="buyJsToStat('${ym}')">📤 매입현황에 반영</button>
-      <span class="unit">${buyJsAppliedNote(ym)}</span></div>
+      <span class="unit" style="color:#2F6B3F;font-weight:700">⚡ 적으면 매입현황 사업장 배분이 자동으로 맞춰져요</span>
+      <span class="unit" id="buyJsNote">${buyJsAppliedNote(ym)}</span>
+      <button class="btn btn-sm" onclick="buyJsToStat('${ym}')" title="확인 창을 보고 다시 맞추기 (새 거래처도 만들 수 있음)">📤 다시 반영</button></div>
   </div>
   ${buyJsVoucherHtml(ym,gye+sb,sp,sm)}`;
 }
@@ -18032,20 +18039,24 @@ function buyJsAppliedNote(ym){
   try{const y=buyJsStatY(ym),d=bd().stat[y],a=d&&d.jsApplied&&d.jsApplied[String(+String(ym).slice(2))];
     return a?"마지막 반영 "+new Date(a.at).toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})+" · 고친 뒤 다시 누르면 바뀐 만큼만 다시 맞춰요":"보자기: 피다 칸 → 보자기 칸 · 피다: 보자기 칸 → 피다 칸 · 마켓: 피다 칸 → 마켓 칸으로 옮겨요 · 전체 금액은 그대로";}catch(e){return "";}
 }
-window.buyJsToStat=function(ym){
-  const M=buyJsMonths(),m=M&&M[ym];if(!m){toast("매입정산 자료가 없어요",true);return;}
+/* v750: auto=true — 매입정산을 고치거나 월마감결제를 매입현황에 반영하면 확인 창 없이 바로 사업장 배분 (매입현황에 없는 이름은 건너뜀) */
+window.buyJsToStat=function(ym,auto){
+  const M=buyJsMonths(),m=M&&M[ym];if(!m){if(!auto)toast("매입정산 자료가 없어요",true);return;}
   const y=buyJsStatY(ym),mo=+String(ym).slice(2),mk=String(mo),d=bd().stat[y];
-  if(!d||!buySplitYear(y)){toast(y+"년 매입현황(마켓·피다·보자기)이 없어요",true);return;}
+  if(!d||!buySplitYear(y)){if(!auto)toast(y+"년 매입현황(마켓·피다·보자기)이 없어요",true);return;}
+  if(auto&&!(d.months||[]).includes(mo))return; /* 그 달 매입현황이 아직 없으면 월마감 반영 때 같이 */
   const names=buyVendorNames(y).filter(n=>n),map=bd().vendorMap||{};
   const mv=[];
-  const add=(nm,amt,from,to)=>{nm=String(nm||"").trim();if(!nm||!amt)return;const t=buyGuessTo(nm,names,map);mv.push({src:nm,name:t,isNew:!names.includes(t),from,to,amt});};
+  const skipNew=[];
+  const add=(nm,amt,from,to)=>{nm=String(nm||"").trim();if(!nm||!amt)return;const t=buyGuessTo(nm,names,map);if(auto&&!names.includes(t)){skipNew.push(nm);return;}mv.push({src:nm,name:t,isNew:!names.includes(t),from,to,amt});};
   const gye=(m.members&&m.members.bojagiGye)||0;
   if(gye){const mk2=names.find(n=>/꽃밥이야기/.test(n))||"(주)꽃밥이야기";mv.push({src:"꽃밥마켓 (자동)",name:mk2,isNew:!names.includes(mk2),from:"pida",to:"bojagi",amt:gye});}
   (m.buyBojagi||[]).forEach(it=>add(it.name,it.amt,"pida","bojagi"));
   (m.buyPida||[]).forEach(it=>add(it.name,it.amt,"bojagi","pida"));
   (m.buyMarket||[]).forEach(it=>add(it.name,it.amt,"pida","market")); /* v475: 피다에서 샀지만 마켓 매입 → 피다 칸 → 마켓 칸 */
   const prev=(d.jsApplied&&d.jsApplied[mk])||null;
-  if(!mv.length&&!prev){toast("반영할 금액이 없어요",true);return;}
+  if(!mv.length&&!prev){if(!auto)toast("반영할 금액이 없어요",true);return;}
+  if(auto&&prev&&JSON.stringify(prev.list.map(x=>[x.name,x.from,x.to,x.amt]))===JSON.stringify(mv.map(x=>[x.name,x.from,x.to,x.amt]))){window.__buyJsSkip=skipNew;return;} /* 바뀐 것 없음 */
   const val=(sc,nm)=>{const r=buyFindRow(y,sc,nm);return (r&&r.m[mk])||0;};
   /* 미리보기: 지난 반영분 되돌린 뒤 새 값 */
   const sim={};const key=(sc,nm)=>sc+"|"+nm;
@@ -18058,7 +18069,7 @@ window.buyJsToStat=function(ym){
   const lines=mv.map(x=>`· ${x.src}${x.src!==x.name?" → "+x.name:""}${x.isNew?" (새 거래처)":""}: ${fmt(x.amt)}원  ${x.take>=x.amt?L[x.from]+"→"+L[x.to]:x.take>0?L[x.from]+"에서 "+fmt(x.take)+"원만 옮기고 나머지는 "+L[x.to]+"에 추가":L[x.to]+"에 추가 ("+L[x.from]+" 칸에 금액 없음)"}`);
   const neg=Object.keys(sim).filter(k=>sim[k]<0).map(k=>{const [sc,nm]=k.split("|");return `${nm} ${L[sc]||sc} ${fmt(sim[k])}`;});
   const msg=`${y}년 ${mo}월 매입현황에 반영할까요?\n\n${lines.join("\n")||"(이번엔 옮길 항목 없음)"}${prev?"\n\n※ 지난번 반영분("+prev.list.length+"건)은 되돌리고 새로 맞춰요":""}${neg.length?"\n\n⚠ 옮긴 뒤 마이너스가 되는 칸: "+neg.join(", ")+"\n   (거래처 이름이 맞는지 확인하세요)":""}`;
-  if(!confirm(msg))return;
+  if(!auto&&!confirm(msg))return;
   if(!(d.months||[]).includes(mo)){d.months=[...(d.months||[]),mo].sort((a,b)=>a-b);d.labels=d.labels||{};d.labels[mk]=d.labels[mk]||mo+"월";}
   const setv=(sc,nm,v)=>{const r=buyEnsureRow(y,sc,nm,"");if(v)r.m[mk]=v;else delete r.m[mk];};
   for(const k in sim){const [sc,nm]=k.split("|");setv(sc,nm,sim[k]);}
@@ -18068,6 +18079,9 @@ window.buyJsToStat=function(ym){
   /* 전체 칸 = 사업장 합 (옮기기만 했으면 그대로, 모자라 더한 만큼은 늘어남) */
   new Set(mv.map(x=>x.name).concat(prev?prev.list.map(x=>x.name):[])).forEach(nm=>buyBizFix1(y,nm,mo));
   d.savedAt=Date.now();buyMark("stat_"+y);
+  window.__buyJsSkip=skipNew;
+  if(auto){toast(mo+"월 매입현황 사업장 배분을 매입정산대로 맞췄어요 ("+mv.length+"건)"+(skipNew.length?" · 매입현황에 없는 이름이라 건너뜀: "+skipNew.join(", "):""));
+    const n=document.getElementById("buyJsNote");if(n)n.textContent=buyJsAppliedNote(ym);return;}
   toast(y+"년 "+mo+"월 매입현황에 "+mv.length+"건 반영했어요 ✓");
   buyJsRender(ym);
 };
