@@ -577,7 +577,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v748</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v749</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -15010,6 +15010,9 @@ function subBarPlace(){if(!document.body.classList.contains("menu-top"))return;c
   for(const [id,sel] of [["subBar",".sb-row"]]){ /* v664: 포스매출은 가운데 정렬 그대로 */const box=document.getElementById(id);const row=box&&box.querySelector(sel);if(!row||!box.offsetParent)continue;
     row.style.marginLeft="0px";const br=box.getBoundingClientRect(),pl=parseFloat(getComputedStyle(box).paddingLeft)||0,tr=tab.getBoundingClientRect(),w=row.getBoundingClientRect().width;
     let left=tr.left-12; /* 탭 왼쪽 끝에 맞춤 */
+    { /* v749: 하위탭 위치 고정 — 하위탭은 늘 위 메뉴 탭 아래에서 시작, 📅 날짜 칸(있을 때만, 너비 제각각)은 그 왼쪽에 */
+      const per=row.querySelector(":scope > .sb-per"),trk=row.querySelector(":scope > .sb-trk");
+      if(per&&trk){const pw=trk.getBoundingClientRect().left-per.getBoundingClientRect().left;left-=pw;}}
     left=Math.max(br.left+pl,Math.min(left,br.right-pl-w));row.style.marginLeft=Math.max(0,left-br.left-pl)+"px";}}
 try{window.addEventListener("resize",()=>setTimeout(subBarPlace,50));}catch(e){}
 /* v675: 지금 보고 있는 달(기간)을 위쪽 고정 줄에 — 탭마다 기억한 값, 없으면 화면의 연·월 고르기에서 읽음 */
@@ -15048,7 +15051,7 @@ function perHide(els){const hide=e=>{e.style.display="none";e.setAttribute("data
   pars.forEach(par=>{if(!par||par.id&&/^tab-/.test(par.id))return;const empty=[...par.childNodes].every(n=>n.nodeType===3?!n.textContent.trim():n.nodeType!==1||n.hasAttribute("data-sidehid")||n.tagName==="STYLE");if(empty)hide(par);});}
 window.perBtnSet=function(i){const b=(window.__perGrp||[])[+i];if(b&&b.isConnected)b.click();};
 /* 위쪽 파란 칸 드롭다운 값을 화면 안 고르기 값과 맞춤 (그려진 뒤) */
-function perDdSync(){const G=window.__perGrp||[];document.querySelectorAll(".sb-per-dd").forEach(w=>{const S2=w.querySelectorAll("select");if(G[0]&&G[0].tagName==="SELECT")S2.forEach((x,i)=>{if(G[i])x.value=G[i].value;});});}
+function perDdSync(){const G=window.__perGrp||[];document.querySelectorAll(".sb-per-dd").forEach(w=>{const S2=w.querySelectorAll("select");if(G[0]&&G[0].tagName==="SELECT")S2.forEach((x,i)=>{if(G[i])x.value=G[i].value;});});try{subBarPlace();}catch(e){}}
 window.perPop=function(btn){const old=document.getElementById("perPop");if(old){old.remove();if(old.__for===btn)return;}
   const src=window.__perSrc;if(!src||!src.isConnected)return;
   const box=document.createElement("div");box.id="perPop";box.__for=btn;
