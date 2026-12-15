@@ -577,7 +577,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v750</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v751</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -21210,11 +21210,12 @@ function debitAcctOf(r,m){
 window.debitPick=async function(inp,which){
   const f=inp.files&&inp.files[0];if(!f)return;
   try{
-    if(!/\.xlsx$/i.test(f.name)){toast("xlsx 파일만 읽을 수 있어요 — 엑셀에서 '다른 이름으로 저장 → Excel 통합 문서(.xlsx)'로 바꿔서 올려주세요",true);return;}
+    if(!/\.xlsx?$/i.test(f.name)){toast("엑셀 파일(.xls·.xlsx)을 올려주세요",true);return;}
     toast("엑셀 읽는 중…");
-    const wb=await pumParse(await f.arrayBuffer());
+    /* v751: 은행에서 받은 예전 엑셀(.xls)도 그대로 읽기 */
+    const aoas=/\.xlsx$/i.test(f.name)?(await pumParse(await f.arrayBuffer())).sheets.map(debitAoa):(await vatReadXls(f)).map(x=>x.rows);
     let bank=null,ec=null;
-    for(const ws of wb.sheets){const aoa=debitAoa(ws);if(!bank){const b=debitParseBank(aoa);if(b&&b.length){bank=b;continue;}}if(!ec){const e=debitParseEc(aoa);if(e&&e.rows.length)ec=e;}}
+    for(const aoa of aoas){if(!bank){const b=debitParseBank(aoa);if(b&&b.length){bank=b;continue;}}if(!ec){const e=debitParseEc(aoa);if(e&&e.rows.length)ec=e;}}
     const B=debitStore();
     if(bank){
       const key=debitMonthKey(bank)||expYm().key;
@@ -21296,7 +21297,7 @@ function renderExpDebit(){
   if(U.debitTaxDirName===undefined&&window.showDirectoryPicker){U.debitTaxDirName=null;window.cardDirGet("debitTaxDir").then(h=>{if(h){U.debitTaxDirName=h.name;if(U.sub==="debit")renderExpDebit();}});}
   const ym=expYm();const key=ym.key;const doc=debitStore()[key];
   const now=new Date();const years=[];for(let y=2025;y<=now.getFullYear()+1;y++)years.push(y);
-  const inpB=`<input type="file" id="debitFileB" accept=".xlsx" style="display:none" onchange="debitPick(this,'bank')"><input type="file" id="debitFileE" accept=".xlsx" style="display:none" onchange="debitPick(this,'ec')">`;
+  const inpB=`<input type="file" id="debitFileB" accept=".xlsx,.xls" style="display:none" onchange="debitPick(this,'bank')"><input type="file" id="debitFileE" accept=".xlsx,.xls" style="display:none" onchange="debitPick(this,'ec')">`;
   const hasB=doc&&doc.rows&&doc.rows.length,hasE=doc&&doc.ec;
   const head=`<div class="card"><div class="card-head"><div class="card-title">💳 체크카드 <span class="unit">은행 거래내역에서 체크카드 출금만 뽑고, 이카운트 원장과 대조해 계정을 채워요</span></div>
     <div class="card-actions"><select class="ctl" onchange="expSel(this.value,${ym.m})">${years.map(y=>`<option ${y===ym.y?"selected":""}>${y}</option>`).join("")}</select>
