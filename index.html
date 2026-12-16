@@ -577,7 +577,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v753</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v754</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -6533,7 +6533,7 @@ function jgRepHtml(f){
   const n=(v)=>v==null||v===""||Number(v)===0?"":fmt(Math.round(Number(v)));
   const tr=(a,b,v,o)=>{o=o||{};return `<tr${o.bg?` style="background:${o.bg}"`:""}>${o.span?`<td colspan="2" style="${c}text-align:center;${o.b?"font-weight:700;":""}">${esc(a)}</td>`:`<td style="${c}text-align:${o.ac||"center"};${o.b?"font-weight:700;":""}">${esc(a)}</td><td style="${c}${o.bc?"text-align:center;":""}">${esc(b)}</td>`}<td style="${c}text-align:right;${o.b?"font-weight:700;":""}">${n(v)}</td></tr>`;};
   let h1=tr("현금","",p.cash)+tr("현금 계","",p.cash,{bg:G,b:1});
-  JG_ACC.forEach((a,i)=>{h1+=tr(i===0?"보통예금":"",a,(p.acc||{})[i]);});
+  JG_ACC.forEach((a,i)=>{if(i>0&&a==="희망재단"&&!Number((p.acc||{})[i]))return;h1+=tr(i===0?"보통예금":"",a,(p.acc||{})[i]);});
   h1+=tr("보통예금 계","",jgSum(p.acc),{bg:G,b:1});
   JG_DEP.forEach((a,i)=>{h1+=tr(i===0?"정기예.적금":"",a,(p.dep||{})[i],{bc:1});});
   h1+=tr("정기예.적금 계","",jgSum(p.dep),{bg:G,b:1});
@@ -6815,7 +6815,9 @@ window.jgExportXlsx=async function(){
     };
     for(let r=1;r<=65;r++){
       const row=SK.rows[String(r)]||SK.rows[r];
-      const attrs=row&&row.a?" "+row.a:"";
+      let attrs=row&&row.a?" "+row.a:"";
+      /* v754: 보통예금 계정(5~12행) 중 모든 기간에 값이 없는 계정은 앱처럼 숨김 (예: 희망재단) */
+      if(r>=5&&r<=12&&!D.some(p=>p&&p.acc&&p.acc[r-5]!=null&&Number(p.acc[r-5])!==0))attrs=attrs.replace(/\s*hidden="[^"]*"/,"")+' hidden="1"';
       x+=`<row r="${M(r)}"${attrs}>`;
       if(row&&row.ab)x+=fixRefs(row.ab);
       if(row&&row.s!=null&&r>=2){
