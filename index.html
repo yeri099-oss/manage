@@ -577,7 +577,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v752</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v753</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -16454,7 +16454,15 @@ function buyDebitTotal(key){
   const M=debitMatch(doc);
   return doc.rows.reduce((a,r,i)=>{if(debitIsOut(r))return a;const A=debitAcctOf(r,M.res[i]);return a+(BUY_DEBIT_ACC.test(String(A.a||"").trim())?(r.amt||0):0);},0);
 }
-function buyCoupangName(y){const d=bd().stat[y];for(const sc of buyScopeKeys(y)){const r=(d.scopes[sc].rows||[]).find(x=>/^쿠팡$/.test(String(x.name).trim()));if(r)return r.name;}return null;}
+/* v753: 체크카드 연동 줄 — '쿠팡' 이름을 바꿔도 따라감 (d.debitNm 기억 → 없으면 거래처 이름 바꾼 기록(vendorMap)을 따라감) */
+function buyCoupangName(y){const d=bd().stat[y];if(!d||!d.scopes)return null;
+  const has=(nm)=>{nm=String(nm||"").trim();if(!nm)return null;for(const sc of buyScopeKeys(y)){const r=(d.scopes[sc].rows||[]).find(x=>String(x.name).trim()===nm);if(r)return r.name;}return null;};
+  let f=d.debitNm&&has(d.debitNm);if(f)return f;
+  const vm=bd().vendorMap||{};let nm="쿠팡";const seen={};
+  while(vm[nm]&&!seen[nm]){seen[nm]=1;nm=vm[nm];}
+  f=has(nm)||has("쿠팡");
+  if(f&&d.debitNm!==f)d.debitNm=f;
+  return f;}
 function buyCoupangSync(y){
   const d=bd().stat[y];if(!d||!d.scopes||typeof debitIsOut!=="function")return false;
   const nm=buyCoupangName(y);if(!nm)return false;
@@ -16498,7 +16506,7 @@ function renderBuyStatCore(){
   const mig=buySplitEnsure(y);/* 2026~ 피다/보자기 분리 (1회) */
   const d=D.stat[y];
   if(buySortYear(y)|buyCoupangSync(y)){d.savedAt=Date.now();buyMark("stat_"+y);}
-  const ms=buyStatMonths(y);
+  const ms=buyStatMonths(y),cpNm=buyCoupangName(y);
   if(!d.scopes[B.ui.statScope])B.ui.statScope="all";
   const sc=B.ui.statScope;
   const rows=d.scopes[sc].rows||[];
@@ -16528,7 +16536,7 @@ function renderBuyStatCore(){
   list.forEach((r)=>{
     const ri=rows.indexOf(r);
     let sum=0;
-    const cpg=/^쿠팡$/.test(String(r.name).trim());
+    const cpg=String(r.name).trim()===String(cpNm||"").trim();
     const tds=ms.map(m=>{const v=r.m[String(m)];if(v!=null){sum+=v;totals[m]=(totals[m]||0)+v;}const au=cpg&&buyDebitTotal(String(y).slice(2)+String(m).padStart(2,"0"))!=null;return `<td class="bsc"${au?' style="background:#EAF2FB" title="비용정리 › 체크카드 중 상품·소모품비 월 합계 (자동 — 체크카드에서 계정·금액을 고치면 여기도 바뀌어요)"':""} onclick="buyStatCell(this,'${sc}',${ri},${m})">${v!=null?fmt(v):""}</td>`;}).join("");
     grand+=sum;
     let flag="";
@@ -16669,7 +16677,7 @@ function buyStatMeta(td,sc,ri,field){
       const exists=buyScopeKeys(y).some(s2=>d.scopes[s2].rows.some(x=>x.name===v));
       const q2=exists?`'${old}'을(를) 기존 거래처 '${v}'에 합칠까요?\n(모든 시트에서, 월별 금액은 더해져요)`:`'${old}' → '${v}' 이름을 바꿀까요?\n(모든 시트에서 같이 바꿔요)`;
       if(confirm(q2)){
-        const from=r._from||old;
+        const from=r._from||old,wasCp=buyCoupangName(y)===old;
         for(const s2 of buyScopeKeys(y)){
           const rows2=d.scopes[s2].rows;
           const rr=rows2.find(x=>x.name===old);
@@ -16678,6 +16686,7 @@ function buyStatMeta(td,sc,ri,field){
           if(tg){for(const k2 in rr.m)tg.m[k2]=(tg.m[k2]||0)+(rr.m[k2]||0);if(!tg.item&&rr.item)tg.item=rr.item;rows2.splice(rows2.indexOf(rr),1);}
           else{rr.name=v;delete rr._from;}
         }
+        if(wasCp)d.debitNm=v;
         bd().vendorMap[from]=v;buyMark("vendorMap");
       }
     }else if(field!=="name")r[field]=v;
