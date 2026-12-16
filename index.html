@@ -577,7 +577,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v754</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v755</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -20326,7 +20326,7 @@ window.renderExpense=renderExpense;
 const EXP_MISC={
   stock:{title:"📦 재고 (부가세 제외)",unit:"매출확정과 같은 저장소 — 여기서 넣으면 매출확정 계산에도 그대로 반영돼요",rows:[["jaegoMarket","마켓"],["jaegoBojagi","보자기"],["jaegoPida","피다"]],sumLabel:"합계"},
   promo:{title:"🎁 판매촉진비 (포인트)",unit:"매출확정 마켓 '포인트 적립'·'포인트 사용 (계)'와 같은 저장소 — 여기서 고치면 매출확정에도 반영돼요",path:"market",rows:[["pointAccum","포인트 적립"],["point","포인트 사용 (계)"]],sumLabel:"",extra:"포인트 사용은 마켓 결제합계에서 현금 몫을 계산할 때 쓰는 값이라, 매출확정에서 확정한 값을 그대로 두고 여기서는 확인용으로 보는 게 안전해요. 포인트 적립만 여기서 고쳐도 돼요."},
-  fee:{title:"💳 판매수수료",unit:"매출확정과 같은 저장소 — 여기서 넣으면 매출확정 계산에도 그대로 반영돼요",rows:[["feeMarket","마켓"],["feeBojagi","보자기"],["feePida","피다"]],sumLabel:"총 합계 (꽃밥이야기 + 꽃밥에피다)",extra:"꽃밥이야기(여신금융 합계)는 마켓+보자기예요. 위 '여신금융 합계'에 넣으면 그 달 카드 매출 비율(매출확정 카드 배분표)로 마켓·보자기에 자동으로 나눠요 · 사업장별 금액은 직접 고칠 수도 있어요. 출처: 여신금융 → 월별매입내역 → 수수료계"}
+  fee:{title:"💳 판매수수료",unit:"매출확정과 같은 저장소 — 여기서 넣으면 매출확정 계산에도 그대로 반영돼요",rows:[["feeMarket","마켓"],["feeBojagi","보자기"],["feePida","피다"]],sumLabel:"총 합계 (꽃밥이야기 + 꽃밥에피다)",extra:"꽃밥이야기(여신금융 합계)는 마켓+보자기예요. 꽃밥이야기 칸의 '여신금융 합계'에 넣으면 그 달 카드 매출 비율(매출확정 카드 배분표)로 마켓·보자기에 자동으로 나눠요 · 사업장별 금액은 직접 고칠 수도 있어요. 출처: 여신금융 → 월별매입내역 → 수수료계"}
 };
 async function renderExpMisc(kind){
   const el=document.getElementById("tab-exp"+kind);if(!el)return;
@@ -20346,7 +20346,7 @@ async function renderExpMisc(kind){
   const inp9=(k)=>`<input type="text" inputmode="numeric" value="${mi[k]?fmt(mi[k]):""}" onchange="expMiscEdit('${ym.key}','${k}',this.value,'${kind}')" style="width:140px;text-align:right;font:inherit;font-size:13px;padding:4px 6px;border:1px solid var(--line,#ddd);border-radius:6px">`;
   const trs=kind==="fee"?( /* v489 */
     /* v490: 꽃밥이야기(세로로 합친 칸) | 마켓·보자기 / 꽃밥에피다(가로로 합친 칸) */
-    `<tr><td class="l" rowspan="2" style="vertical-align:middle;border-right:1px solid var(--line,#e3e3e3)"><b>꽃밥이야기</b><div class="unit" style="font-weight:400">마켓+보자기 ${fmt((mi.feeMarket||0)+(mi.feeBojagi||0))}</div></td><td class="l">마켓</td><td>${inp9("feeMarket")}</td></tr>
+    `<tr><td class="l" rowspan="2" style="vertical-align:middle;border-right:1px solid var(--line,#e3e3e3);background:#F4F9F4"><b>꽃밥이야기</b><div class="unit" style="font-weight:400;margin:4px 0 3px">여신금융 합계 (마켓+보자기)</div><input type="text" inputmode="numeric" value="${(mi.feeMarket||0)+(mi.feeBojagi||0)?fmt((mi.feeMarket||0)+(mi.feeBojagi||0)):""}" onchange="expFeeTotal('${ym.key}',this.value)" title="넣으면 마켓·보자기로 자동 나눠요" style="width:140px;text-align:right;font:inherit;font-size:13px;padding:4px 6px;border:1px solid #9bb5a2;border-radius:6px;background:#fff"><div class="unit" style="font-weight:400;margin-top:3px">→ 마켓·보자기로 자동 나눔</div></td><td class="l">마켓</td><td>${inp9("feeMarket")}</td></tr>
      <tr><td class="l">보자기</td><td>${inp9("feeBojagi")}</td></tr>
      <tr><td class="l" colspan="2"><b>꽃밥에피다</b></td><td>${inp9("feePida")}</td></tr>`)
     :cfg.rows.map(([k,n])=>`<tr><td class="l">${n}</td><td><input type="text" inputmode="numeric" value="${mi[k]?fmt(mi[k]):""}" onchange="expMiscEdit('${ym.key}','${k}',this.value,'${kind}')" style="width:140px;text-align:right;font:inherit;font-size:13px;padding:4px 6px;border:1px solid var(--line,#ddd);border-radius:6px"></td></tr>`).join("");
@@ -20360,8 +20360,8 @@ async function renderExpMisc(kind){
     :cfg.rows.map(([k,n])=>yRow(n,x=>x[k]||0)).join("");
   const yTot=cfg.sumLabel===""?"":`<tr class="total"><td class="l"${kind==="fee"?' colspan="2"':""}><b>${cfg.sumFn?"마켓+보자기":kind==="fee"?"총 합계":"합계"}</b></td>${Array.from({length:12},(_,i)=>{const key=String(ym.y).slice(2)+String(i+1).padStart(2,"0");const mm=M[key];if(!mm||!mm[path])return '<td style="text-align:right;color:#ccc">–</td>';const t=cfg.sumFn?cfg.sumFn(mm[path]):cfg.rows.reduce((a,[k])=>a+(mm[path][k]||0),0);return `<td style="text-align:right"><b>${fmt(t)}</b></td>`;}).join("")}</tr>`;
   el.innerHTML=head+`<span id="expMiscSt" class="footnote" style="float:right"></span>
-    ${kind==="fee"?`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;padding:8px 12px;background:#F4F9F4;border:1px solid #c7e3cc;border-radius:10px;max-width:560px"><b>꽃밥이야기 여신금융 합계</b><input type="text" inputmode="numeric" value="${(mi.feeMarket||0)+(mi.feeBojagi||0)?fmt((mi.feeMarket||0)+(mi.feeBojagi||0)):""}" onchange="expFeeTotal('${ym.key}',this.value)" style="width:140px;text-align:right;font:inherit;font-size:13px;padding:4px 6px;border:1px solid #d1d5db;border-radius:6px"><span class="footnote">넣으면 마켓·보자기로 자동 나눠요</span></div>`:""}
-    <table class="rpt" style="max-width:${kind==="fee"?420:360}px;margin:0"><thead><tr><th class="l"${kind==="fee"?' colspan="2"':""}>${cfg.path==="market"?"항목":"사업장"}</th><th>금액</th></tr></thead><tbody>${trs}
+    
+    <table class="rpt" style="max-width:${kind==="fee"?460:360}px;margin:0"><thead><tr><th class="l"${kind==="fee"?' colspan="2"':""}>${cfg.path==="market"?"항목":"사업장"}</th><th>금액</th></tr></thead><tbody>${trs}
       ${cfg.sumLabel?`<tr style="background:#eef3ee"><td class="l"${kind==="fee"?' colspan="2"':""}><b>${cfg.sumLabel}</b></td><td style="text-align:right"><b>${fmt(sum)}</b></td></tr>`:""}</tbody></table>
     ${cfg.extra?`<div class="footnote" style="margin-top:8px">${cfg.extra}</div>`:""}
     ${kind==="fee"?expFeeVoucherHtml(ym.key,m.misc):""}${kind==="promo"?expPromoVoucherHtml(ym.key,m.market):""}
