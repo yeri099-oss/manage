@@ -577,7 +577,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v762</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v763</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -23253,11 +23253,13 @@ function filesCheckHtml(ym){
       ["🍱 보자기꽃밥 (쿠팡 포함)",add(posSum("bj"),cpV),pv&&pv.pos.bojagi,mv("bojagi"),pv&&!pv.nts.notReady?pv.nts.bojagi:null,pl("bojagi"),EX.bojagi,cpV?`쿠팡이츠 ${fmt(cpV)} (직접 적은 값) 포함`:""],
       ["🛍 온라인 (스마트스토어)",null,pv&&pv.pos.online,mv("online"),null,null,0,""]];
     const sum=i=>{const v=R.map(r=>r[i]).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0):null;};
-    R.push(["합계",sum(1),sum(2),sum(3),sum(4),sum(5),sum(6),""]);
+    /* v763: 합계의 '포스 − 확정'은 포스 자료가 있는 사업장끼리만 (온라인은 포스가 없어서 빼고 비교) */
+    const pb=R.filter(r=>r[1]!=null&&r[2]!=null);
+    R.push(["합계",sum(1),sum(2),sum(3),sum(4),sum(5),sum(6),"",pb.length?pb.reduce((a,r)=>a+r[2],0):null]);
     const f=v=>v==null?'<span class="fi-mu">–</span>':fmt(Math.round(v));
     const df=(a,b,tol)=>{if(a==null||b==null)return '<span class="fi-mu">–</span>';const d=Math.round(a-b);if(!d)return '<span class="fi-ok">✓</span>';return `<b style="color:${Math.abs(d)>(tol||0)?"#dc2626":"#6b7280"}">${d>0?"+":""}${fmt(d)}</b>`;};
     return `<table class="fi-t" style="width:100%;margin:0"><thead><tr><th class="l">사업장</th><th>포스매출<div class="fi-mu" style="font-weight:400">포스 원본</div></th><th>매출확정<div class="fi-mu" style="font-weight:400">포스 기준</div></th><th>포스 − 확정</th><th>⑩ 포스 밖<div class="fi-mu" style="font-weight:400">기타 거래처</div></th><th>매출현황</th><th>현황 − (확정+⑩)</th><th>국세청 기준<div class="fi-mu" style="font-weight:400">참고</div></th><th>월별손익 매출<div class="fi-mu" style="font-weight:400">공급가 · 참고</div></th></tr></thead><tbody>
-      ${R.map((r,i)=>{const dk=["pida","mk","bj"][i];const dn=dk&&posDays[dk];return `<tr${i===R.length-1?' style="font-weight:700;background:#F6F8F4"':""}><td class="l">${r[0]}</td><td>${f(r[1])}${r[7]?`<div class="fi-mu">${r[7]}</div>`:""}${dn&&dn<nd-4?`<div class="fi-mu" style="color:#b45309">${dn}일 치만</div>`:""}</td><td>${f(r[2])}</td><td>${df(r[1],r[2],1000)}</td><td>${r[6]?fmt(Math.round(r[6])):'<span class="fi-mu">–</span>'}</td><td>${f(r[3])}</td><td>${df(r[3],r[2]==null?null:r[2]+(r[6]||0),0)}</td><td>${f(r[4])}</td><td>${f(r[5])}</td></tr>`;}).join("")}</tbody></table>
+      ${R.map((r,i)=>{const dk=["pida","mk","bj"][i];const dn=dk&&posDays[dk];return `<tr${i===R.length-1?' style="font-weight:700;background:#F6F8F4"':""}><td class="l">${r[0]}</td><td>${f(r[1])}${r[7]?`<div class="fi-mu">${r[7]}</div>`:""}${dn&&dn<nd-4?`<div class="fi-mu" style="color:#b45309">${dn}일 치만</div>`:""}</td><td>${f(r[2])}</td><td>${df(r[1],r[8]!==undefined?r[8]:r[2],1000)}</td><td>${r[6]?fmt(Math.round(r[6])):'<span class="fi-mu">–</span>'}</td><td>${f(r[3])}</td><td>${df(r[3],r[2]==null?null:r[2]+(r[6]||0),0)}</td><td>${f(r[4])}</td><td>${f(r[5])}</td></tr>`;}).join("")}</tbody></table>
       <div class="fi-note" style="line-height:1.7">매출현황 = 매출확정 + ⑩ 기타 거래처(포스 밖 매출, '보고 탭에 반영' 때 더해짐)이어야 해요 (다르면 빨강).<br>포스매출엔 포스에 없는 캐치테이블(피다)·직접 적은 쿠팡이츠(보자기)를 더해서 비교해요.<br>포스매출 − 확정: 마켓은 에누리(끝전) 정도 차이는 정상이에요 · 1천 원 넘게 차이 나면 빨강 · 포스매출은 그 달 포스 자료를 다 넣어야 맞아요.<br>국세청 기준은 기타 거래처·세금계산서까지 더한 신고 금액, 월별손익은 공급가(부가세 뺀 금액)라 그대로 비교하진 않아요.</div>`;
   }catch(e){console.error(e);return `<span style="color:#b91c1c">검산 표를 못 만들었어요: ${esc(e.message||String(e))}</span>`;}}
 /* v668: 저장 기록 */
