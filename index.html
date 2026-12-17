@@ -577,7 +577,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v758</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v759</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -16480,7 +16480,7 @@ function buyCoupangSync(y){
     if(!(d.months||[]).includes(mo)){if(!tot)continue;d.months=[...(d.months||[]),mo].sort((a,b)=>a-b);d.labels=d.labels||{};d.labels[mk]=d.labels[mk]||mo+"월";ch=true;}
     /* 다른 사업장 칸에 들어 있던 쿠팡 금액은 비우고 한 칸으로 */
     for(const sc of biz){const r=buyFindRow(y,sc,nm);const want=sc===sc0?tot:0;const cur=(r&&r.m[mk])||0;
-      if(cur!==want){const rr=r||buyEnsureRow(y,sc,nm,"");if(want)rr.m[mk]=want;else delete rr.m[mk];ch=true;}}
+      if(cur!==want&&(r||want)){const rr=r||buyEnsureRow(y,sc,nm,"");if(want)rr.m[mk]=want;else delete rr.m[mk];ch=true;}}
     const ra=buyFindRow(y,"all",nm);if(!ra||(ra.m[mk]||0)!==tot){buyBizFix1(y,nm,mo);ch=true;}
   }
   return ch;
@@ -16827,13 +16827,14 @@ async function buyApplyOpen(){
   for(const t in tgt){
     const v=tgt[t];
     const isNew=!buyScopeKeys(y).some(s2=>buyFindRow(y,s2,t));
-    const brs=bks.map(s2=>buyEnsureRow(y,s2,t,""));
+    /* v759: 금액이 있는 사업장에만 줄을 만듦 (0원인 사업장 시트에 빈 거래처 줄이 생기던 것) */
+    const brs=bks.map(s2=>v[s2]?buyEnsureRow(y,s2,t,""):buyFindRow(y,s2,t));
     const ra=buyEnsureRow(y,"all",t,"");
-    if(isNew){newN++;const from=v.from[0];brs.forEach(r2=>r2._from=from);ra._from=from;}
+    if(isNew){newN++;const from=v.from[0];brs.forEach(r2=>{if(r2)r2._from=from;});ra._from=from;}
     let sum2=0;
-    bks.forEach((s2,i)=>{const a=v[s2];if(a){brs[i].m[mk]=a;sum2+=a;}else delete brs[i].m[mk];});
+    bks.forEach((s2,i)=>{const a=v[s2];if(a){brs[i].m[mk]=a;sum2+=a;}else if(brs[i])delete brs[i].m[mk];});
     if(sum2)ra.m[mk]=sum2;else delete ra.m[mk];
-    if(!ra.item){const it=brs.map(r2=>r2.item).find(x=>x);if(it)ra.item=it;}
+    if(!ra.item){const it=brs.map(r2=>r2&&r2.item).find(x=>x);if(it)ra.item=it;}
     v.from.forEach(nm=>{if(nm!==t)D.vendorMap[nm]=t;});
   }
   /* v750: 월마감 금액으로 새로 채웠으니 지난 매입정산 반영 기록은 지우고, 매입정산대로 사업장 배분 다시 */
@@ -18110,7 +18111,7 @@ window.buyJsToStat=function(ym,auto){
   const msg=`${y}년 ${mo}월 매입현황에 반영할까요?\n\n${lines.join("\n")||"(이번엔 옮길 항목 없음)"}${prev?"\n\n※ 지난번 반영분("+prev.list.length+"건)은 되돌리고 새로 맞춰요":""}${neg.length?"\n\n⚠ 옮긴 뒤 마이너스가 되는 칸: "+neg.join(", ")+"\n   (거래처 이름이 맞는지 확인하세요)":""}`;
   if(!auto&&!confirm(msg))return;
   if(!(d.months||[]).includes(mo)){d.months=[...(d.months||[]),mo].sort((a,b)=>a-b);d.labels=d.labels||{};d.labels[mk]=d.labels[mk]||mo+"월";}
-  const setv=(sc,nm,v)=>{const r=buyEnsureRow(y,sc,nm,"");if(v)r.m[mk]=v;else delete r.m[mk];};
+  const setv=(sc,nm,v)=>{const r=v?buyEnsureRow(y,sc,nm,""):buyFindRow(y,sc,nm);if(!r)return;if(v)r.m[mk]=v;else delete r.m[mk];};
   for(const k in sim){const [sc,nm]=k.split("|");setv(sc,nm,sim[k]);}
   d.jsApplied=d.jsApplied||{};
   d.jsApplied[mk]=mv.length?{at:Date.now(),list:mv.map(x=>({name:x.name,from:x.from,to:x.to,amt:x.amt,take:x.take}))}:undefined;
