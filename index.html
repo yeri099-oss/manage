@@ -577,7 +577,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v760</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v761</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -25903,7 +25903,13 @@ async function uplRouterPick(inp){
           if(typeof CFM_GRP!=='undefined'&&CFM_GRP!=='all'&&CFM_GRP!==(ep?'ep':'mk'))window.cfmGrpSet(ep?'ep':'mk');
           const w=document.getElementById('hy-wrap-'+(ep?'epida':'story'));
           if(!w){alert('현금영수증 파일은 매출확정 › 입력 화면에서 넣어주세요.');continue;}
-          await hyFileW(w,f);try{w.scrollIntoView({behavior:'smooth',block:'center'});}catch(e){}
+          await hyFileW(w,f);
+          /* v761: 파일 넣기 화면에서 넣으면 미리보기(다른 화면)에 [적용하기]가 숨어 있어서 안 들어가던 것 → 바로 적용 */
+          if(window.__filesAuto&&w.__hyM){const HM=w.__hyM;await hyApplyClickW(w);const ee2=w.querySelector('.hyErr');
+            if(ee2&&ee2.style.display==='block'&&ee2.textContent)alert('현금영수증 적용 실패: '+ee2.textContent);
+            else alert('현금영수증 '+(ep?'꽃밥에피다 → ⑦ 국세청 현금영수증':'꽃밥이야기 → ④ 국세청 현금영수증')+'에 넣었어요: '+Object.keys(HM).sort().filter(k=>MONTHS[k]).map(k=>ymLabel(k)+' 공급가 '+fmt(HM[k].gongV)+' · 부가세 '+fmt(HM[k].vatV)+(ep?'':' · 면세 '+fmt(HM[k].myeon))).join(' / '));
+            continue;}
+          try{w.scrollIntoView({behavior:'smooth',block:'center'});}catch(e){}
           alert('현금영수증 '+(ep?'꽃밥에피다':'꽃밥이야기')+' 내역을 읽었어요.\n미리보기에서 확인하고 [적용하기]를 눌러주세요.');
           continue;}
         {const pk=popsKindAoa(aoa); /* v421: POPS 일일매출상세내역 / 전체판매별 — v422: 다른 파일이 화면을 다시 그려도 미리보기가 안 지워지게 맨 마지막에 처리 */
