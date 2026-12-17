@@ -577,7 +577,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v756</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v757</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -18052,7 +18052,7 @@ function buyJsAppliedNote(ym){
     return a?"마지막 반영 "+new Date(a.at).toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})+" · 고친 뒤 다시 누르면 바뀐 만큼만 다시 맞춰요":"보자기: 피다 칸 → 보자기 칸 · 피다: 보자기 칸 → 피다 칸 · 마켓: 피다 칸 → 마켓 칸으로 옮겨요 · 전체 금액은 그대로";}catch(e){return "";}
 }
 /* v750: auto=true — 매입정산을 고치거나 월마감결제를 매입현황에 반영하면 확인 창 없이 바로 사업장 배분 (매입현황에 없는 이름은 건너뜀) */
-/* v756: 매입정산(보자기 꽃밥마켓 자동분)이 매입현황에 한 번도 안 들어간 달 찾기 — 그 달 (주)꽃밥이야기 보자기 칸이 비어 있고 반영 기록도 없을 때만 */
+/* v756: 매입정산(보자기 꽃밥마켓 자동분)이 매입현황에 안 들어간 달 찾기 — 그 달 (주)꽃밥이야기 보자기 칸이 비어 있을 때 */
 async function buyJsMissCheck(y){
   const box=document.getElementById("buyJsMiss");const d=bd().stat[y];
   if(!box||!d||!buySplitYear(y)||!window.__cfmApp)return;
@@ -18061,8 +18061,7 @@ async function buyJsMissCheck(y){
   const miss=[];
   for(const mo of (d.months||[])){
     const mk=String(mo),ym=String(y).slice(2)+String(mo).padStart(2,"0");
-    if(d.jsApplied&&d.jsApplied[mk])continue;
-    if(no[ym])continue;
+    if(no[ym])continue; /* v757: 반영 기록이 있어도 보자기 칸이 비었으면(월마감 반영 등으로 덮어써짐) 빠진 달로 */
     const m=await buyJsEnsure(ym);if(!m){no[ym]=1;continue;}
     const gye=(m.members&&m.members.bojagiGye)||0;if(!gye)continue;
     const rb=vd&&buyFindRow(y,"bojagi",vd);if(rb&&rb.m[mk])continue;
@@ -18074,7 +18073,8 @@ async function buyJsMissCheck(y){
     <button class="btn btn-sm btn-primary" onclick="buyJsMissApply('${y}','${miss.map(x=>x.ym).join(",")}')">📤 ${miss.length>1?"모두 ":""}반영하기</button></div>`:"";
 }
 window.buyJsMissApply=function(y,list){
-  list.split(",").filter(Boolean).forEach(ym=>buyJsToStat(ym,true));
+  const d=bd().stat[y];
+  list.split(",").filter(Boolean).forEach(ym=>{const mk=String(+ym.slice(2));if(d&&d.jsApplied)delete d.jsApplied[mk];buyJsToStat(ym,true);});
   renderBuyStat();
 };
 window.buyJsToStat=function(ym,auto){
