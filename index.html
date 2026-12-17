@@ -577,7 +577,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v757</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v758</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -18056,13 +18056,12 @@ function buyJsAppliedNote(ym){
 async function buyJsMissCheck(y){
   const box=document.getElementById("buyJsMiss");const d=bd().stat[y];
   if(!box||!d||!buySplitYear(y)||!window.__cfmApp)return;
-  const no=window.__buyJsNo=window.__buyJsNo||{};
   const names=buyVendorNames(y).filter(n=>n);const vd=names.find(n=>/꽃밥이야기/.test(n));
   const miss=[];
   for(const mo of (d.months||[])){
     const mk=String(mo),ym=String(y).slice(2)+String(mo).padStart(2,"0");
-    if(no[ym])continue; /* v757: 반영 기록이 있어도 보자기 칸이 비었으면(월마감 반영 등으로 덮어써짐) 빠진 달로 */
-    const m=await buyJsEnsure(ym);if(!m){no[ym]=1;continue;}
+    /* v757: 반영 기록이 있어도 보자기 칸이 비었으면(월마감 반영 등으로 덮어써짐) 빠진 달로 · v758: 못 불러온 달도 다음에 다시 확인 */
+    const m=await buyJsEnsure(ym);if(!m)continue;
     const gye=(m.members&&m.members.bojagiGye)||0;if(!gye)continue;
     const rb=vd&&buyFindRow(y,"bojagi",vd);if(rb&&rb.m[mk])continue;
     miss.push({mo,ym,gye});
@@ -18091,7 +18090,10 @@ window.buyJsToStat=function(ym,auto){
   (m.buyBojagi||[]).forEach(it=>add(it.name,it.amt,"pida","bojagi"));
   (m.buyPida||[]).forEach(it=>add(it.name,it.amt,"bojagi","pida"));
   (m.buyMarket||[]).forEach(it=>add(it.name,it.amt,"pida","market")); /* v475: 피다에서 샀지만 마켓 매입 → 피다 칸 → 마켓 칸 */
-  const prev=(d.jsApplied&&d.jsApplied[mk])||null;
+  let prev=(d.jsApplied&&d.jsApplied[mk])||null;
+  /* v758: 지난 반영 뒤 월마감 반영 등으로 칸이 덮어써졌으면(옮겨 간 칸에 그만큼 없음) 지난 기록은 무시하고 새로 — 되돌리면 서로 지워져서 0이 됐음 */
+  if(prev){const got={};prev.list.forEach(x=>{const k=x.to+"|"+x.name;got[k]=(got[k]||0)+x.amt;});
+    if(Object.keys(got).some(k=>{const [sc,nm]=k.split("|");const r=buyFindRow(y,sc,nm);return ((r&&r.m[mk])||0)<got[k];}))prev=null;}
   if(!mv.length&&!prev){if(!auto)toast("반영할 금액이 없어요",true);return;}
   if(auto&&prev&&JSON.stringify(prev.list.map(x=>[x.name,x.from,x.to,x.amt]))===JSON.stringify(mv.map(x=>[x.name,x.from,x.to,x.amt]))){window.__buyJsSkip=skipNew;return;} /* 바뀐 것 없음 */
   const val=(sc,nm)=>{const r=buyFindRow(y,sc,nm);return (r&&r.m[mk])||0;};
