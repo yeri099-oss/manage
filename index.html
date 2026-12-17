@@ -577,7 +577,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v755</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v756</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -16414,6 +16414,7 @@ function renderBuyStat(){
   const sy=window.scrollY;
   const sc0=[...document.querySelectorAll("#tab-buystat .table-wrap")].map(w=>[w.scrollTop,w.scrollLeft]);
   try{renderBuyStatCore();}finally{window.__buyRendering=0;}
+  try{const y0=buyStatCurY();if(y0)buyJsMissCheck(y0).catch(e=>console.warn(e));}catch(e){}
   const ws=[...document.querySelectorAll("#tab-buystat .table-wrap")];
   ws.forEach((w,i)=>{if(sc0[i]){w.scrollTop=sc0[i][0];w.scrollLeft=sc0[i][1];}});
   window.scrollTo(0,sy);
@@ -16568,7 +16569,7 @@ function renderBuyStatCore(){
       ${upBtn}
     </div>
     <div class="footnote">칸을 누르면 바로 고칠 수 있어요(Enter = 아래 칸으로) · 품목/거래처명도 눌러서 수정 · 선결제·바로결제는 검색해서 직접 기입</div>
-    <div id="buyUnifyBox"></div>
+    <div id="buyUnifyBox"></div><div id="buyJsMiss"></div>
     <div class="table-wrap" style="margin-top:6px"><table class="rpt buy-tbl"><thead><tr><th class="l" style="min-width:80px">품목</th><th class="l" style="min-width:130px">거래처명</th>${mCols}<th style="min-width:90px">계</th><th class="bdel" style="width:34px"></th></tr></thead>
     <tbody>${body}</tbody>
     <tfoot><tr style="background:#eef3ee"><td class="l"><b>합계${q?" (검색결과)":""}</b></td><td></td>${totTds}<td style="text-align:right"><b>${fmt(grand)}</b></td><td class="bdel" style="background:#eef3ee"></td></tr></tfoot></table></div>`;
@@ -18051,6 +18052,31 @@ function buyJsAppliedNote(ym){
     return a?"마지막 반영 "+new Date(a.at).toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})+" · 고친 뒤 다시 누르면 바뀐 만큼만 다시 맞춰요":"보자기: 피다 칸 → 보자기 칸 · 피다: 보자기 칸 → 피다 칸 · 마켓: 피다 칸 → 마켓 칸으로 옮겨요 · 전체 금액은 그대로";}catch(e){return "";}
 }
 /* v750: auto=true — 매입정산을 고치거나 월마감결제를 매입현황에 반영하면 확인 창 없이 바로 사업장 배분 (매입현황에 없는 이름은 건너뜀) */
+/* v756: 매입정산(보자기 꽃밥마켓 자동분)이 매입현황에 한 번도 안 들어간 달 찾기 — 그 달 (주)꽃밥이야기 보자기 칸이 비어 있고 반영 기록도 없을 때만 */
+async function buyJsMissCheck(y){
+  const box=document.getElementById("buyJsMiss");const d=bd().stat[y];
+  if(!box||!d||!buySplitYear(y)||!window.__cfmApp)return;
+  const no=window.__buyJsNo=window.__buyJsNo||{};
+  const names=buyVendorNames(y).filter(n=>n);const vd=names.find(n=>/꽃밥이야기/.test(n));
+  const miss=[];
+  for(const mo of (d.months||[])){
+    const mk=String(mo),ym=String(y).slice(2)+String(mo).padStart(2,"0");
+    if(d.jsApplied&&d.jsApplied[mk])continue;
+    if(no[ym])continue;
+    const m=await buyJsEnsure(ym);if(!m){no[ym]=1;continue;}
+    const gye=(m.members&&m.members.bojagiGye)||0;if(!gye)continue;
+    const rb=vd&&buyFindRow(y,"bojagi",vd);if(rb&&rb.m[mk])continue;
+    miss.push({mo,ym,gye});
+  }
+  const box2=document.getElementById("buyJsMiss");if(!box2||buyStatCurY()!==y)return;
+  box2.innerHTML=miss.length?`<div style="margin:8px 0;padding:8px 12px;border:1px solid #f0c36d;background:#FFF8E6;border-radius:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    <span>⚠ <b>${miss.map(x=>x.mo+"월").join("·")}</b> 매입정산(보자기 꽃밥마켓 자동 ${miss.map(x=>fmt(x.gye)).join(" / ")}원)이 매입현황 사업장 배분에 아직 안 들어갔어요</span>
+    <button class="btn btn-sm btn-primary" onclick="buyJsMissApply('${y}','${miss.map(x=>x.ym).join(",")}')">📤 ${miss.length>1?"모두 ":""}반영하기</button></div>`:"";
+}
+window.buyJsMissApply=function(y,list){
+  list.split(",").filter(Boolean).forEach(ym=>buyJsToStat(ym,true));
+  renderBuyStat();
+};
 window.buyJsToStat=function(ym,auto){
   const M=buyJsMonths(),m=M&&M[ym];if(!m){if(!auto)toast("매입정산 자료가 없어요",true);return;}
   const y=buyJsStatY(ym),mo=+String(ym).slice(2),mk=String(mo),d=bd().stat[y];
