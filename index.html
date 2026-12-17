@@ -577,7 +577,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v763</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v764</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -25400,7 +25400,7 @@ function compute(m){
      현영만 국세청 현영에 들어 있으니 마켓 현영에서 빼고, 그 몫은 소매에 되돌려 놓음 → 마켓 계 = 포스 마켓, 합계 = 포스 + 스마트스토어 */
   /* v507: 2610부터만 (9월까지는 부가세 신고가 끝나 예전 계산 그대로 — 스마트스토어를 마켓에서 뺌) */
   const ssAdd=(()=>{let k=m.__ym;if(!k){try{k=Object.keys(MONTHS).find(x=>MONTHS[x]===m);}catch(e){}}if(!k)k=CUR;return String(k||'')>='2610';})();
-  const s27=ssAdd?0:1;
+  const s27=ssAdd?0:1;V.ssAdd=ssAdd;
   V.B31=V.B17-V.B24-s27*V.B27;V.C31=V.C17-V.C24-s27*V.C27;V.D31=V.B31+V.C31;V.E31=V.E17-V.E24-s27*V.E27;V.F31=V.D31+V.E31;
   V.B32=V.B18-V.B28;V.C32=V.C18-V.C28;V.D32=V.B32+V.C32;V.E32=V.E18-V.E28;V.F32=V.D32+V.E32;
   if(ssAdd){V.B33=V.B19-V.B25+V.B28;V.C33=V.C19-V.C25+V.C28;V.E33=V.E19-V.E25+V.E28;}
@@ -27448,14 +27448,17 @@ function cfmVerifyHtml(m){
       '홈택스 현금영수증 각 칸의 합 ↔ 확정표 국세청 현영 계');
   add('국세청 카드 과세+면세 = 카드매출 합계',
       V.D17+V.E17, V.H20, '배분된 과세·면세를 다시 합치면 국세청 총액이 나와야 해요');
+  /* v764: 2610부터는 스마트스토어(온라인)를 포스 밖 매출로 따로 더함 → 위쪽 표의 계(포스)에 온라인을 더한 것과 비교 */
   add('세 사업부 합 = 전체 합계',
-      V.F26+V.F30+V.F34, V.F16,
-      '보자기 계 + 온라인 계 + 마켓 계 ↔ 위쪽 표의 계 — 나눈 걸 다시 합쳐 확인');
+      V.F26+V.F30+V.F34, V.F16+(V.ssAdd?V.F30:0),
+      V.ssAdd?'보자기 계 + 온라인 계 + 마켓 계 ↔ 위쪽 표의 계(포스) + 온라인(스마트스토어, 포스 밖) — 나눈 걸 다시 합쳐 확인':'보자기 계 + 온라인 계 + 마켓 계 ↔ 위쪽 표의 계 — 나눈 걸 다시 합쳐 확인');
   add('국세청 카드+현영+소매 = 전체 합계',
       V.F17+V.F18+V.F19, V.F16, '카드로 잡힌 것, 현금영수증, 소매(나머지)를 합치면 전체와 같아야 해요');
   add('보자기 계 = 보자기 실제 매출',
       V.F26, V.F15, '사업부 나누기의 보자기 계 ↔ 보자기포스 소계(현금+카드+키오스크) — 예전 엑셀에선 보자기포스 카드가 이중으로 들어가 달랐어요');
-  add('마켓 계 + 온라인 계 = 마켓포스매출 계',
+  if(V.ssAdd)add('마켓 계 = 마켓포스매출 계',
+      V.F34, V.F11, '사업부로 나눈 마켓 계 ↔ 위쪽 마켓포스매출 계 (온라인 스마트스토어는 포스 밖이라 따로)');
+  else add('마켓 계 + 온라인 계 = 마켓포스매출 계',
       V.F34+V.F30, V.F11, '사업부로 나눈 마켓+온라인을 합치면 위쪽 마켓포스매출 계와 같아야 해요');
   const smOk=V.F19>=0&&V.D19>=-2&&V.E19>=-2;
   rows.push({name:'소매가 음수가 아닌지',a:V.F19,b:0,diff:null,ok:smOk,note:'소매 계 '+fmt(V.F19)+' · 과세 '+fmt(V.D19)+' · 면세 '+fmt(V.E19)});
@@ -27486,7 +27489,7 @@ function cfmVerifyHtml(m){
     +'② 마켓포스매출 계 <b>'+fmt(V.F11)+'</b> = 소계 '+fmt(V.F8)+' − 꽃밥 세금계산서 '+fmt(V.F9)+' − 기타 세금계산서 '+fmt(V.F10)+'<br>'
     +'③ 전체 합계 <b>'+fmt(V.F16)+'</b> = 마켓포스매출 계 '+fmt(V.F11)+' + 보자기포스 소계 '+fmt(V.F15)+'<br>'
     +'④ 소매 <b>'+fmt(V.F19)+'</b> = 전체 '+fmt(V.F16)+' − 국세청 카드 '+fmt(V.F17)+' − 현금영수증 '+fmt(V.F18)+'<br>'
-    +'⑤ 사업부로 다시 나누면: 보자기 '+fmt(V.F26)+' + 온라인 '+fmt(V.F30)+' + 마켓 '+fmt(V.F34)+' = <b>'+fmt(V.F35)+'</b> (③과 같아야 해요)</div>';
+    +'⑤ 사업부로 다시 나누면: 보자기 '+fmt(V.F26)+' + 온라인 '+fmt(V.F30)+' + 마켓 '+fmt(V.F34)+' = <b>'+fmt(V.F35)+'</b> '+(V.ssAdd?'(③ + 온라인 '+fmt(V.F30)+' = '+fmt(V.F16+V.F30)+'과 같아야 해요 — 10월부터 스마트스토어는 포스 밖 매출로 따로 더해요)':'(③과 같아야 해요)')+'</div>';
   /* 월별 검증 추이: 저장된 모든 달을 같은 기준으로 재계산 */
   const yms=Object.keys(MONTHS).sort();
   if(yms.length>1){
