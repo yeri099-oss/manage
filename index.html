@@ -577,7 +577,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v761</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v762</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -25899,7 +25899,10 @@ async function uplRouterPick(inp){
         if(window.mkposKindAoa){const k2=window.mkposKindAoa(aoa);if(k2==='cpe'||k2==='kiosk'){try{await window.mkposIngestAoa(aoa,true);}catch(e){console.warn(e);}if(k2==='kiosk'){alert(f.name+'\n\n키오스크 주문관리 → 보자기꽃밥 탭에 넣었어요');continue;}}} /* v637: 쿠팡이츠는 매출확정에도, 보자기꽃밥 탭에도 */
         if(niceIsAoa(aoa)){try{await niceFile(f);}catch(e){alert(f.name+' 읽기 실패: '+(e.message||e));}continue;}
         if(hyIsAoa(aoa)){ /* v481: 홈택스 현금영수증 매출내역 */
-          const ep=!confirm(f.name+'\n\n홈택스 현금영수증 매출내역이에요.\n꽃밥이야기(마켓·보자기) 것이면 [확인], 꽃밥에피다(인사동) 것이면 [취소]를 눌러주세요.');
+          /* v762: 확인/취소 대신 사업장 이름 버튼으로 고르기 */
+          const pick=await askChoice('🧾 홈택스 현금영수증 매출내역',f.name+'\n\n어느 사업장 것이에요?',[['mk','🛒 꽃밥이야기 (마켓·보자기)','#2f6b3f'],['ep','🍽 꽃밥에피다 (인사동)','#b45309'],['','안 넣기','']]);
+          if(!pick){alert(f.name+' — 넣지 않았어요');continue;}
+          const ep=pick==='ep';
           if(typeof CFM_GRP!=='undefined'&&CFM_GRP!=='all'&&CFM_GRP!==(ep?'ep':'mk'))window.cfmGrpSet(ep?'ep':'mk');
           const w=document.getElementById('hy-wrap-'+(ep?'epida':'story'));
           if(!w){alert('현금영수증 파일은 매출확정 › 입력 화면에서 넣어주세요.');continue;}
@@ -26337,6 +26340,20 @@ async function hyFileW(wrap,f){
   try{const aoa=await apReadXlsx(f);wrap.style.display='block';wrap.querySelector('.hyTa').value=aoa.map(r=>r.map(x=>String(x==null?'':x)).join('\t')).join('\n');await hyParseClickW(wrap);}
   catch(e){if(ee){ee.style.display='block';ee.textContent=f.name+' 읽기 실패: '+(e.message||e);}console.error(e);}
 }
+/* v762: 버튼 고르기 창 — opts=[[값,글,색]] · 값 ''(또는 바깥 누름) = 고르지 않음 → '' */
+function askChoice(title,msg,opts){return new Promise(res=>{
+  const bg=document.createElement('div');bg.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:100000;display:flex;align-items:center;justify-content:center';
+  const bx=document.createElement('div');bx.style.cssText='background:#fff;border-radius:14px;padding:20px 22px;max-width:440px;width:92%;box-shadow:0 10px 40px rgba(0,0,0,.25);font-family:inherit';
+  const h=document.createElement('div');h.style.cssText='font-weight:700;font-size:16px;margin-bottom:8px';h.textContent=title;
+  const t=document.createElement('div');t.style.cssText='white-space:pre-wrap;font-size:13.5px;color:#444;margin-bottom:14px;word-break:break-all';t.textContent=msg;
+  const bw=document.createElement('div');bw.style.cssText='display:flex;flex-direction:column;gap:8px';
+  const done=v=>{bg.remove();res(v);};
+  opts.forEach(([v,lab,col])=>{const b=document.createElement('button');b.type='button';b.textContent=lab;
+    b.style.cssText='font:inherit;font-size:14.5px;font-weight:700;padding:11px 14px;border-radius:10px;cursor:pointer;'+(col?`background:${col};color:#fff;border:none`:'background:#fff;color:#555;border:1px solid #ccc;font-weight:500');
+    b.onclick=()=>done(v);bw.appendChild(b);});
+  bg.onclick=e=>{if(e.target===bg)done('');};
+  bx.append(h,t,bw);bg.appendChild(bx);document.body.appendChild(bg);
+});}
 function hyIsAoa(aoa){for(let i=0;i<Math.min(aoa.length,8);i++){const r=(aoa[i]||[]).map(x=>String(x).replace(/\s/g,''));if(r.some(t=>t.indexOf('매출일시')>=0||t.indexOf('거래일시')>=0)&&r.includes('부가세')&&r.some(t=>t.indexOf('총금액')>=0)&&r.some(t=>t.indexOf('승인번호')>=0||t.indexOf('용도구분')>=0||t.indexOf('발행구분')>=0))return true;}return false;}
 async function hyParseClickW(wrap){
   const ee=wrap.querySelector('.hyErr');if(ee)ee.style.display='none';
