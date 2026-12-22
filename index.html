@@ -16,6 +16,8 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <style>
 /* ===== 꽃밥이야기 매출현황 ===== */
+/* v772: 매출확정 ⑤ 스마트스토어는 보기만 (입력은 판매대행 탭) */
+.ss-lock input,.ss-lock textarea{pointer-events:none;background:#f3f4f6!important;color:#555}.ss-lock #ssPasteBtn,.ss-lock #ssReset{display:none}
 :root {
   --surface-1: #fcfcfb;
   --page: #f9f9f7;
@@ -577,7 +579,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v771</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v772</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -4540,6 +4542,55 @@ function renderEpida(){
         scales:{y:{grid:{color:"#e1e0d9"},border:{display:false}},x:catScaleX}}});
   }
 }
+/* v772: 스마트스토어 세부(과세·면세·카드·현금영수증·기타, 부가세 신고내역 붙여넣기)는 판매대행 탭에서 입력
+   값은 지금처럼 매출확정 그 달 ⑤(m.ss)에 저장되고, 판매대행 표·매출현황엔 합계가 자동으로 (cfmSyncSS) — 판매대행 칸을 직접 고쳐서 덮어써지는 일 없게 2602부터 칸을 잠금 */
+const AG_SS_FROM = "2602";
+const agYm = (y, m) => String(y).slice(2) + String(m).padStart(2, "0");
+const AG_SS_LOCK = "2606"; /* 2602~2605는 판매대행 값과 매출확정 ⑤ 합계가 달라서(따로 적은 값) 칸을 그대로 둠 */
+const agSsLocked = (y, m, ch) => /스마트|네이버/.test(ch) && agYm(y, m) >= AG_SS_LOCK;
+function agSsMonths(y) { return MONTHS.filter((m) => agYm(y, m) >= AG_SS_FROM); }
+function agSsCardHtml(year) {
+  if (!S.user || S.user.role !== "admin") return "";
+  const ms = agSsMonths(year); if (!ms.length) return "";
+  let mo = S.ui.agSsMonth && ms.includes(String(S.ui.agSsMonth)) ? String(S.ui.agSsMonth) : null;
+  if (!mo) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); mo = d.getFullYear() === Number(year) && ms.includes(String(d.getMonth() + 1)) ? String(d.getMonth() + 1) : ms[ms.length - 1]; }
+  S.ui.agSsMonth = mo;
+  return `<div class="card" id="agSsCard"><div class="card-head"><div class="card-title">🛍 스마트스토어 세부 입력 <span class="unit">부가세 신고내역 기준 · 여기서 적으면 매출확정 ⑤ · 이카운트 입력용 표 · 위 표 · 매출현황에 같이 들어가요</span></div>
+    <div class="card-actions"><select onchange="S.ui.agSsMonth=this.value;S.ui.agSsMsg='';renderAgency()">${ms.map((m) => `<option value="${m}" ${m === mo ? "selected" : ""}>${year}년 ${m}월</option>`).join("")}</select></div></div>
+    <div id="agSsBody"><div class="loading"><span class="spin"></span></div></div></div>`;
+}
+async function agSsFill(year) {
+  const el = document.getElementById("agSsBody"); if (!el) return;
+  const mo = String(S.ui.agSsMonth), ym = agYm(year, mo);
+  try { if (!window.__cfmApp || !window.__cfmApp.ready) await window.__cfmInit(); }
+  catch (e) { console.error(e); el.innerHTML = `<div class="form-hint">매출확정 자료를 못 불러왔어요: ${esc(e.message || String(e))}</div>`; return; }
+  const A = window.__cfmApp;
+  if (!A || !A.ready) { el.innerHTML = `<div class="form-hint">매출확정 자료를 아직 못 불러왔어요. 잠시 뒤 다시 열어 주세요.</div>`; return; }
+  if (document.getElementById("agSsBody") !== el || String(S.ui.agSsMonth) !== mo) return;
+  const m = A.MONTHS[ym] || null, ss = (m && m.ss) || {}, n0 = (v) => Number(v) || 0;
+  const I = m && A.deriveInputs ? A.deriveInputs(m) : null;
+  const cell = (p, v) => `<input type="text" inputmode="numeric" class="cell-in" style="width:110px" value="${n0(v) ? fmt(n0(v)) : ""}" onchange="agSsSet('${ym}','${p}',this.value)">`;
+  el.innerHTML = `<table class="rpt" style="max-width:560px"><thead><tr><th class="c">${mo}월</th><th>계</th><th>과세</th><th>면세</th></tr></thead><tbody>
+      <tr class="total"><td class="lab">합계</td><td><b>${fmt(n0(ss.gwase) + n0(ss.myeon))}</b></td><td>${cell("ss.gwase", ss.gwase)}</td><td>${cell("ss.myeon", ss.myeon)}</td></tr>
+      ${[["card", "카드"], ["hyeon", "현금영수증"], ["gita", "기타"]].map(([k, nm]) => { const sp = (I && I.sp && I.sp[k]) || [0, 0]; return `<tr><td class="lab">${nm}</td><td>${cell("ss." + k, ss[k])}</td><td>${fmt(sp[0] || 0)}</td><td>${fmt(sp[1] || 0)}</td></tr>`; }).join("")}
+    </tbody></table>
+    <div style="margin-top:10px"><textarea id="agSsTa" style="width:100%;max-width:560px;min-height:70px;font-size:12px" placeholder="스마트스토어 › 부가세 신고내역 표를 마우스로 드래그해서 복사(Ctrl+C) → 여기에 붙여넣기(Ctrl+V) → [적용]"></textarea>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:6px"><button class="btn btn-primary btn-sm" onclick="agSsPaste('${ym}')">적용</button><span class="unit">${esc(S.ui.agSsMsg || "")}</span></div></div>
+    <div class="footnote">합계(과세·면세)를 적거나 표를 붙여넣으면 위 표 스마트스토어 ${mo}월과 매출현황 온라인이 같이 바뀌어요 · 카드·현금영수증·기타(채널 매출 계)는 과세·면세 배분이 자동이고 이카운트 입력용 표 온라인 줄에 쓰여요.</div>`;
+}
+window.agSsSet = function (ym, p, v) { const A = window.__cfmApp; if (!A || !A.ready) return; A.setField(ym, `input[data-p="${p}"]`, v); renderAgency(); };
+window.agSsPaste = function (ym) {
+  const ta = document.getElementById("agSsTa"); const v = ta ? ta.value : ""; if (!v.trim()) return;
+  const A = window.__cfmApp; if (!A || !A.ready) return;
+  A.ensureCur(ym); const t = document.querySelector("#pg-input #ssPasteTa"); if (!t) { alert("스마트스토어 칸을 찾지 못했어요"); return; }
+  t.value = v; A.click(ym, "#ssPasteApply");
+  const mm = document.querySelector("#pg-input #ssPasteMsg"); S.ui.agSsMsg = mm ? mm.textContent : ""; renderAgency();
+};
+window.agGoMonth = function (y, mo) {
+  S.ui.agencyYear = Number(y); S.ui.agSsMonth = String(Number(mo)); S.ui.agSsMsg = "";
+  switchTab("sales"); setSalesSub("agency");
+  setTimeout(() => { const c = document.getElementById("agSsCard"); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" }); }, 400);
+};
 function renderAgency() {
   const el = document.getElementById("tab-agency");
   const yrs = yearsOf("agency");
@@ -4601,7 +4652,7 @@ function renderAgency() {
     for (const ch of oCh) {
       const v = c?.online?.[ch];
       colTot["o:" + ch] = (colTot["o:" + ch] || 0) + (v || 0);
-      tr += `<td${vb}>${edNum(v, ds("online", ch))}</td>`;
+      tr += `<td${vb}>${agSsLocked(year, m, ch) && S.user?.role === "admin" ? `<a href="#" title="아래 '스마트스토어 세부 입력'에서 고쳐요" onclick="event.preventDefault();agGoMonth(${year},${m})">${v != null && v !== "" ? fmt(v) : "입력"}</a>` : edNum(v, ds("online", ch))}</td>`;
     }
     if (oCh.length) { tr += `<td class="cy"><b>${c && c.oSub != null ? fmt(c.oSub) : ""}</b></td>`; tOSub += c?.oSub || 0; }
     tr += `<td class="cy2"><b>${c && c.total != null ? fmt(c.total + gAdj) : ""}</b></td>`;
@@ -4621,8 +4672,9 @@ function renderAgency() {
     <div class="table-wrap">
       <table class="rpt"><thead>${head1}${head2}</thead><tbody>${rows}<tr class="total trg">${trT}</tr></tbody></table>
     </div>
-    <div class="footnote">${grossOn?`🚚 지금은 쿠팡이츠에 배달비를 포함한 총금액으로 보는 중이에요 (기본·엑셀·국세청 대사는 주문금액 기준).<br>`:""}<span style="display:inline-block;width:11px;height:11px;background:#E2EFDA;border:1px solid #b5cba7;border-radius:2px;vertical-align:-1px"></span> 초록 칠 = 국세청(홈택스) 자료로 검증된 달 · 흰색 = 각 홈페이지에서 확인한 임시 금액. "표에서 바로입력"을 켜면 달마다 검증 체크를 켜고 끌 수 있어요.<br>온라인 판매는 매 분기 국세청 자료로 정산해요. 1~3월분 4월 17일경 · 4~6월분 7월 17일경 · 7~9월분 10월 17일경 · 10~12월분 이듬해 1월 17일경 반영. 채널은 설정 탭에서 추가·삭제할 수 있어요.</div>
+    <div class="footnote">${agSsMonths(year).length && S.user?.role === "admin" ? `🛍 스마트스토어는 아래 '스마트스토어 세부 입력'에서 적어요 (표의 금액을 누르면 그 달로) · 자사몰·카페24 등은 표에서 바로 적으면 매출확정에 자동으로 들어가요.<br>` : ""}${grossOn?`🚚 지금은 쿠팡이츠에 배달비를 포함한 총금액으로 보는 중이에요 (기본·엑셀·국세청 대사는 주문금액 기준).<br>`:""}<span style="display:inline-block;width:11px;height:11px;background:#E2EFDA;border:1px solid #b5cba7;border-radius:2px;vertical-align:-1px"></span> 초록 칠 = 국세청(홈택스) 자료로 검증된 달 · 흰색 = 각 홈페이지에서 확인한 임시 금액. "표에서 바로입력"을 켜면 달마다 검증 체크를 켜고 끌 수 있어요.<br>온라인 판매는 매 분기 국세청 자료로 정산해요. 1~3월분 4월 17일경 · 4~6월분 7월 17일경 · 7~9월분 10월 17일경 · 10~12월분 이듬해 1월 17일경 반영. 채널은 설정 탭에서 추가·삭제할 수 있어요.</div>
   </div>
+  ${agSsCardHtml(year)}
   <div class="card">
     <div class="card-title">${year}년 ${dName} 매출</div>
     <div class="chart-box"><canvas id="ch-agency-deliv"></canvas></div>
@@ -4633,6 +4685,7 @@ function renderAgency() {
     ${onCap ? `<div class="footnote">유난히 큰 달은 막대를 위에서 잘라 그리고 실제 금액을 빨간 글씨로 표기했어요 (막대에 마우스를 올리면 채널별 금액이 보여요).</div>` : ``}
   </div>
 `;
+  agSsFill(year); /* v772 */
   makeChart("ch-agency-deliv", {
     type: "line",
     data: {
@@ -15546,8 +15599,8 @@ function openAgencyForm(year, month) {
     }
     if (Y.onlineChannels?.length) {
       html += `<div class="form-hint" style="margin:8px 0 6px"><b>온라인</b></div><div class="form-row">`;
-      html += Y.onlineChannels.map((ch) =>
-        `<div class="form-field"><label>${esc(ch)}</label><input type="text" inputmode="numeric" class="num ag-o" data-ch="${esc(ch)}" value="${md.online?.[ch] != null ? fmt(md.online[ch]) : ""}"></div>`).join("");
+      html += Y.onlineChannels.map((ch) => { const lk = agSsLocked(y, m, ch);
+        return `<div class="form-field"><label>${esc(ch)}${lk ? ' <span class="unit">(세부 입력에서)</span>' : ""}</label><input type="text" inputmode="numeric" class="num ag-o" data-ch="${esc(ch)}" value="${md.online?.[ch] != null ? fmt(md.online[ch]) : ""}"${lk ? ' readonly title="판매대행 탭 아래 스마트스토어 세부 입력에서 고쳐요" style="background:#f3f4f6"' : ""}></div>`; }).join("");
       html += `</div>`;
     }
     if (!Y.deliveryChannels?.length && !Y.onlineChannels?.length)
@@ -23102,7 +23155,13 @@ async function renderFiles(){
       R(ST(UP.pops,g("kkotbap.card")>0||g("kkotbap.cash")>0),"피다 일일매출상세내역",src("pops")||"POPS CLOUD › 영업속보 › 일일매출상세내역","매출확정 ⑦ 카드·현금·고객수 · 꽃밥에피다 탭 · 매출현황 피다",MT(UP.pops,g("kkotbap.card")||g("kkotbap.cash")?`카드 ${won(g("kkotbap.card"))} · 현금 ${won(g("kkotbap.cash"))}`:""))]],
     ["🧾 홈택스 · 단말기",[
       R(ST(UP.ntszp,g("nts.zeropay")>0),"제로페이 부가세내역",src("ntszp")||"홈택스 › 제로페이 부가세내역","매출확정 ④ 제로페이",MT(UP.ntszp,g("nts.zeropay")?won(g("nts.zeropay")):"")),
-      R(m&&(m.nice||m.niceNone)?"ok":"opt","카드단말기 거래상세내역 (쓴 달만)","나이스 › 통합거래조회 (비밀번호 파일 가능)","임의결제 대조 → 매출확정 ⑩ 카드단말기",m&&m.nice?`${(m.nice.rows||[]).length}건`:m&&m.niceNone?"이번 달 안 씀":"")]]];
+      R(m&&(m.nice||m.niceNone)?"ok":"opt","카드단말기 거래상세내역 (쓴 달만)","나이스 › 통합거래조회 (비밀번호 파일 가능)","임의결제 대조 → 매출확정 ⑩ 카드단말기",m&&m.nice?`${(m.nice.rows||[]).length}건`:m&&m.niceNone?"이번 달 안 씀":"")]],
+    /* v772: 판매대행 입력 (스마트스토어 세부 · 자사몰 · 카페24 등) — 판매대행 탭 그 달로 바로가기 */
+    ["🌐 판매대행 — 온라인",[(()=>{const ssT=m?(Number(m.ss&&m.ss.gwase)||0)+(Number(m.ss&&m.ss.myeon)||0):0;
+      const on=((((S.data.agency||{})[y]||{}).months||{})[String(mo)]||{}).online||{};const oth=Object.keys(on).filter(ch=>!/스마트|네이버/.test(ch)&&Number(on[ch]));
+      const btn=`<button class="btn btn-sm" onclick="agGoMonth(${y},${mo})">판매대행 ${mo}월 입력 ›</button>`;
+      return R(ssT>0?"ok":"no","판매대행 입력 (스마트스토어 · 자사몰 · 카페24)","스마트스토어 › 부가세 신고내역 · 자사몰·카페24 관리자 사이트 매출","매출확정 ⑤ 스마트스토어 · 🌐 온라인 판매대행 · 매출현황 온라인",
+        "",`<div>${ssT?`스마트스토어 ${won(ssT)}`:'<span style="color:#b45309">스마트스토어 아직</span>'}${oth.length?` · ${oth.map(ch=>esc(ch)+" "+won(Number(on[ch]))).join(" · ")}`:""}</div>${btn}`);})()]]];
   const all=groups.flatMap(x=>x[1]).filter(r=>r.st!=="opt"&&r.st!=="wait");const done=all.filter(r=>r.st==="ok"||r.st==="man").length;
   const ico={man:'<span class="fi-st man" title="파일 없이 직접 적은 값">✎</span>',ok:'<span class="fi-st ok">✓</span>',part:'<span class="fi-st part">…</span>',no:'<span class="fi-st no"></span>',wait:'<span class="fi-st wait">⏳</span>',opt:'<span class="fi-st opt">–</span>'};
   const grpHtml=groups.map(([t,L])=>`<div class="fi-grp"><div class="fi-gt">${t}</div>${L.map(r=>`<div class="fi-row ${r.st}">${ico[r.st]}<div class="fi-main"><div class="fi-nm">${esc(r.nm)}</div><div class="fi-path">${esc(r.path.replace(/\s*→\s*엑셀.*$/,""))}</div></div><div class="fi-fill">${esc(r.fills)}</div><div class="fi-txt">${r.html||""}${r.txt?`<div>${esc(r.txt)}</div>`:(r.st==="no"&&!r.html?'<span style="color:#b45309">아직</span>':"")}</div></div>`).join("")}</div>`).join("");
@@ -23124,13 +23183,12 @@ async function renderFiles(){
     ["🍽 꽃밥에피다",[["캐치테이블 (계)","kkotbap.catchGye","",1],["국세청 카드","kkotbap.ntsCard","",0,"홈택스"],["국세청 현금영수증","kkotbap.ntsHyeon","",0,"홈택스"],["국세청 제로페이","kkotbap.ntsZero","",1,"홈택스 · 있을 때"],["세금계산서 발행분 (포스엔 현금)","kkotbap.taxInv","",1,"있을 때"],["고객수","kkotbap.guest"]]]];
   /* v645: 스마트스토어 — 부가세 신고내역 표 붙여넣기 → 과세·면세 + 카드·현금영수증·기타 배분 */
   let ssHtml="";if(m){const I=A.deriveInputs?A.deriveInputs(m):null;const ss=m.ss||{};const n0=v=>Number(v)||0;
-    const cell=(p,v)=>`<input class="fi-num" value="${n0(v)?fmt(n0(v)):""}" onchange="filesSet('${p}',this.value,0,this)">`;
+    const cell=(p,v)=>`<span>${n0(v)?fmt(n0(v)):'<span class="fi-mu">–</span>'}</span>`; /* v772: 읽기만 (입력은 판매대행 탭) */
     ssHtml=`<table class="fi-t" style="width:100%;margin:0"><thead><tr><th class="l">구분</th><th>계</th><th>과세</th><th>면세</th></tr></thead><tbody>
       <tr style="font-weight:700"><td class="l">합계</td><td>${fmt(n0(ss.gwase)+n0(ss.myeon))}</td><td>${cell("ss.gwase",ss.gwase)}</td><td>${cell("ss.myeon",ss.myeon)}</td></tr>
       ${[["card","카드"],["hyeon","현금영수증"],["gita","기타"]].map(([k,nm])=>{const sp=I&&I.sp&&I.sp[k]||[0,0];return `<tr><td class="l">${nm}</td><td>${cell("ss."+k,ss[k])}</td><td>${fmt(sp[0]||0)}</td><td>${fmt(sp[1]||0)}</td></tr>`;}).join("")}
     </tbody></table>
-    <div style="margin-top:10px"><textarea id="fiSsTa" class="fi-memo" style="min-height:70px;font-size:12px" placeholder="스마트스토어 › 부가세 신고내역 표를 마우스로 드래그해서 복사(Ctrl+C) → 여기에 붙여넣기(Ctrl+V) → [적용]"></textarea>
-      <div style="display:flex;gap:8px;align-items:center;margin-top:6px"><button class="btn btn-primary" onclick="filesSsPaste()">적용</button><span class="fi-mu" id="fiSsMsg">${esc(F.ssMsg||"")}</span></div></div>`;}
+    <div style="margin-top:10px"><button class="btn btn-primary" onclick="agGoMonth(${y},${mo})">🛍 판매대행 탭에서 ${mo}월 입력하기 ›</button></div>`;}
   const gv=p=>{if(!m)return null;let o=m;for(const k of p.split("."))o=o==null?null:o[k];return o;};
   const manual=MAN.map(([t,L])=>`<div class="fi-mg"><div class="fi-gt">${t}</div>${L.map(([nm,p,sk,opt,hint,ck])=>{const v=gv(p);
       if(ck)return `<label class="fi-in"><span class="fi-st ${v?"ok":"opt"}">${v?"✓":"–"}</span><span class="fi-mn">${esc(nm)}</span><input type="checkbox" ${v?"checked":""} onchange="filesSet('${p}',this.checked,1,this)"></label>`;
@@ -23219,7 +23277,7 @@ async function renderFiles(){
     <div class="fi-card"><div class="fi-ct">자동으로 계산해서 넣는 값<small>직접 적지 않아도 돼요 · 직접 적은 값이 있으면 그대로 두고 차이만 보여줘요</small></div>${autoTbl}</div>
     ${warns.length?`<div class="fi-card" style="border-color:#fcd34d;background:#FFFBEB"><div class="fi-ct">⚠ 확인할 것<small>매출확정 검산에서 나온 것</small></div>${warns.map(w=>`<div class="fi-lm">${esc(w)}</div>`).join("")}</div>`:""}
     <div class="fi-card"><div class="fi-ct">직접 넣을 값<small>여기서 바로 입력 · 칸을 벗어나면 저장 · 공급가·부가세 나눔 같은 자동 계산은 매출확정과 똑같이</small></div><div class="fi-cols">${manual}</div></div>
-    ${ssHtml?`<div class="fi-card"><div class="fi-ct">🛍 스마트스토어<small>부가세 신고내역 표를 붙여넣으면 과세·면세와 카드·현금영수증·기타 배분까지 자동 · 칸에 직접 적어도 돼요</small></div>${ssHtml}</div>`:""}
+    ${ssHtml?`<div class="fi-card"><div class="fi-ct">🛍 스마트스토어<small>v772부터 판매대행 탭에서 입력해요 · 여기는 보기만</small></div>${ssHtml}</div>`:""}
     ${teHtml?`<div class="fi-card"><div class="fi-ct">⑥ 기타 세금계산서<small>포스에 찍힌 매출 중 회원이 아닌 손님에게 세금계산서를 발행한 것 · 드물어요</small></div>${teHtml}</div>`:""}
     <div class="fi-card"><div class="fi-ct">⑩ 기타 거래처 매출<small>포스 밖 매출 (네니아·차담회 대관료 등) · 💳 단말기 = 우리 카드단말기로 받은 것만</small></div>${exHtml}</div>
     ${(()=>{/* v771: 판매대행 온라인 (자사몰·카페24 등) — 판매대행 탭에 적은 값이 자동으로 */
@@ -26763,7 +26821,7 @@ function cfmGuideItems(m){
         I('국세청 제로페이','kkotbap.ntsZero',{where:'⑦ 홈택스 · 있을 때',opt:1}),
         I('세금계산서 발행분 (포스엔 현금)','kkotbap.taxInv',{where:'⑦ · 있을 때',opt:1}),
         I('고객수','kkotbap.guest',{where:'⑦'})],
-    on:[{k:'i',nm:'스마트스토어 과세·면세',v:ss,done:ss>0,go:'input[data-p="ss.gwase"]',where:'⑤ 부가세 신고내역'}],
+    on:[{k:'i',nm:'판매대행 입력 (스마트스토어 · 자사몰 · 카페24)',v:ss,done:ss>0,go:'nav:agency',where:'판매대행 탭 바로가기'}], /* v772 */
     end:[ /* v484: 재고·판매수수료·매입정산은 비용정리·매입 탭에서 — 여기선 뺌 */
          {k:'i',nm:'기타 거래처 매출',v:ex,done:ex>0,opt:true,go:'#exAdd',where:'⑩ 해당 있을 때'}]
   };
@@ -26813,6 +26871,7 @@ window.cfmNav=function(k){
   const y=2000+Number(String(CUR).slice(0,2)),mo=Number(String(CUR).slice(2));
   if(k==='js'){window.__buy.ui.jsKey=CUR;switchTab('buy');setBuySub('js');return;}
   if(k==='free'){window.cfmGoFree();return;}
+  if(k==='agency'){window.agGoMonth(y,mo);return;} /* v772 */
   window.__exp.ui.y=y;window.__exp.ui.m=mo;setExpSub(k);
 };
 window.cfmGo=function(i){
@@ -27147,7 +27206,7 @@ function renderInput(){
   </table>
   <div class="hint">직접입력 시 제로페이 과세 추정분은 자동으로 보태져요. 그리고 외상 상환 카드결제(오케이포스 '비매출 승인 · 외상입금')가 국세청 카드에 껴 있어도 걱정하지 마세요 — 그만큼 확정표의 '소매'가 줄어들 뿐, 총매출(계)에 이중으로 잡히지 않아요. 외상 판매는 판 달의 '마켓포스 외상'에 이미 들어 있어요.</div></div>`;
   // ⑤ 스마트스토어
-  h+=`<div class="card"><h2>⑤ 스마트스토어</h2>
+  h+=`<div class="card ss-lock"><h2>⑤ 스마트스토어 <small>v772부터 판매대행 탭에서 입력해요 · 여기는 보기만 · <a href="#" onclick="event.preventDefault();cfmNav('agency')">판매대행 탭에서 입력하기 ›</a></small></h2>
   <table class="g"><tr><th style="width:160px">항목</th><th>과세</th><th>면세</th><th>계 (자동)</th><th colspan="2"></th></tr>
     <tr><td class="lb">합계</td>${inp('ss.gwase')}${inp('ss.myeon')}`+autoCell('ss_tot',mm=>mm.ss.gwase+mm.ss.myeon,true)+blank(2)+`</tr>
   </table>
