@@ -579,7 +579,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v772</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v773</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -4555,7 +4555,7 @@ function agSsCardHtml(year) {
   let mo = S.ui.agSsMonth && ms.includes(String(S.ui.agSsMonth)) ? String(S.ui.agSsMonth) : null;
   if (!mo) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); mo = d.getFullYear() === Number(year) && ms.includes(String(d.getMonth() + 1)) ? String(d.getMonth() + 1) : ms[ms.length - 1]; }
   S.ui.agSsMonth = mo;
-  return `<div class="card" id="agSsCard"><div class="card-head"><div class="card-title">🛍 스마트스토어 세부 입력 <span class="unit">부가세 신고내역 기준 · 여기서 적으면 매출확정 ⑤ · 이카운트 입력용 표 · 위 표 · 매출현황에 같이 들어가요</span></div>
+  return `<div class="card" id="agSsCard"><div class="card-head"><div class="card-title">${year}년 스마트스토어 세부 입력 <span class="unit">부가세 신고내역 기준, 단위: 원</span></div>
     <div class="card-actions"><select onchange="S.ui.agSsMonth=this.value;S.ui.agSsMsg='';renderAgency()">${ms.map((m) => `<option value="${m}" ${m === mo ? "selected" : ""}>${year}년 ${m}월</option>`).join("")}</select></div></div>
     <div id="agSsBody"><div class="loading"><span class="spin"></span></div></div></div>`;
 }
@@ -4570,13 +4570,16 @@ async function agSsFill(year) {
   const m = A.MONTHS[ym] || null, ss = (m && m.ss) || {}, n0 = (v) => Number(v) || 0;
   const I = m && A.deriveInputs ? A.deriveInputs(m) : null;
   const cell = (p, v) => `<input type="text" inputmode="numeric" class="cell-in" style="width:110px" value="${n0(v) ? fmt(n0(v)) : ""}" onchange="agSsSet('${ym}','${p}',this.value)">`;
-  el.innerHTML = `<table class="rpt" style="max-width:560px"><thead><tr><th class="c">${mo}월</th><th>계</th><th>과세</th><th>면세</th></tr></thead><tbody>
-      <tr class="total"><td class="lab">합계</td><td><b>${fmt(n0(ss.gwase) + n0(ss.myeon))}</b></td><td>${cell("ss.gwase", ss.gwase)}</td><td>${cell("ss.myeon", ss.myeon)}</td></tr>
+  el.innerHTML = `<div style="max-width:640px;margin:0 auto">
+    <div class="table-wrap"><table class="rpt" style="width:100%"><thead><tr><th class="c">${mo}월</th><th>계</th><th>과세</th><th>면세</th></tr></thead><tbody>
+      <tr class="total"><td class="lab">합계</td><td>${fmt(n0(ss.gwase) + n0(ss.myeon))}</td><td>${cell("ss.gwase", ss.gwase)}</td><td>${cell("ss.myeon", ss.myeon)}</td></tr>
       ${[["card", "카드"], ["hyeon", "현금영수증"], ["gita", "기타"]].map(([k, nm]) => { const sp = (I && I.sp && I.sp[k]) || [0, 0]; return `<tr><td class="lab">${nm}</td><td>${cell("ss." + k, ss[k])}</td><td>${fmt(sp[0] || 0)}</td><td>${fmt(sp[1] || 0)}</td></tr>`; }).join("")}
-    </tbody></table>
-    <div style="margin-top:10px"><textarea id="agSsTa" style="width:100%;max-width:560px;min-height:70px;font-size:12px" placeholder="스마트스토어 › 부가세 신고내역 표를 마우스로 드래그해서 복사(Ctrl+C) → 여기에 붙여넣기(Ctrl+V) → [적용]"></textarea>
-      <div style="display:flex;gap:8px;align-items:center;margin-top:6px"><button class="btn btn-primary btn-sm" onclick="agSsPaste('${ym}')">적용</button><span class="unit">${esc(S.ui.agSsMsg || "")}</span></div></div>
-    <div class="footnote">합계(과세·면세)를 적거나 표를 붙여넣으면 위 표 스마트스토어 ${mo}월과 매출현황 온라인이 같이 바뀌어요 · 카드·현금영수증·기타(채널 매출 계)는 과세·면세 배분이 자동이고 이카운트 입력용 표 온라인 줄에 쓰여요.</div>`;
+    </tbody></table></div>
+    <div class="form-field" style="margin-top:14px"><label>부가세 신고내역 표 붙여넣기</label>
+      <textarea id="agSsTa" style="width:100%;box-sizing:border-box;min-height:72px;font-family:inherit;font-size:13px;padding:9px 10px;border:1px solid var(--grid);border-radius:10px;background:#fff;color:var(--ink-1);resize:vertical" placeholder="스마트스토어 부가세 신고내역 표를 드래그해서 복사(Ctrl+C)한 뒤 여기에 붙여넣고(Ctrl+V) 적용을 눌러요"></textarea></div>
+    <div style="display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:8px">${S.ui.agSsMsg ? `<span class="unit" style="margin-right:auto">${esc(S.ui.agSsMsg)}</span>` : ""}<button class="btn btn-sm btn-primary" onclick="agSsPaste('${ym}')">적용</button></div>
+  </div>
+  <div class="footnote">합계(과세, 면세)를 적거나 표를 붙여넣으면 위 표의 스마트스토어 ${mo}월과 매출현황 온라인, 매출확정 ⑤가 같이 바뀌어요.<br>카드, 현금영수증, 기타는 채널 매출(계)만 적으면 과세와 면세는 자동으로 나눠지고, 이카운트 입력용 표의 온라인 줄에 쓰여요.</div>`;
 }
 window.agSsSet = function (ym, p, v) { const A = window.__cfmApp; if (!A || !A.ready) return; A.setField(ym, `input[data-p="${p}"]`, v); renderAgency(); };
 window.agSsPaste = function (ym) {
@@ -4672,7 +4675,7 @@ function renderAgency() {
     <div class="table-wrap">
       <table class="rpt"><thead>${head1}${head2}</thead><tbody>${rows}<tr class="total trg">${trT}</tr></tbody></table>
     </div>
-    <div class="footnote">${agSsMonths(year).length && S.user?.role === "admin" ? `🛍 스마트스토어는 아래 '스마트스토어 세부 입력'에서 적어요 (표의 금액을 누르면 그 달로) · 자사몰·카페24 등은 표에서 바로 적으면 매출확정에 자동으로 들어가요.<br>` : ""}${grossOn?`🚚 지금은 쿠팡이츠에 배달비를 포함한 총금액으로 보는 중이에요 (기본·엑셀·국세청 대사는 주문금액 기준).<br>`:""}<span style="display:inline-block;width:11px;height:11px;background:#E2EFDA;border:1px solid #b5cba7;border-radius:2px;vertical-align:-1px"></span> 초록 칠 = 국세청(홈택스) 자료로 검증된 달 · 흰색 = 각 홈페이지에서 확인한 임시 금액. "표에서 바로입력"을 켜면 달마다 검증 체크를 켜고 끌 수 있어요.<br>온라인 판매는 매 분기 국세청 자료로 정산해요. 1~3월분 4월 17일경 · 4~6월분 7월 17일경 · 7~9월분 10월 17일경 · 10~12월분 이듬해 1월 17일경 반영. 채널은 설정 탭에서 추가·삭제할 수 있어요.</div>
+    <div class="footnote">${agSsMonths(year).length && S.user?.role === "admin" ? `스마트스토어는 아래 스마트스토어 세부 입력에서 적어요. 표의 금액을 누르면 그 달로 가요.<br>자사몰, 카페24 등은 표에서 바로 적으면 매출확정에 자동으로 들어가요.<br>` : ""}${grossOn?`🚚 지금은 쿠팡이츠에 배달비를 포함한 총금액으로 보는 중이에요 (기본·엑셀·국세청 대사는 주문금액 기준).<br>`:""}<span style="display:inline-block;width:11px;height:11px;background:#E2EFDA;border:1px solid #b5cba7;border-radius:2px;vertical-align:-1px"></span> 초록 칠 = 국세청(홈택스) 자료로 검증된 달 · 흰색 = 각 홈페이지에서 확인한 임시 금액. "표에서 바로입력"을 켜면 달마다 검증 체크를 켜고 끌 수 있어요.<br>온라인 판매는 매 분기 국세청 자료로 정산해요. 1~3월분 4월 17일경 · 4~6월분 7월 17일경 · 7~9월분 10월 17일경 · 10~12월분 이듬해 1월 17일경 반영. 채널은 설정 탭에서 추가·삭제할 수 있어요.</div>
   </div>
   ${agSsCardHtml(year)}
   <div class="card">
