@@ -577,7 +577,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v767</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v768</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -25150,9 +25150,9 @@ function exVat(t){return Math.floor(t/1.1+1e-6);}
 function exIsTerm(x){return x&&(x.term!=null?!!x.term:!!x.nice);}
 window.exIsTerm=exIsTerm;
 /* v765: 포스에 없는 마켓 카드단말기(⑩ 💳) — 국세청 카드(마켓 카드매출)엔 들어 있지만 마켓 소매(포스 잔액)엔 빠져 있어서,
-   이카운트 입력용 '마켓 소매'에 더해서 넣음 (2611부터 · 확정 합계·매출비교는 ⑩으로 이미 더하므로 그대로) */
+   이카운트 입력용 '마켓 소매'에 더해서 넣음 (2610부터(v768, 한식페스타 카드) · 확정 합계·매출비교는 ⑩으로 이미 더하므로 그대로) */
 function ecTermMkt(m,ym){
-  const o={g:0,v:0,m:0,t:0,on:String(ym||'')>='2611'};if(!m||!o.on)return o;
+  const o={g:0,v:0,m:0,t:0,on:String(ym||'')>='2610'};if(!m||!o.on)return o;
   for(const x of(m.extra||[])){if(x.unit!=='market'||!x.amt||!exIsTerm(x))continue;const sp=exSplit(x);o.g+=sp.g-sp.m;o.v+=sp.v;o.m+=sp.m;o.t+=x.amt;}
   return o;
 }
