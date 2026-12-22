@@ -577,7 +577,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v766</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v767</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -1677,14 +1677,18 @@ function renderHome() {
       <td class="c">${deltaBadge(cur.total, prevY.total)}</td></tr>` +
     [
       { k: "insadong", n: "꽃밥에피다 (인사동)" },
-      { k: "market", n: "꽃밥마켓" },
+      { k: "market", n: moMergeOnline(year) ? "꽃밥마켓 (온라인 포함)" : "꽃밥마켓" },
       { k: "bojagi", n: "보자기꽃밥" },
-    ].map((s) => `<tr>
+    ].map((s) => {
+      /* v767: 2026년부터 마켓에 온라인 포함 — 비교하는 전월·전년도 같은 방식으로 */
+      const g = (c) => s.k === "market" && moMergeOnline(year) ? moMarketWithOnline(c) : c[s.k];
+      return `<tr>
       <td class="l">${s.n}</td>
-      <td>${fmt(cur[s.k])}</td>
-      <td class="c">${deltaBadge(cur[s.k], prevM[s.k])}</td>
-      <td class="c">${deltaBadge(cur[s.k], prevY[s.k])}</td>
-    </tr>`).join("");
+      <td>${fmt(g(cur))}</td>
+      <td class="c">${deltaBadge(g(cur), g(prevM))}</td>
+      <td class="c">${deltaBadge(g(cur), g(prevY))}</td>
+    </tr>`;
+    }).join("");
   // 입력 체크
   const checks = inputChecklist(year, month);
   const missing = checks.filter((c) => !c.ok);
@@ -1808,9 +1812,9 @@ function openReport(year, month) {
       <thead><tr><th class="l">사업장</th><th>매출</th><th class="c">전월</th><th class="c">전년동월</th></tr></thead>
       <tbody>
         ${row("인사동 (꽃밥에피다)", cur.insadong, prevM.insadong, prevY.insadong)}
-        ${row("마켓", cur.market, prevM.market, prevY.market)}
+        ${moMergeOnline(year) ? row("마켓 (온라인 포함)", moMarketWithOnline(cur), moMarketWithOnline(prevM), moMarketWithOnline(prevY)) : row("마켓", cur.market, prevM.market, prevY.market)}
         ${row("보자기꽃밥", cur.bojagi, prevM.bojagi, prevY.bojagi)}
-        ${row("온라인", cur.online, prevM.online, prevY.online)}
+        ${moMergeOnline(year) ? "" : row("온라인", cur.online, prevM.online, prevY.online)}
         <tr class="total">${`<td class="l">합계</td><td>${cur.has ? fmt(cur.total) : ""}</td><td class="c">${deltaBadge(cur.total, prevM.total)}</td><td class="c">${deltaBadge(cur.total, prevY.total)}</td>`}</tr>
       </tbody>
     </table>
@@ -2191,15 +2195,19 @@ async function exportSalesAll(){
     {
       const sh=await openSheet("xl/worksheets/sheet2.xml");
       sh.setT("A1",`${yearM}년 월별 매출현황 `);
+      const mgM=moMergeOnline(yearM); /* v767: 2026년부터 마켓 칸에 온라인 포함, 온라인 칸(D)은 비우고 원래 양식처럼 숨김 */
+      if(mgM)sh.setT("C4","마켓\n(온라인포함)");
       MONTHS.forEach((m,i)=>{
         const r=5+i,c=monthlyCalc(yearM,m);
-        sh.setN("B"+r,c.insadong);sh.setN("C"+r,c.market);sh.setN("D"+r,c.online);sh.setN("E"+r,c.bojagi);
+        sh.setN("B"+r,c.insadong);
+        if(mgM){sh.setN("C"+r,moMarketWithOnline(c));sh.clr("D"+r);}else{sh.setN("C"+r,c.market);sh.setN("D"+r,c.online);}
+        sh.setN("E"+r,c.bojagi);
         const nt=String(c.note||"").trim(); /* v673: 앱처럼 메모만 (따로 보여줄 매출 상세는 빼서 비고 칸이 길어지지 않게) */
         if(nt){sh.setT("H"+r,nt);XW.monthlyNote=Math.max(XW.monthlyNote||0,xlsTextW(nt));}
         if(c.has){const lm=Number(m);if(!XW.lastM||lm>XW.lastM)XW.lastM=lm;}
       });
       /* v442: 온라인 열(D) 숨기지 않기 + 합계 칸 수식 */
-      for(const col of [...sh.doc.getElementsByTagName("col")])if(col.getAttribute("min")==="4"&&col.getAttribute("max")==="4")col.removeAttribute("hidden");
+      if(!mgM)for(const col of [...sh.doc.getElementsByTagName("col")])if(col.getAttribute("min")==="4"&&col.getAttribute("max")==="4")col.removeAttribute("hidden");
       sh.setF("D17","SUM(D5:D16)","C17");
       /* v442: 칸 색 — 온라인 없음, 보자기 = 합계였던 회청색, 합계 = 보자기였던 살구색 */
       {
@@ -3230,6 +3238,8 @@ function monthlyCatSums(c, k) {
 }
 /* v766: 2026년부터 매출현황 마켓 칸에 온라인(스마트스토어)을 합쳐 보여줌 (보자기에 쿠팡이츠 합친 것처럼) — 저장값은 그대로, 화면만 */
 const moMergeOnline = (year) => Number(year) >= 2026;
+/* v767: 마켓 + 온라인 (둘 다 없으면 null) — 요약·보고서·엑셀에서 2026년부터 같은 방식으로 */
+const moMarketWithOnline = (c) => (c && (c.market != null || c.online != null)) ? (c.market || 0) + (c.online || 0) : null;
 function monthlyHasDetail(c, k, year) {
   if (!c || c[k] == null) return false;
   if (k === "market" && moMergeOnline(year) && Number(c.online)) return true;
