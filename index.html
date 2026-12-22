@@ -579,7 +579,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v773</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v774</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -4570,7 +4570,7 @@ async function agSsFill(year) {
   const m = A.MONTHS[ym] || null, ss = (m && m.ss) || {}, n0 = (v) => Number(v) || 0;
   const I = m && A.deriveInputs ? A.deriveInputs(m) : null;
   const cell = (p, v) => `<input type="text" inputmode="numeric" class="cell-in" style="width:110px" value="${n0(v) ? fmt(n0(v)) : ""}" onchange="agSsSet('${ym}','${p}',this.value)">`;
-  el.innerHTML = `<div style="max-width:640px;margin:0 auto">
+  el.innerHTML = `<div style="width:fit-content;max-width:100%;margin:0 auto">
     <div class="table-wrap"><table class="rpt" style="width:100%"><thead><tr><th class="c">${mo}월</th><th>계</th><th>과세</th><th>면세</th></tr></thead><tbody>
       <tr class="total"><td class="lab">합계</td><td>${fmt(n0(ss.gwase) + n0(ss.myeon))}</td><td>${cell("ss.gwase", ss.gwase)}</td><td>${cell("ss.myeon", ss.myeon)}</td></tr>
       ${[["card", "카드"], ["hyeon", "현금영수증"], ["gita", "기타"]].map(([k, nm]) => { const sp = (I && I.sp && I.sp[k]) || [0, 0]; return `<tr><td class="lab">${nm}</td><td>${cell("ss." + k, ss[k])}</td><td>${fmt(sp[0] || 0)}</td><td>${fmt(sp[1] || 0)}</td></tr>`; }).join("")}
