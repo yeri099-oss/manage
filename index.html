@@ -577,7 +577,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v765</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v766</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -3228,8 +3228,12 @@ function monthlyCatSums(c, k) {
   });
   return out;
 }
-function monthlyHasDetail(c, k) {
-  return !!c && c[k] != null && monthlyCatSums(c, k).length > 0;
+/* v766: 2026년부터 매출현황 마켓 칸에 온라인(스마트스토어)을 합쳐 보여줌 (보자기에 쿠팡이츠 합친 것처럼) — 저장값은 그대로, 화면만 */
+const moMergeOnline = (year) => Number(year) >= 2026;
+function monthlyHasDetail(c, k, year) {
+  if (!c || c[k] == null) return false;
+  if (k === "market" && moMergeOnline(year) && Number(c.online)) return true;
+  return monthlyCatSums(c, k).length > 0;
 }
 function monthlyDetailText(c) {
   return MO_KS.map((k) => { const L = monthlyCatSums(c, k); return L.length ? `${MO_NM[k]} ${L.map((o) => `${o.n} ${fmt(o.a)}`).join(", ")}` : ""; }).filter(Boolean).join(" / ");
@@ -3241,9 +3245,11 @@ function monthlyDetail(year, m, k) {
   const catT = L.reduce((a, o) => a + o.a, 0);
   const tr = (l, v) => `<tr><td style="text-align:left">${l}</td><td>${fmt(v)}</td></tr>`;
   let body = `<table class="rpt" style="width:100%"><thead><tr><th class="l">내용</th><th>금액</th></tr></thead><tbody>`;
+  const onl = k === "market" && moMergeOnline(year) ? (Number(c.online) || 0) : 0; /* v766 */
   body += tr(k === "bojagi" ? "포스 매출 (쿠팡이츠 포함)" : "포스 매출", c[k] - catT);
   L.forEach((o) => { body += tr(esc(o.n), o.a); });
-  body += `<tr class="total"><td style="text-align:left">합계</td><td>${fmt(c[k])}</td></tr></tbody></table>`;
+  if (onl) body += tr("온라인", onl);
+  body += `<tr class="total"><td style="text-align:left">합계</td><td>${fmt(c[k] + onl)}</td></tr></tbody></table>`;
   body += `<div class="form-hint" style="margin-top:8px">포스 매출은 합계에서 나머지 항목을 뺀 금액이에요.</div>`;
   openModal(`${year}년 ${m}월 ${MO_NM[k]} 매출 내역`, body, `<button class="btn btn-primary" onclick="closeModal()">닫기</button>`);
 }
@@ -3286,6 +3292,7 @@ function renderMonthly() {
   const yrs = yearsOf("monthly");
   const year = S.ui.monthlyYear || latestYearOf("monthly");
   S.ui.monthlyYear = year;
+  const mergeOn = moMergeOnline(year) && !S.ui.editMode; /* v766: 고치기 모드에선 온라인 칸을 따로 둬서 입력할 수 있게 */
   let rows = "", sum = { insadong: 0, market: 0, online: 0, bojagi: 0, bukchon: 0, total: 0 };
   let anyDet = false;
   for (const m of MONTHS) {
@@ -3295,14 +3302,15 @@ function renderMonthly() {
     }
     const ds = (k) => `data-t="mo" data-y="${year}" data-m="${m}" data-k="${k}"`;
     const dc = (k, cls) => {
-      const inner = edNum(c[k], ds(k));
-      if (S.ui.editMode || !monthlyHasDetail(c, k)) return `<td class="${cls}">${inner}</td>`;
+      const v = mergeOn && k === "market" && c.market != null ? c.market + (c.online || 0) : (mergeOn && k === "market" && c.online != null ? c.online : c[k]);
+      const inner = mergeOn && k === "market" ? (v != null ? fmt(v) : "") : edNum(c[k], ds(k));
+      if (S.ui.editMode || !monthlyHasDetail(c, k, year)) return `<td class="${cls}">${inner}</td>`;
       anyDet = true;
       return `<td class="${cls}"><span onclick="monthlyDetail('${year}','${m}','${k}')" title="눌러서 내역 보기" style="cursor:pointer;border-bottom:1px dashed #7d7d7d;padding-bottom:1px">${inner}</span></td>`;
     };
     rows += `<tr>
       <td class="lab sticky">${m}월</td>
-      ${dc("insadong", "cg")}${dc("market", "cy")}<td>${edNum(c.online, ds("online"))}</td>${dc("bojagi", "cb")}
+      ${dc("insadong", "cg")}${dc("market", "cy")}${mergeOn ? "" : `<td>${edNum(c.online, ds("online"))}</td>`}${dc("bojagi", "cb")}
       <td>${c.has ? fmt(c.bukchon) : ""}</td><td class="cp"><b>${c.has ? fmt(c.total) : ""}</b></td>
       <td class="note">${edText(c.note, ds("note"))}</td></tr>`;
   }
@@ -3315,22 +3323,22 @@ function renderMonthly() {
     <div class="table-wrap">
       <table class="rpt">
         <thead>
-          <tr><th class="c sticky" rowspan="2">월별</th><th rowspan="2" class="cg">인사동</th><th colspan="4" class="c">북촌</th><th rowspan="2" class="cp">합계</th><th rowspan="2" class="c">비고</th></tr>
-          <tr><th class="cy">마켓</th><th>온라인*</th><th class="cb">보자기<br><span style="font-weight:500;font-size:10px">(쿠팡이츠포함)</span></th><th>계</th></tr>
+          <tr><th class="c sticky" rowspan="2">월별</th><th rowspan="2" class="cg">인사동</th><th colspan="${mergeOn ? 3 : 4}" class="c">북촌</th><th rowspan="2" class="cp">합계</th><th rowspan="2" class="c">비고</th></tr>
+          <tr>${mergeOn ? `<th class="cy">마켓<br><span style="font-weight:500;font-size:10px">(온라인포함)*</span></th>` : `<th class="cy">마켓</th><th>온라인*</th>`}<th class="cb">보자기<br><span style="font-weight:500;font-size:10px">(쿠팡이츠포함)</span></th><th>계</th></tr>
         </thead>
         <tbody>${rows}
           <tr class="total"><td class="lab sticky">합계</td>
-            <td class="cg">${fmt(sum.insadong)}</td><td class="cy">${fmt(sum.market)}</td><td>${fmt(sum.online)}</td><td class="cb">${fmt(sum.bojagi)}</td>
+            <td class="cg">${fmt(sum.insadong)}</td>${mergeOn ? `<td class="cy">${fmt(sum.market + sum.online)}</td>` : `<td class="cy">${fmt(sum.market)}</td><td>${fmt(sum.online)}</td>`}<td class="cb">${fmt(sum.bojagi)}</td>
             <td>${fmt(sum.bukchon)}</td><td class="cp">${fmt(sum.total)}</td><td></td></tr>
         </tbody>
       </table>
     </div>
-    <div class="footnote">* 온라인 판매는 매 분기 국세청 자료로 정산해요. 1~3월분은 4월 17일경, 4~6월분은 7월 17일경, 7~9월분은 10월 17일경, 10~12월분은 이듬해 1월 17일경 반영돼요.<br>보자기 매출에는 쿠팡이츠가 포함돼요.${anyDet ? "<br>점선이 그어진 금액은 누르면 내역을 볼 수 있어요." : ""}</div>
+    <div class="footnote">* 온라인 판매는 매 분기 국세청 자료로 정산해요. 1~3월분은 4월 17일경, 4~6월분은 7월 17일경, 7~9월분은 10월 17일경, 10~12월분은 이듬해 1월 17일경 반영돼요.<br>${mergeOn ? "마켓 매출에는 온라인(스마트스토어)이 포함돼요. 마켓 금액을 누르면 온라인을 따로 볼 수 있어요.<br>" : ""}보자기 매출에는 쿠팡이츠가 포함돼요.${anyDet ? "<br>점선이 그어진 금액은 누르면 내역을 볼 수 있어요." : ""}</div>
   </div>
   <div class="card">
     <div class="card-title">${year}년 사업장별 매출 추이</div>
     <div class="chart-box tall"><canvas id="ch-monthly-stack"></canvas></div>
-    <div style="font-size:13px;font-weight:700;margin:16px 2px 0">${year}년 온라인 매출 추이 <span class="unit">금액이 작아서 따로 봐요 · 유난히 큰 달은 맨 위에 빨간 금액으로 표시</span></div>
+    <div style="font-size:13px;font-weight:700;margin:16px 2px 0">${year}년 온라인 매출 추이 <span class="unit">${moMergeOnline(year) ? "위 마켓에 포함 · " : ""}금액이 작아서 따로 봐요 · 유난히 큰 달은 맨 위에 빨간 금액으로 표시</span></div>
     <div class="chart-box"><canvas id="ch-monthly-online"></canvas></div>
   </div>`;
   const sets = [
@@ -3344,7 +3352,7 @@ function renderMonthly() {
       labels: MONTH_LABELS,
       datasets: sets.map((s) => ({
         label: s.label,
-        data: MONTHS.map((m) => { const c = monthlyCalc(year, m); return c.has ? (c[s.key] || 0) : null; }),
+        data: MONTHS.map((m) => { const c = monthlyCalc(year, m); return c.has ? ((c[s.key] || 0) + (s.key === "market" && moMergeOnline(year) ? (c.online || 0) : 0)) : null; }), /* v766: 2026~ 마켓에 온라인 포함 */
         backgroundColor: STORE_COLOR[s.key],
         borderColor: STORE_COLOR[s.key], borderWidth: 2.5,
         pointRadius: 3.5, pointHoverRadius: 5, tension: 0.25, spanGaps: false,
