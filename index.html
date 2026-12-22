@@ -577,7 +577,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v764</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v765</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -13817,11 +13817,12 @@ const VAT_VK_LB={"boj.card":"보자기 카드","boj.somae":"보자기 소매","o
 function vatExpected(ym){
   const A=window.__cfmApp,m=vatCfm(ym);if(!m||!A)return null;
   const V=A.compute(m),r=x=>Math.round(x||0);
+  const TM=typeof window.ecTermMkt==="function"?window.ecTermMkt(m,ym):{g:0,v:0,m:0}; /* v765: 포스 밖 마켓 단말기 → 마켓 소매 */
   if(window.__vat.ui.co==="epida"){const k=m.kkotbap,kb=A.kkotbapCalc(m);
     return{"pida.card":[r(k.ntsCardGong+(k.ntsZeroGong||0)),r(k.ntsCardBuga+(k.ntsZeroBuga||0))],"pida.hyeon":[r(k.ntsHyeonGong),r(k.ntsHyeonBuga)],"pida.somae":[r(kb.somaeGong),r(kb.somae-kb.somaeGong)],"pida.catch":[r(k.catchGong),r(k.catchBuga)]};}
   return{"boj.card":[r(V.B24),r(V.C24)],"boj.somae":[r(V.B25),r(V.C25)],
     "onl.card":[r(V.B27),r(V.C27)],"onl.card.m":[r(V.E27),0],"onl.hyeon":[r(V.B28),r(V.C28)],"onl.hyeon.m":[r(V.E28),0],"onl.somae":[r(V.B29),r(V.C29)],"onl.somae.m":[r(V.E29),0],
-    "mkt.card":[r(V.B31),r(V.C31)],"mkt.card.m":[r(V.E31),0],"mkt.hyeon":[r(V.B32),r(V.C32)],"mkt.hyeon.m":[r(V.E32),0],"mkt.somae":[r(V.B33),r(V.C33)],"mkt.somae.m":[r(V.E33),0],
+    "mkt.card":[r(V.B31),r(V.C31)],"mkt.card.m":[r(V.E31),0],"mkt.hyeon":[r(V.B32),r(V.C32)],"mkt.hyeon.m":[r(V.E32),0],"mkt.somae":[r(V.B33+TM.g),r(V.C33+TM.v)],"mkt.somae.m":[r(V.E33+TM.m),0],
     "cp":[r(V.B38),r(V.C38)]};
 }
 /* 이카운트 매출장 한 줄 → 대조 키 */
@@ -22475,7 +22476,7 @@ function freeNiceCard(key,doc,zRest){
   const L=zRest.filter(x=>x.r.src==="nice").sort((a,b)=>(a.r.day+a.r.t).localeCompare(b.r.day+b.r.t));if(!L.length)return "";
   const off=doc.niceOff||{};const on=L.filter(x=>!off[x.r.id]);const tot=on.reduce((s,x)=>s+x.r.amt,0);
   const all=on.length===L.length;
-  return `<div class="card"><div class="card-head"><div class="card-title">💳 포스에 없는 카드단말기 <span class="unit">체크한 건의 합계가 매출확정 ⑩ 기타 거래처 '카드단말기 (마켓)'로 들어가요</span></div></div>
+  return `<div class="card"><div class="card-head"><div class="card-title">💳 포스에 없는 카드단말기 <span class="unit">체크한 건의 합계가 매출확정 ⑩ 기타 거래처 '카드단말기 (마켓)'로 들어가요 · 이카운트 입력용엔 마켓 소매에 더해져요</span></div></div>
     <div class="table-wrap" style="margin-top:8px"><table class="fr" style="max-width:720px"><thead><tr><th style="width:44px"><input type="checkbox" ${all?"checked":""} title="전체 선택·해제" onchange="freeNiceAll('${key}',this.checked)"></th><th>거래일시</th><th>카드사</th><th>금액</th><th style="min-width:180px">확인 메모</th></tr></thead><tbody>
     ${L.map(x=>{const id=x.r.id,ck=!off[id];return `<tr style="${ck?"background:#FFF7ED":"color:#9ca3af"}"><td style="text-align:center"><input type="checkbox" ${ck?"checked":""} onchange="freeNiceOff('${key}','${esc(id)}',!this.checked)"></td><td style="white-space:nowrap">${x.r.day} ${x.r.t.slice(0,5)}</td><td>${esc(x.r.kind.replace(/^💳 카드단말기 · /,""))}</td><td class="n">${fmt(x.r.amt)}</td><td><input class="fr-m" value="${esc((doc.memo||{})[id]||"")}" placeholder="확인한 내용" onchange="freeMemo('${key}','${esc(id)}',this.value)"></td></tr>`;}).join("")}
     <tr style="font-weight:700;background:#F6F8F4"><td></td><td colspan="2">매출확정 ⑩에 넣을 합계 (${on.length}건)</td><td class="n">${fmt(tot)}</td><td style="font-weight:400"><a href="#" onclick="event.preventDefault();cfmGoNice('${key}')" style="color:#2563eb">매출확정에서 보기 ▶</a></td></tr></tbody></table></div>
@@ -23122,7 +23123,7 @@ async function renderFiles(){
   /* v647: 계만 넣으면 공급가·부가세 자동 · 공급가나 부가세를 직접 고치면 그 값 그대로 (계 = 공급가 + 부가세) */
   const gb=x=>{const a=Number(x.amt)||0;const my=x.tax==="면세";return [x.gong!=null&&(x.gong||x.buga)?x.gong:(my?a:Math.floor(a/1.1+1e-6)),x.buga!=null&&(x.gong||x.buga)?x.buga:(my?0:a-Math.floor(a/1.1+1e-6))];};
   const nIn=(v,on,attr)=>`<input class="fi-num" ${attr||""} value="${v?fmt(v):""}" onchange="${on}">`;
-  const exHtml=`<table class="fi-t fi-ex" style="width:100%;margin:0"><thead><tr><th class="l">거래처명 <span class="fi-mu">(거래처 / 품목)</span></th><th class="l">구분</th><th>계</th><th>공급가</th><th>부가세</th><th class="l">소속</th><th title="우리 카드단말기 매출 — 국세청 카드에 이미 포함, 이카운트엔 안 넣음">💳 단말기</th><th></th></tr></thead><tbody>
+  const exHtml=`<table class="fi-t fi-ex" style="width:100%;margin:0"><thead><tr><th class="l">거래처명 <span class="fi-mu">(거래처 / 품목)</span></th><th class="l">구분</th><th>계</th><th>공급가</th><th>부가세</th><th class="l">소속</th><th title="우리 카드단말기 매출 — 국세청 카드에 이미 포함 · 이카운트엔 따로 한 줄 안 넣고, 마켓 소매매출에 더해서 들어가요">💳 단말기</th><th></th></tr></thead><tbody>
     ${exL.map((x,i)=>{const [g0,v0]=gb(x);return x.nice?`<tr><td class="l">${esc(x.name)} <span class="fi-mu">임의결제 탭에서 자동</span></td><td class="l">${esc(x.tax||"과세")}</td><td>${fmt(x.amt||0)}</td><td>${fmt(g0)}</td><td>${fmt(v0)}</td><td class="l">마켓</td><td style="text-align:center">💳</td><td></td></tr>`
       :`<tr data-exi="${i}"><td class="l"><input class="fi-tx" value="${esc(x.name||"")}" onchange="filesEx(${i},'name',this.value,this)"></td><td class="l"><select onchange="filesEx(${i},'tax',this.value)">${["과세","면세"].map(t=>`<option ${t===(x.tax||"과세")?"selected":""}>${t}</option>`).join("")}</select></td>
         <td>${nIn(x.amt,`filesEx(${i},'amt',this.value,this)`,'data-f="amt"')}</td><td>${nIn(g0,`filesEx(${i},'gong',this.value,this)`,'data-f="gong"')}</td><td>${x.tax==="면세"?'<span class="fi-mu">0</span>':nIn(v0,`filesEx(${i},'buga',this.value,this)`,'data-f="buga"')}</td>
@@ -25145,6 +25146,14 @@ function exVat(t){return Math.floor(t/1.1+1e-6);}
 /* v631: ⑩ 중 우리 카드단말기 매출 — 국세청 카드(→ 마켓 카드매출)에 이미 들어 있어서 이카운트엔 따로 안 넣음 (매출비교·매출현황엔 그대로 더함) */
 function exIsTerm(x){return x&&(x.term!=null?!!x.term:!!x.nice);}
 window.exIsTerm=exIsTerm;
+/* v765: 포스에 없는 마켓 카드단말기(⑩ 💳) — 국세청 카드(마켓 카드매출)엔 들어 있지만 마켓 소매(포스 잔액)엔 빠져 있어서,
+   이카운트 입력용 '마켓 소매'에 더해서 넣음 (2611부터 · 확정 합계·매출비교는 ⑩으로 이미 더하므로 그대로) */
+function ecTermMkt(m,ym){
+  const o={g:0,v:0,m:0,t:0,on:String(ym||'')>='2611'};if(!m||!o.on)return o;
+  for(const x of(m.extra||[])){if(x.unit!=='market'||!x.amt||!exIsTerm(x))continue;const sp=exSplit(x);o.g+=sp.g-sp.m;o.v+=sp.v;o.m+=sp.m;o.t+=x.amt;}
+  return o;
+}
+window.ecTermMkt=ecTermMkt;
 /* v311: ⑩ 기타 거래처 한 줄의 과세/면세·공급가·부가세 (예전 자료는 과세로 보고 계에서 나눔) */
 function exSplit(it){
   const amt=it.amt||0;
@@ -27147,10 +27156,10 @@ function renderInput(){
     <td>${sp.tax==='면세'?'<span style="color:#94a3b8">— (면세)</span>':`<input data-ex="${i}.buga" value="${sp.v?fmt(sp.v):''}" title="부가세를 넣으면 계가 자동 계산">`}</td>
     <td><input data-ex="${i}.amt" value="${it.amt?fmt(it.amt):''}" title="계를 넣으면 공급가·부가세로 자동으로 나눠요" style="font-weight:600"></td>
     <td style="text-align:center"><select data-ex="${i}.unit" style="${selSt}">${exUnits.map(([k,n])=>`<option value="${k}" ${it.unit===k?'selected':''}>${n}</option>`).join('')}</select></td>
-    <td style="text-align:center"><label style="cursor:pointer;font-size:12px;white-space:nowrap" title="우리 카드단말기로 받은 매출 — 국세청 카드(마켓 카드매출)에 이미 들어 있어서 이카운트엔 따로 안 넣어요. 매출비교·매출현황엔 그대로 더해요"><input type="checkbox" data-exterm="${i}" ${exIsTerm(it)?'checked':''} style="width:auto;margin:0 3px 0 0;vertical-align:middle">💳</label></td>
+    <td style="text-align:center"><label style="cursor:pointer;font-size:12px;white-space:nowrap" title="우리 카드단말기로 받은 매출 — 국세청 카드(마켓 카드매출)에 이미 들어 있어서 이카운트엔 따로 한 줄 안 넣어요. 마켓 소매매출에 더해서 들어가요. 매출비교·매출현황엔 그대로 더해요"><input type="checkbox" data-exterm="${i}" ${exIsTerm(it)?'checked':''} style="width:auto;margin:0 3px 0 0;vertical-align:middle">💳</label></td>
     <td class="au" style="text-align:center"><span class="addrow" data-exdel="${i}">삭제</span></td></tr>`;}).join('');
   h+=`<div class="card"><h2>⑩ 기타 거래처 매출 <small>이카운트에 별도 입력하는 거래처 (농림부·네니아·비즈플레이·백패커 등) — 보고앱 매출비교에 합산됩니다</small></h2>
-  <table class="g"><tr><th style="width:160px">거래처명</th><th style="width:80px">구분</th><th>공급가액</th><th>부가세</th><th>계</th><th style="width:90px">소속</th><th style="width:70px" title="우리 카드단말기 매출 (국세청 카드에 포함 · 이카운트 입력 안 함)">단말기</th><th style="width:60px"></th></tr>
+  <table class="g"><tr><th style="width:160px">거래처명</th><th style="width:80px">구분</th><th>공급가액</th><th>부가세</th><th>계</th><th style="width:90px">소속</th><th style="width:70px" title="우리 카드단말기 매출 (국세청 카드에 포함 · 이카운트는 마켓 소매매출에 더해서)">단말기</th><th style="width:60px"></th></tr>
     ${exRows}
     <tr><td colspan="8" style="text-align:left;border:1px solid var(--line);padding:6px"><span class="addrow" id="exAdd">+ 거래처 추가</span> <span style="color:var(--sub);font-size:12px;margin-left:8px">공급가액·부가세를 넣으면 계가, 계를 넣으면 공급가·부가세가 자동으로 채워져요 · 과세·면세가 같이 있는 거래처(네니아 등)는 두 줄로 넣어주세요</span></td></tr>
     <tr><td class="lb">합계</td><td class="au"></td>`+autoCell('ex_totg',mm=>(mm.extra||[]).reduce((a,b)=>a+exSplit(b).g,0))+autoCell('ex_totv',mm=>(mm.extra||[]).reduce((a,b)=>a+exSplit(b).v,0))+autoCell('ex_tot',mm=>(mm.extra||[]).reduce((a,b)=>a+(b.amt||0),0),true)+`<td class="au" colspan="2"></td></tr>
@@ -27703,8 +27712,9 @@ function renderMonths(){
     a+=row5('보자기 계',V.B26,V.C26,V.D26,V.E26,V.F26,'sub');
     /* v297: ⑩ 기타 거래처 중 소속 보자기/마켓 (카페24·비바리퍼블리카 등) — 전부 과세로 보고 공급가/부가세 분리 */
     const exT={G:0,V:0,M:0,T:0};
+    const TM=ecTermMkt(m,CUR); /* v765 */
     const exRows=(unit,pre)=>{let r='';const tm=(m.extra||[]).filter(x=>x.unit===unit&&x.amt&&exIsTerm(x));
-      if(tm.length)r+=`<tr><td colspan="6" style="text-align:left;font-size:12px;color:var(--sub);padding:4px 8px">💳 ${tm.map(x=>esc(x.name||'카드단말기')+' '+fmt(x.amt)).join(', ')} — 우리 카드단말기 매출이라 위 카드(국세청)에 이미 포함 · 이카운트엔 따로 안 넣어요</td></tr>`;
+      if(tm.length)r+=`<tr><td colspan="6" style="text-align:left;font-size:12px;color:var(--sub);padding:4px 8px">💳 ${tm.map(x=>esc(x.name||'카드단말기')+' '+fmt(x.amt)).join(', ')} — ${unit==='market'&&TM.on?'포스에 없는 단말기 매출이라 위 마켓 소매에 더했어요 (카드는 국세청에 이미 포함) · 이카운트엔 따로 한 줄 안 넣어요':'우리 카드단말기 매출이라 위 카드(국세청)에 이미 포함 · 이카운트엔 따로 안 넣어요'}</td></tr>`;
       for(const x of(m.extra||[]).filter(x=>x.unit===unit&&x.amt&&!exIsTerm(x))){const sp=exSplit(x),nm=x.name||'기타 거래처';exT.G+=sp.g-sp.m;exT.V+=sp.v;exT.M+=sp.m;exT.T+=x.amt;r+=row5(esc(nm)+(sp.tax==='면세'?' (면세)':''),sp.g-sp.m,sp.v,sp.g-sp.m+sp.v,sp.m,x.amt,'',pre+nm+(sp.tax==='면세'?'#m':''),nm);}return r;};
     a+=exRows('bojagi','boj.ex.');
     a+=grp('온라인 (스마트스토어)',6);
@@ -27715,12 +27725,12 @@ function renderMonths(){
     a+=grp('꽃밥마켓',6);
     a+=row5('카드',V.B31,V.C31,V.D31,V.E31,V.F31,'','mkt.card');
     a+=row5('현영',V.B32,V.C32,V.D32,V.E32,V.F32,'','mkt.hyeon');
-    a+=row5('소매',V.B33,V.C33,V.D33,V.E33,V.F33,'','mkt.somae');
-    a+=row5('마켓 계',V.B34,V.C34,V.D34,V.E34,V.F34,'sub');
+    a+=row5(TM.t?'소매 (+💳 단말기)':'소매',V.B33+TM.g,V.C33+TM.v,V.D33+TM.g+TM.v,V.E33+TM.m,V.F33+TM.t,'','mkt.somae');
+    a+=row5(TM.t?'마켓 계 (+💳 단말기)':'마켓 계',V.B34+TM.g,V.C34+TM.v,V.D34+TM.g+TM.v,V.E34+TM.m,V.F34+TM.t,'sub');
     a+=exRows('market','mkt.ex.');
-    if(exT.T){
-      a+=row5('합계',V.B35,V.C35,V.D35,V.E35,V.F35,'sub');
-      a+=row5('합계 (기타 포함)',V.B35+exT.G,V.C35+exT.V,V.D35+exT.G+exT.V,V.E35+exT.M,V.F35+exT.T,'tot');
+    if(exT.T||TM.t){
+      a+=row5(TM.t?'확정 합계 (단말기 빼고)':'합계',V.B35,V.C35,V.D35,V.E35,V.F35,'sub');
+      a+=row5('합계 (기타 포함)',V.B35+exT.G+TM.g,V.C35+exT.V+TM.v,V.D35+exT.G+exT.V+TM.g+TM.v,V.E35+exT.M+TM.m,V.F35+exT.T+TM.t,'tot');
     }else a+=row5('합계',V.B35,V.C35,V.D35,V.E35,V.F35,'tot');
     let b='';
     const smBuga=kb.somae-kb.somaeGong;
