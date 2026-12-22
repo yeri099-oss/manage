@@ -577,7 +577,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v770</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v771</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -13929,6 +13929,7 @@ function vatVerifyHtml(){
       if(ex){const mm=vatCfm(ym);const UN={mkt:"market",boj:"bojagi",onl:"market",pida:"insadong"};
         for(const k in ac){if(!/\.somae\.x/.test(k))continue;const un=UN[k.split(".")[0]],myeon=/\.m$/.test(k);
           const pool=((mm&&mm.extra)||[]).filter(x=>x.unit===un&&x.amt&&!(window.exIsTerm&&exIsTerm(x))&&((x.tax==="면세")===myeon)).map(x=>{const amt=x.amt||0;if(x.tax==="면세")return {g:amt,v:0};if(x.gong!=null&&x.buga!=null&&x.gong+x.buga===amt)return {g:x.gong,v:x.buga};const g=Math.floor(amt/1.1+1e-6);return {g,v:amt-g};});
+          if(un==="market"&&!myeon&&typeof window.agOnlineAuto==="function")window.agOnlineAuto(mm,ym).rows.forEach(r=>pool.push({g:r.g,v:r.v})); /* v771 */
           const used=new Set();let g=0,v=0,miss=[];
           (ac[k].rows||[]).forEach(r=>{const i=pool.findIndex((p,j)=>!used.has(j)&&Math.abs(p.g-r.g)<=1);if(i>=0){used.add(i);g+=pool[i].g;v+=pool[i].v;}else miss.push(r);});
           ex[k]=[g,v];ac[k].miss=miss;}}
@@ -23221,6 +23222,15 @@ async function renderFiles(){
     ${ssHtml?`<div class="fi-card"><div class="fi-ct">🛍 스마트스토어<small>부가세 신고내역 표를 붙여넣으면 과세·면세와 카드·현금영수증·기타 배분까지 자동 · 칸에 직접 적어도 돼요</small></div>${ssHtml}</div>`:""}
     ${teHtml?`<div class="fi-card"><div class="fi-ct">⑥ 기타 세금계산서<small>포스에 찍힌 매출 중 회원이 아닌 손님에게 세금계산서를 발행한 것 · 드물어요</small></div>${teHtml}</div>`:""}
     <div class="fi-card"><div class="fi-ct">⑩ 기타 거래처 매출<small>포스 밖 매출 (네니아·차담회 대관료 등) · 💳 단말기 = 우리 카드단말기로 받은 것만</small></div>${exHtml}</div>
+    ${(()=>{/* v771: 판매대행 온라인 (자사몰·카페24 등) — 판매대행 탭에 적은 값이 자동으로 */
+      const AO=m&&typeof window.agOnlineAuto==="function"?window.agOnlineAuto(m,ym):null;if(!AO||!AO.on)return "";
+      const go=`switchTab('sales');setSalesSub('agency');setAgencyYear(${y})`;
+      const rows=AO.rows.map(r=>`<tr><td class="l">${esc(r.ch)}</td><td class="l">${esc(r.nm)}</td><td>${fmt(r.amt)}</td><td>${fmt(r.g)}</td><td>${fmt(r.v)}</td></tr>`).join("")
+        +AO.skip.map(x=>`<tr><td class="l">${esc(x.ch)}</td><td class="l fi-mu" colspan="4">⑩ '${esc(x.dup)}' 줄에 이미 있어서 자동 줄은 뺐어요 (${fmt(x.amt)}원)</td></tr>`).join("");
+      const tot=AO.rows.length>1?`<tr style="font-weight:700;background:#F6F8F4"><td class="l">합계</td><td></td><td>${fmt(AO.t)}</td><td>${fmt(AO.g)}</td><td>${fmt(AO.v)}</td></tr>`:"";
+      return `<div class="fi-card"><div class="fi-ct">🌐 온라인 판매대행 (자사몰·카페24 등)<small>판매대행 탭에 적은 값이 자동으로 들어와요 · 부가세 포함 합계를 1.1로 나눔 · 이카운트 입력용 표 꽃밥마켓 아래에 줄로</small></div>
+        <table class="fi-t" style="width:100%;margin:0"><thead><tr><th class="l">채널</th><th class="l">홈택스 거래처</th><th>계</th><th>공급가</th><th>부가세</th></tr></thead><tbody>${rows||'<tr><td colspan="5" class="l fi-mu">이 달 판매대행에 자사몰·카페24 등 온라인 매출이 없어요 (스마트스토어는 위에서 따로)</td></tr>'}${tot}</tbody></table>
+        <div class="fi-note" style="line-height:1.7">${AO.ver?'<b style="color:#15803d">✓ 국세청 검증 끝난 달</b>':'<b style="color:#b45309">⏳ 홈택스 확인 전</b> — 사이트에서 본 금액으로 먼저 넣어 두고, 홈택스(판매대행 매출자료)에 뜨면 금액을 맞춰 본 뒤 판매대행 탭에서 국세청 검증을 체크해요. 다르면 판매대행 탭 값을 고치면 여기와 이카운트 입력용 표가 같이 바뀌어요.'}<br>고치기는 <a href="#" onclick="event.preventDefault();${go}">판매대행 탭</a>에서 · ⑩에 같은 거래처를 손으로 적지 않아도 돼요 (적어 두면 그 줄이 우선이고 자동 줄은 빠져요)</div></div>`;})()}
     ${txHtml?`<div class="fi-card"><div class="fi-ct">📋 세금계산서 — 인사동+보자기<small>회원구매현황에서 자동 · 10일 전 이카운트 전표</small></div>${txHtml}</div>`:""}
     <div class="fi-card"><div class="fi-ct">메모</div><textarea class="fi-memo" onchange="filesMemo(this.value)" placeholder="이 달 메모">${esc((m&&m.memo)||"")}</textarea></div>
     <div class="fi-card"><div class="fi-ct">🔍 숫자 맞춰 보기<small>같은 달 사업장 매출을 화면마다 모아서 비교 · 빨강 = 확인해 볼 차이</small></div>${filesCheckHtml(ym)}</div>
@@ -23270,7 +23280,7 @@ function filesCheckHtml(ym){
     const R=[["🍽 꽃밥에피다",add(posSum("pida"),catchV),pv&&pv.pos.insadong,mv("insadong"),pv&&!pv.nts.notReady?pv.nts.epida:null,pl("insadong"),EX.insadong,catchV?`캐치테이블 ${fmt(catchV)} 포함`:""],
       ["🛒 꽃밥마켓",posSum("mk"),pv&&pv.pos.market,mv("market"),pv&&!pv.nts.notReady?pv.nts.market:null,pl("market"),EX.market,""],
       ["🍱 보자기꽃밥 (쿠팡 포함)",add(posSum("bj"),cpV),pv&&pv.pos.bojagi,mv("bojagi"),pv&&!pv.nts.notReady?pv.nts.bojagi:null,pl("bojagi"),EX.bojagi,cpV?`쿠팡이츠 ${fmt(cpV)} (직접 적은 값) 포함`:""],
-      ["🛍 온라인 (스마트스토어)",null,pv&&pv.pos.online,mv("online"),null,null,0,""]];
+      ["🛍 온라인 (스마트스토어)",null,pv&&pv.pos.online,mv("online"),null,null,(()=>{const AO=typeof window.agOnlineAuto==="function"?window.agOnlineAuto(m,ym):null;return AO?AO.t+AO.skip.reduce((a,x)=>a+x.amt,0):0;})(),""]];
     const sum=i=>{const v=R.map(r=>r[i]).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0):null;};
     /* v763: 합계의 '포스 − 확정'은 포스 자료가 있는 사업장끼리만 (온라인은 포스가 없어서 빼고 비교) */
     const pb=R.filter(r=>r[1]!=null&&r[2]!=null);
@@ -25172,6 +25182,35 @@ function ecTermMkt(m,ym){
   return o;
 }
 window.ecTermMkt=ecTermMkt;
+/* v771: 판매대행 탭 온라인 매출(스마트스토어 말고 자사몰·카페24·아이디어스 등) → 매출확정·이카운트 입력용 표에 자동 (2610부터)
+   판매대행 값은 부가세 포함 합계라 1.1로 나눔 · 이카운트 부서는 꽃밥마켓(예전 ⑩ 카페24와 같게) · 거래처는 홈택스 이름
+   ⑩에 같은 거래처 줄을 손으로 적어 두었으면 그 달은 자동 줄을 빼서 두 번 안 들어가게 */
+const AG_ON_FROM='2610';
+const AG_ON_CC={'자사몰':'케이지이니시스'};
+function agOnlineAuto(m,ym){
+  const o={on:String(ym||'')>=AG_ON_FROM,rows:[],skip:[],t:0,g:0,v:0,ver:false,y:null};
+  if(!o.on)return o;
+  try{
+    const y='20'+String(ym).slice(0,2),mo=String(Number(String(ym).slice(2)));o.y=y;
+    const ag=(typeof S!=='undefined'&&S&&S.data&&S.data.agency)?S.data.agency[y]:null;
+    if(!ag)return o;
+    o.ver=!!((ag.verified||{})[mo]);
+    const on=((ag.months||{})[mo]||{}).online||{};
+    const order=(ag.onlineChannels||[]).filter(ch=>ch in on).concat(Object.keys(on).filter(ch=>(ag.onlineChannels||[]).indexOf(ch)<0));
+    const exN=((m&&m.extra)||[]).map(x=>String(x.name||''));
+    for(const ch of order){
+      if(/스마트|네이버/.test(ch))continue; /* 스마트스토어는 ⑤에서 따로 */
+      const amt=Math.round(Number(on[ch])||0);if(!amt)continue;
+      const nm=AG_ON_CC[ch]||ch;
+      const dup=exN.find(n=>n.indexOf(nm)>=0||n.indexOf(ch)>=0||(nm==='케이지이니시스'&&/이니시스/.test(n)));
+      if(dup){o.skip.push({ch,nm,amt,dup});continue;}
+      const g=exVat(amt);
+      o.rows.push({ch,nm,amt,g,v:amt-g});o.t+=amt;o.g+=g;o.v+=amt-g;
+    }
+  }catch(e){console.error(e);}
+  return o;
+}
+window.agOnlineAuto=agOnlineAuto;
 /* v311: ⑩ 기타 거래처 한 줄의 과세/면세·공급가·부가세 (예전 자료는 과세로 보고 계에서 나눔) */
 function exSplit(it){
   const amt=it.amt||0;
@@ -27618,6 +27657,7 @@ function ecSlipCfg(key,name){
   const EXD={'pida.ex.':['00002','꽃밥에피다','피다'],'mkt.ex.':['00004','꽃밥마켓','마켓'],'boj.ex.':['00003','보자기꽃밥','보자기']};
   const xp=Object.keys(EXD).find(p=>key.indexOf(p)===0);
   const base=xp?{dc:EXD[xp][0],dn:EXD[xp][1],ty:'소매매출',cc:'',cn:name,memo:EXD[xp][2]+' '+name+'매출'}:(EC_SLIP_DEF[key]||EC_SLIP_DEF[key.replace(/\.m$/,'')]);
+  if(key==='mkt.ex.케이지이니시스'){base.cn='(주)케이지이니시스';base.memo='마켓 자사몰매출';} /* v771: 자사몰 */
   let d=Object.assign({},base);
   if(/\.m$/.test(key)&&!EC_SLIP_DEF[key]){d.ty=d.ty+'(면세)';d.memo=d.memo+'(면세)';}
   return Object.assign(d,EC_SLIP[key]||{});
@@ -27746,6 +27786,12 @@ function renderMonths(){
     a+=row5(TM.t?'소매 (+💳 단말기)':'소매',V.B33+TM.g,V.C33+TM.v,V.D33+TM.g+TM.v,V.E33+TM.m,V.F33+TM.t,'','mkt.somae');
     a+=row5(TM.t?'마켓 계 (+💳 단말기)':'마켓 계',V.B34+TM.g,V.C34+TM.v,V.D34+TM.g+TM.v,V.E34+TM.m,V.F34+TM.t,'sub');
     a+=exRows('market','mkt.ex.');
+    /* v771: 판매대행 온라인 (자사몰·카페24 등) — 판매대행 탭 값 그대로 */
+    const AO=agOnlineAuto(m,CUR);
+    if(AO.rows.length||AO.skip.length){
+      a+=`<tr><td colspan="6" style="text-align:left;font-size:12px;color:var(--sub);padding:4px 8px">🌐 판매대행 온라인 — 판매대행 탭 값(부가세 포함)을 1.1로 나눴어요 · ${AO.ver?'<b style="color:#15803d">국세청 검증 ✓</b>':'<b style="color:#b45309">⏳ 홈택스 확인 전</b> (뜨면 금액 맞춰 보고 판매대행 탭에서 검증 체크)'}${AO.skip.length?' · ⑩에 이미 있어서 뺀 것: '+AO.skip.map(x=>esc(x.ch)+' '+fmt(x.amt)).join(', '):''}</td></tr>`;
+      for(const r of AO.rows){exT.G+=r.g;exT.V+=r.v;exT.T+=r.amt;a+=row5('🌐 '+esc(r.ch)+(r.nm!==r.ch?' ('+esc(r.nm)+')':''),r.g,r.v,r.amt,0,r.amt,'','mkt.ex.'+r.nm,r.nm);}
+    }
     if(exT.T||TM.t){
       a+=row5(TM.t?'확정 합계 (단말기 빼고)':'합계',V.B35,V.C35,V.D35,V.E35,V.F35,'sub');
       a+=row5('합계 (기타 포함)',V.B35+exT.G+TM.g,V.C35+exT.V+TM.v,V.D35+exT.G+exT.V+TM.g+TM.v,V.E35+exT.M+TM.m,V.F35+exT.T+TM.t,'tot');
@@ -28805,7 +28851,7 @@ window.cfmSyncGuest=async function(ym,mm){
   }catch(e){console.error(e);if(typeof toast==="function")toast("고객수 즉시 반영 실패: "+(e.message||""),true);}
 };
 /* v433: ⑩ 기타 거래처 → 매출현황 월별 '따로 보여줄 매출'(포스 밖 금액) — 한식페스타 카드/현금처럼 이름이 같은 줄은 하나로 */
-const CFM_EX_ONLINE=/네이버|카페24|비바리퍼블리카|토스|쿠팡|스마트스토어|판매대행/;
+const CFM_EX_ONLINE=/네이버|카페24|비바리퍼블리카|토스|쿠팡|스마트스토어|판매대행|이니시스|아이디어스|백패커|자사몰/;
 const cfmExBase=(n)=>String(n||'').replace(/\s*[\(（]?(카드|현금|계좌이체|이체|QR|큐알|카드·QR|현금·이체)[\)）]?\s*$/,'').trim()||n;
 function cfmExtraGroups(c){
   const G={};
