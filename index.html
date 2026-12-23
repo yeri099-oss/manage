@@ -579,7 +579,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v775</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v776</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -5344,12 +5344,12 @@ function renderPnl(){
     const entInfo=PNL_ENTS.find(([k])=>k===ent);
     const yKeys=keys.filter(k=>k.split("-")[0]===year);
     const names=pnlUnionNames(yKeys,true); /* v592: 계정 순서 — 그 달 앞 계정 다음에 */
-    const entTabs=`<div class="subtabs" style="flex-wrap:wrap">`+PNL_ENTS.map(([k,n])=>`<button class="subtab ${k===ent?"active":""}" onclick="pnlSetEnt('${k}')">${n}</button>`).join("")+`</div>`
-      +(years.length>1?`<div class="subtabs" style="flex-wrap:wrap">`+years.map(y=>`<button class="subtab ${y===year?"active":""}" onclick="pnlSetYear('${y}')">${y}년</button>`).join("")+`</div>`:"");
+    /* v776: 사업장·연도 고르기를 서브탭(위쪽 줄로 옮겨짐) 대신 표 제목 줄에 — 지금 보는 사업장·연도가 한눈에 (예리님 요청) */
+    const entTabs=`<span class="pi-mode pnl-tsel">`+PNL_ENTS.map(([k,n])=>`<button class="${k===ent?"on":""}" onclick="pnlSetEnt('${k}')">${n}</button>`).join("")+`</span>`
+      +(years.length>1?`<span class="pi-mode pnl-tsel">`+years.map(y=>`<button class="${y===year?"on":""}" onclick="pnlSetYear('${y}')">${y}년</button>`).join("")+`</span>`:"");
     const saleName=names.find(x=>x.n.indexOf("매출")>=0&&x.lv===0);
     body=`<div class="card">
-      <div class="card-title">${entInfo[1]} — ${year}년 월별 손익 추이 <span class="unit">단위: 원 · 집계의 기초재고는 첫 달, 기말재고는 마지막 달 값</span></div>
-      ${entTabs}
+      <div class="card-title pnl-ttl">${entTabs}<span>월별 손익 추이</span> <span class="unit">단위: 원 · 집계의 기초재고는 첫 달, 기말재고는 마지막 달 값</span></div>
       <div class="table-wrap"><table class="rpt">
         <thead><tr><th class="sticky">계정명</th>${[...yKeys].reverse().map(k=>`<th>${k.split("-")[1]}월</th>`).join("")}<th>집계</th></tr></thead>
         <tbody>${names.map(({n,lv})=>{
@@ -24613,6 +24613,8 @@ window.pidaCatPut=function(n,c){const P=window.__pida;P.cats[n]=c;pidaCatSave();
 .pi-mode{display:inline-flex;border:1px solid var(--line,#ddd);border-radius:999px;overflow:hidden}
 .pi-mode button{border:none;background:#fff;font:inherit;font-size:12.5px;padding:5px 12px;cursor:pointer}
 .pi-mode button.on{background:#2F6B3F;color:#fff;font-weight:700}
+#tab-pnl .pnl-ttl{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#tab-pnl .pnl-tsel button{font-size:13px;padding:6px 13px}
 </style>
 <script>
 /* === pnl_incl.js — 월별손익 포함가(부가세 포함) 보기·엑셀. 부가세는 이카운트 부가세예수금(매출세액)·부가세대급금(매입세액) 계정별원장을 부서별로 합산해 S.data.pnl[yyyy-mm].vat 에 저장 === */
