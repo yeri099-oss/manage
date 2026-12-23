@@ -579,7 +579,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v777</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v778</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -5328,10 +5328,10 @@ function renderPnl(){
     const ents=PNL_ENTS.filter(([e])=>yKeys.some(k=>S.data.pnl[k].rows.some(r=>r.v[e]!=null)));
     const agg=(n,e)=>pnlAggOf(n,yKeys.map(k=>{const r=S.data.pnl[k].rows.find(x=>x.n===n);return r?r.v[e]:null;}));
     const saleN=names.find(x=>x.lv===0&&x.n.indexOf("매출")>=0);
-    const yearTabs=years.length>1?`<div class="subtabs" style="flex-wrap:wrap">`+years.map(y=>`<button class="subtab ${y===year?"active":""}" onclick="pnlSetYear('${y}')">${y}년</button>`).join("")+`</div>`:"";
+    /* v778: 연도 고르기를 표 제목 줄에 (사업장별 추이와 같게, 예리님 요청) */
+    const yearTabs=years.length>1?`<span class="pi-mode pnl-tsel">`+years.map(y=>`<button class="${y===year?"pnl-on":""}" onclick="pnlSetYear('${y}')">${y}년</button>`).join("")+`</span>`:"";
     body=`<div class="card">
-      <div class="card-title">${year}년 손익현황 — 전체 합산 <span class="unit">매출액 대비 손익율 · 단위: 원 · ${yKeys[0].split("-")[1]}월~${yKeys[yKeys.length-1].split("-")[1]}월 합산 (재고는 기초=첫 달·기말=마지막 달)</span></div>
-      ${yearTabs}
+      <div class="card-title pnl-ttl">${yearTabs}<span>${years.length>1?"":year+"년 "}손익현황 — 전체 합산</span> <span class="unit">매출액 대비 손익율 · 단위: 원 · ${yKeys[0].split("-")[1]}월~${yKeys[yKeys.length-1].split("-")[1]}월 합산 (재고는 기초=첫 달·기말=마지막 달)</span></div>
       <div class="table-wrap"><table class="rpt">
         ${(()=>{const i6=names.findIndex(x=>x.lv===0&&/^6\./.test(x.n));
           return pnlHtmlTable(names,ents,agg,i6>=0?i6:null);})()}
@@ -24628,7 +24628,7 @@ window.pidaCatPut=function(n,c){const P=window.__pida;P.cats[n]=c;pidaCatSave();
 .pi-mode{display:inline-flex;border:1px solid var(--line,#ddd);border-radius:999px;overflow:hidden}
 .pi-mode button{border:none;background:#fff;font:inherit;font-size:12.5px;padding:5px 12px;cursor:pointer}
 .pi-mode button.on{background:#2F6B3F;color:#fff;font-weight:700}
-#tab-pnl .pnl-ttl{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#tab-pnl .pnl-ttl{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:16px} /* v778: 표와 간격 */
 #tab-pnl .pnl-tsel button{font-size:13px;padding:6px 13px}
 #tab-pnl .pnl-tsel button.pnl-on{background:#2F6B3F;color:#fff;font-weight:700} /* v777: on 대신 pnl-on — 위쪽 📅가 연도 버튼을 숨기지 않게 */
 </style>
