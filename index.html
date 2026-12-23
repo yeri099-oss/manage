@@ -579,7 +579,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v774</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v775</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -4546,7 +4546,7 @@ function renderEpida(){
    값은 지금처럼 매출확정 그 달 ⑤(m.ss)에 저장되고, 판매대행 표·매출현황엔 합계가 자동으로 (cfmSyncSS) — 판매대행 칸을 직접 고쳐서 덮어써지는 일 없게 2602부터 칸을 잠금 */
 const AG_SS_FROM = "2602";
 const agYm = (y, m) => String(y).slice(2) + String(m).padStart(2, "0");
-const AG_SS_LOCK = "2606"; /* 2602~2605는 판매대행 값과 매출확정 ⑤ 합계가 달라서(따로 적은 값) 칸을 그대로 둠 */
+const AG_SS_LOCK = "2602"; /* v775: 2602~2605도 매출확정 ⑤ 합계로 맞추고 잠금 (예리님 요청) */
 const agSsLocked = (y, m, ch) => /스마트|네이버/.test(ch) && agYm(y, m) >= AG_SS_LOCK;
 function agSsMonths(y) { return MONTHS.filter((m) => agYm(y, m) >= AG_SS_FROM); }
 function agSsCardHtml(year) {
