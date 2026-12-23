@@ -579,7 +579,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v778</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v779</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -22255,7 +22255,8 @@ function ptxCrossHtml(){
 /* === pnl_ledger.js — 월별손익 계정명 클릭 → 계정별 내역(이카운트 계정별원장처럼) 입력·보기. 관리자 입력/수정, 임원은 보기. S.data.pnl[yyyy-mm].ledger[계정명] === */
 "use strict";
 const PL_DEPT=[["all","전체"],["insadong","꽃밥에피다"],["bukchon","북촌 (마켓+보자기)"],["market","꽃밥마켓"],["bojagi","보자기꽃밥"],["common","꽃밥이야기(공통)"]];
-function plDeptKey(d){const t=String(d||"").replace(/\s/g,"");if(/피다|인사동/.test(t))return "insadong";if(/마켓/.test(t))return "market";if(/보자기/.test(t))return "bojagi";return "common";}
+function plDeptKey(d){const t=String(d||"").replace(/\s/g,"");if(/피다|인사동/.test(t))return "insadong";if(/명절/.test(t))return "bojagi"; /* v779: 온라인(명절)은 보자기꽃밥, 온라인판매·스마트스토어는 꽃밥마켓으로 (월별손익 사업장과 같게, 예리님 요청) */
+  if(/마켓|온라인|스마트스토어/.test(t))return "market";if(/보자기/.test(t))return "bojagi";return "common";}
 function plIn(dk,f){if(f==="all")return true;if(f==="bukchon")return dk==="market"||dk==="bojagi";return dk===f;}
 function plIsRev(name){const t=String(name).replace(/\s/g,"");if(/타계정대체|타계정으로대체/.test(t))return true; /* v558: 타계정대체액은 대변(상품 대변)이 + — 손익표와 부호를 맞춤 */
   return /매출|수익|이익/.test(t)&&!/원가|손실/.test(name);}
