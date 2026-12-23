@@ -579,7 +579,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v780</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v781</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -1080,36 +1080,24 @@ const S = {
 // 기존 프로젝트와 공존을 위한 컬렉션 접두사 (업무일지 앱의 workLogApp_ 방식과 동일)
 const FS_PREFIX = "salesApp_";
 const fsCol = (name) => db.collection(FS_PREFIX + name);
-/* v780: 회사 숫자가 든 자료(자금일보 과거 자료, 재무상태표, 대여금 표, 엑셀 틀)는
-   공개된 코드가 아니라 로그인한 뒤 데이터베이스(salesApp_staticPack)에서 불러옵니다.
-   이번 버전은 관리자가 로그인하면 코드에 있던 자료를 데이터베이스로 한 번 옮겨 둡니다. */
-const STATIC_KEYS=["jgSeed","jgBsSeed","jgStatic","tplSales","tplJagum","tplConfirm"];
+/* v780~781: 회사 숫자가 든 자료(자금일보 과거 자료, 재무상태표, 대여금 표, 엑셀 틀)는
+   공개된 코드에 두지 않고, 로그인한 뒤 데이터베이스(salesApp_staticPack)에서 불러옵니다. */
 const STATIC_PACK={};
+const _staticJsonCache={};
 async function loadStaticPack(){
   if(IS_DEMO)return;
   const snap=await fsCol("staticPack").get();
   snap.forEach((d)=>{const v=d.data()||{};if(typeof v.v==="string")STATIC_PACK[d.id]=v.v;});
 }
-function staticEmbedded(k){
-  try{
-    if(k==="jgSeed")return JSON.stringify(JG_SEED);
-    if(k==="jgBsSeed")return JSON.stringify(JG_BS_SEED);
-    if(k==="jgStatic")return JSON.stringify(JG_STATIC);
-    if(k==="tplSales")return SALES_TPL_B64;
-    if(k==="tplJagum")return JAGUM_TPL_B64;
-    if(k==="tplConfirm")return window.__TPL_CONFIRM||null;
-  }catch(e){}
-  return null;
+function staticJson(k){
+  if(!STATIC_PACK[k])return null;
+  if(!(k in _staticJsonCache)){try{_staticJsonCache[k]=JSON.parse(STATIC_PACK[k]);}catch(e){_staticJsonCache[k]=null;}}
+  return _staticJsonCache[k];
 }
-async function uploadStaticPack(){
-  if(IS_DEMO||!(S.user&&S.user.role==="admin"))return;
-  for(const k of STATIC_KEYS){
-    const v=staticEmbedded(k);
-    if(!v||STATIC_PACK[k]===v)continue;
-    try{await fsCol("staticPack").doc(k).set({v,at:Date.now()});STATIC_PACK[k]=v;}
-    catch(e){console.warn("자료 옮기기 실패",k,e.message);}
-  }
-  window.__staticPackReady=STATIC_KEYS.every((k)=>!!STATIC_PACK[k]);
+function staticNeed(k){
+  const v=STATIC_PACK[k];
+  if(!v)throw new Error("엑셀 양식을 아직 불러오지 못했어요 — 새로고침 후 다시 해 주세요");
+  return v;
 }
 let db = null, auth = null;
 if (!IS_DEMO) {
@@ -1296,7 +1284,6 @@ async function loadAllData() {
   jobs.push(loadStaticPack().catch((e)=>console.warn("자료 불러오기 실패",e.message))); /* v780 */
   await Promise.all(jobs);
   pnlNormalizeKeys();
-  uploadStaticPack().catch((e)=>console.warn(e)); /* v780: 관리자일 때만, 없는 것만 */
 }
 function pnlNormalizeKeys(){
   try{
@@ -2103,7 +2090,6 @@ function xlsSideBySide(a,b,name,gapCols){
   const rowH=rows.map((_,ri)=>Math.max(ah[ri]||0,bh[ri]||0)||null);
   return {name,rows,merges,widths,rowH};
 }
-const SALES_TPL_B64="";
 function tplB64U8(b64){const bin=atob(b64);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u;}
 function tplColNum(L){let n=0;for(const ch of L)n=n*26+(ch.charCodeAt(0)-64);return n;}
 const TPL_NS="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
@@ -2149,7 +2135,7 @@ async function exportSalesAll(){
   try{
     toast("엑셀 파일 만드는 중… (원본 양식에 값 채우기)");
     if(typeof JSZip==="undefined")throw new Error("파일 모듈이 아직 로드되지 않았어요 — 새로고침 후 다시 시도해주세요");
-    const zip=await JSZip.loadAsync(tplB64U8(SALES_TPL_B64));
+    const zip=await JSZip.loadAsync(tplB64U8(staticNeed("tplSales")));
     const parser=new DOMParser(),ser=new XMLSerializer();
     const SST=[...parser.parseFromString(await zip.file("xl/sharedStrings.xml").async("string"),"application/xml").getElementsByTagName("si")].map(x=>x.textContent);
     const notes=[];
@@ -5849,15 +5835,14 @@ function renderSales(){
 }
 window.setSalesSub=function(k){S.ui.salesSub=k;renderSales();};
 /* ===== 자금일보 ===== */
-const JAGUM_TPL_B64="";
 const JG_ACC=["011기업 꽃밥이야기","031기업 꽃밥이야기","636새마을 마켓","556새마을 보자기","기업 꽃밥에피다","우체국 꽃밥에피다","하나 꽃밥에피다","희망재단"];
 const JG_DEP=["적금","중금채"];
 const JG_INC=["단기대여금","외상매출금","미지급금","이자수익","잡이익","국고보조금","기타(부가세 환급)"];
 const JG_DEC=["대여금","외상매출금","선납세금","가지급급","상품","임차보증금","외상매입금","미지급금","미지급급여","미지급세금","예수금(원천세)","예수금(4대보험)","미지급비용","잡급(판)","복리후생비","여비교통비","접대비-일반(판)","소모품비(판)","지급임차료","세금과공과금","수선비","보험료(판)","차량유지비(판)","수도광열비(판)","교육훈련비","지급수수료(판)","운반비","도서인쇄비","기부금","기타"];
-const JG_SEED={};
 window.jgImportSeed=function(){
+  const JG_SEED=staticJson("jgSeed")||{};
   const missing=Object.keys(JG_SEED).filter(k=>!jgGet(k));
-  const bsSeed=(typeof JG_BS_SEED!=="undefined")?JG_BS_SEED:{};
+  const bsSeed=staticJson("jgBsSeed")||{};
   const bsMissing=Object.keys(bsSeed).filter(ym=>!jgBsGet(ym));
   if(!missing.length&&!bsMissing.length){toast("엑셀의 과거 자료가 이미 모두 들어와 있어요");return;}
   if(!confirm(`보내주신 엑셀의 과거 자료를 불러올까요?\n· 현금흐름 반월 ${missing.length}건\n· 재무상태표 ${bsMissing.length}개월\n이미 앱에서 입력한 것은 건드리지 않아요.`))return;
@@ -6405,8 +6390,6 @@ function jgCmpHtml(){
   }
   return ctl2+jgKpiCards(A,B)+jgHalvesTables(halves,[ha.length])+bsHtml;
 }
-const JG_STATIC={};
-const JG_BS_SEED={};
 window.jgLoanToggle=function(key,y,label,on){
   if(!(S.user&&S.user.role==="admin"))return;
   const doc=(S.data.jagum[y]=S.data.jagum[y]||{periods:{}});doc.loans=doc.loans||{};doc.loans[key]=doc.loans[key]||{};
@@ -6414,7 +6397,7 @@ window.jgLoanToggle=function(key,y,label,on){
   toast(y+"년 "+label+(on?" 입금 확인 표시를 지웠어요":" 입금 확인으로 표시했어요 ✓"));
 };
 function jgStaticHtml(key){
-  const d=JG_STATIC[key];
+  const d=(staticJson("jgStatic")||{})[key];
   if(!d)return "";
   /* 내용(값·색) 없는 우측 열/하단 행 잘라내기 */
   const hasC=(cell)=>{if(!cell)return false;const[v,si]=cell;const st=d.styles[si]||{};return String(v==null?"":v).trim()!==""||!!st.bg;};
@@ -6584,7 +6567,7 @@ function renderJagum(){
       <select id="jgM" class="ctl" onchange="jgSelSet()">${MONTHS.map(m=>`<option value="${m}" ${Number(m)===JS.m?"selected":""}>${m}</option>`).join("")}</select>월</span>
       <select id="jgH" data-noper="1" class="ctl" onchange="jgSelSet()"><option value="15" ${JS.h==="15"?"selected":""}>전반 (1~15일)</option><option value="end" ${JS.h!=="15"?"selected":""}>후반 (16~말일)</option></select>
       <button class="btn btn-sm btn-primary" onclick="jgOpenForm()">✏️ 입력 · 수정</button>
-      ${isAd?`${(Object.keys(JG_SEED).some(k=>!jgGet(k))||Object.keys(JG_BS_SEED).some(ym=>!jgBsGet(ym)))?`<button class="btn btn-sm" onclick="jgImportSeed()">📚 엑셀 과거 자료 불러오기</button>`:""}`:""}
+      ${isAd?`${(Object.keys(staticJson("jgSeed")||{}).some(k=>!jgGet(k))||Object.keys(staticJson("jgBsSeed")||{}).some(ym=>!jgBsGet(ym)))?`<button class="btn btn-sm" onclick="jgImportSeed()">📚 엑셀 과거 자료 불러오기</button>`:""}`:""}
       <span style="flex:1"></span>
     </div></div>`;
   const sub=["flow","bs","nenia","pullo"].includes(S.ui.jagumSub)?S.ui.jagumSub:"flow";
@@ -6870,7 +6853,7 @@ window.jgExportXlsx=async function(){
   try{
     toast("엑셀 파일 만드는 중… (원본 서식 그대로)");
     if(typeof JSZip==="undefined")throw new Error("파일 모듈이 아직 로드되지 않았어요");
-    const zip=await JSZip.loadAsync(tplB64U8(JAGUM_TPL_B64));
+    const zip=await JSZip.loadAsync(tplB64U8(staticNeed("tplJagum")));
     try{await jgLoanPatchXlsx(zip);}catch(e){console.error("대여금 색 반영 실패",e);}
     const all=[...jgPeriods()].reverse(); /* 최신 왼쪽 */
     const n=all.length;
@@ -25244,8 +25227,6 @@ const EMBEDDED_FB_CONFIG = null;
 /* ▲▲▲ 여기까지 ▲▲▲ */
 const SEED_MONTHS=null; // 배포판에는 데이터 미포함 (데이터올리기.html로 1회 업로드)
 /* ============ 상수/유틸 ============ */
-const TEMPLATE_B64="";
-window.__TPL_CONFIRM=TEMPLATE_B64; /* v780: 데이터베이스로 옮기기용 */
 const XMLNS="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const $=s=>document.querySelector(s);
 const $$=s=>[...document.querySelectorAll(s)];
@@ -28142,7 +28123,7 @@ const DONOR={B10:"B9",C10:"C9",E10:"E9",I29:"I28",J29:"J28",K29:"K28",L29:"L28",
 function b64ToU8(b64){const bin=atob(b64);const u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);return u8;}
 async function exportXlsx(){
   const m=MONTHS[CUR],V=compute(m);
-  const zip=await JSZip.loadAsync(b64ToU8(TEMPLATE_B64));
+  const zip=await JSZip.loadAsync(b64ToU8(staticNeed("tplConfirm")));
   const tplXml=await zip.file("xl/worksheets/sheet63.xml").async("string");
   const doc=new DOMParser().parseFromString(tplXml,"application/xml");
   const rowsEl={},cellsEl={};
