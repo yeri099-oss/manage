@@ -579,7 +579,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v779</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v780</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -1080,6 +1080,37 @@ const S = {
 // 기존 프로젝트와 공존을 위한 컬렉션 접두사 (업무일지 앱의 workLogApp_ 방식과 동일)
 const FS_PREFIX = "salesApp_";
 const fsCol = (name) => db.collection(FS_PREFIX + name);
+/* v780: 회사 숫자가 든 자료(자금일보 과거 자료, 재무상태표, 대여금 표, 엑셀 틀)는
+   공개된 코드가 아니라 로그인한 뒤 데이터베이스(salesApp_staticPack)에서 불러옵니다.
+   이번 버전은 관리자가 로그인하면 코드에 있던 자료를 데이터베이스로 한 번 옮겨 둡니다. */
+const STATIC_KEYS=["jgSeed","jgBsSeed","jgStatic","tplSales","tplJagum","tplConfirm"];
+const STATIC_PACK={};
+async function loadStaticPack(){
+  if(IS_DEMO)return;
+  const snap=await fsCol("staticPack").get();
+  snap.forEach((d)=>{const v=d.data()||{};if(typeof v.v==="string")STATIC_PACK[d.id]=v.v;});
+}
+function staticEmbedded(k){
+  try{
+    if(k==="jgSeed")return JSON.stringify(JG_SEED);
+    if(k==="jgBsSeed")return JSON.stringify(JG_BS_SEED);
+    if(k==="jgStatic")return JSON.stringify(JG_STATIC);
+    if(k==="tplSales")return SALES_TPL_B64;
+    if(k==="tplJagum")return JAGUM_TPL_B64;
+    if(k==="tplConfirm")return window.__TPL_CONFIRM||null;
+  }catch(e){}
+  return null;
+}
+async function uploadStaticPack(){
+  if(IS_DEMO||!(S.user&&S.user.role==="admin"))return;
+  for(const k of STATIC_KEYS){
+    const v=staticEmbedded(k);
+    if(!v||STATIC_PACK[k]===v)continue;
+    try{await fsCol("staticPack").doc(k).set({v,at:Date.now()});STATIC_PACK[k]=v;}
+    catch(e){console.warn("자료 옮기기 실패",k,e.message);}
+  }
+  window.__staticPackReady=STATIC_KEYS.every((k)=>!!STATIC_PACK[k]);
+}
 let db = null, auth = null;
 if (!IS_DEMO) {
   // 이름을 붙여 초기화 → 같은 주소(github.io)의 업무일지 앱과 로그인 세션이 섞이지 않게 분리
@@ -1262,8 +1293,10 @@ async function loadAllData() {
   jobs.push(fsCol("config").doc("tabPerm").get().then((d) => { const v = d.data(); S.data.tabPerm = v && Array.isArray(v.user) ? v.user : null; }).catch(() => {})); /* v669 */
   jobs.push(fsCol("config").doc("bojagiPosMap").get().then((d) => { S.data.bojagiPosMap = (d.data() || {}).map || {}; }).catch(() => {}));
   if(S.user&&S.user.role==="admin")jobs.push(fsCol("buy").get().then((snap)=>{const B={files:{},close:{},stat:{},vendorMap:{}};snap.forEach((d)=>{const id=d.id;if(id==="file_close")B.files.close=d.data();else if(id==="file_stat")B.files.stat=d.data();else if(id.indexOf("close_")===0)B.close[id.slice(6)]=d.data();else if(id.indexOf("stat_")===0)B.stat[id.slice(5)]=d.data();else if(id==="vendorMap"){B.vendorMap=(d.data()||{}).map||{};B.vendorSkip=(d.data()||{}).skip||{};}else if(id==="expenseCheck"){B.expense=d.data()||{months:{}};}else if(id.indexOf("free_")===0){B.free=B.free||{};B.free[id.slice(5)]=d.data();}else if(id.indexOf("card_")===0){B.card=B.card||{};B.card[id.slice(5)]=d.data();}else if(id==="cardConfig"){B.cardCfg=d.data()||{};}else if(id.indexOf("debit_")===0){B.debit=B.debit||{};B.debit[id.slice(6)]=d.data();}else if(id==="debitConfig"){B.debitCfg=d.data()||{};}else if(id.indexOf("hts_")===0){B.hts=B.hts||{};B.hts[id.slice(4)]=d.data();}else if(id==="htsSplit"){B.htsSplit=(d.data()||{}).map||{};}else if(id==="htsDept"){B.htsDept=(d.data()||{}).map||{};}else if(id==="htsAcct"){B.htsAcct=(d.data()||{}).map||{};}});S.data.buy=B;}).catch(()=>{S.data.buy=S.data.buy||{files:{},close:{},stat:{},vendorMap:{}};}));
+  jobs.push(loadStaticPack().catch((e)=>console.warn("자료 불러오기 실패",e.message))); /* v780 */
   await Promise.all(jobs);
   pnlNormalizeKeys();
+  uploadStaticPack().catch((e)=>console.warn(e)); /* v780: 관리자일 때만, 없는 것만 */
 }
 function pnlNormalizeKeys(){
   try{
@@ -25212,6 +25245,7 @@ const EMBEDDED_FB_CONFIG = null;
 const SEED_MONTHS=null; // 배포판에는 데이터 미포함 (데이터올리기.html로 1회 업로드)
 /* ============ 상수/유틸 ============ */
 const TEMPLATE_B64="";
+window.__TPL_CONFIRM=TEMPLATE_B64; /* v780: 데이터베이스로 옮기기용 */
 const XMLNS="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const $=s=>document.querySelector(s);
 const $$=s=>[...document.querySelectorAll(s)];
