@@ -579,7 +579,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v782</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v783</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -1094,15 +1094,6 @@ function staticJson(k){
   if(!(k in _staticJsonCache)){try{_staticJsonCache[k]=JSON.parse(STATIC_PACK[k]);}catch(e){_staticJsonCache[k]=null;}}
   return _staticJsonCache[k];
 }
-/* v782: 지난 결산서 숫자(SETTLE_HIST)도 관리자가 로그인하면 데이터베이스로 한 번 옮겨 둠 */
-async function uploadSettleHist(){
-  if(IS_DEMO||!(S.user&&S.user.role==="admin"))return;
-  if(typeof SETTLE_HIST==="undefined")return;
-  const v=JSON.stringify(SETTLE_HIST);
-  if(STATIC_PACK.settleHist===v)return;
-  try{await fsCol("staticPack").doc("settleHist").set({v,at:Date.now()});STATIC_PACK.settleHist=v;}
-  catch(e){console.warn("결산 자료 옮기기 실패",e.message);}
-}
 function staticNeed(k){
   const v=STATIC_PACK[k];
   if(!v)throw new Error("엑셀 양식을 아직 불러오지 못했어요 — 새로고침 후 다시 해 주세요");
@@ -1293,7 +1284,7 @@ async function loadAllData() {
   jobs.push(loadStaticPack().catch((e)=>console.warn("자료 불러오기 실패",e.message))); /* v780 */
   await Promise.all(jobs);
   pnlNormalizeKeys();
-  uploadSettleHist().catch((e)=>console.warn(e)); /* v782 */
+  Object.assign(SETTLE_HIST, staticJson("settleHist")||{}); /* v783: 지난 결산서 숫자는 데이터베이스에서 */
 }
 function pnlNormalizeKeys(){
   try{
@@ -10134,7 +10125,7 @@ window.payHolOth=function(el){
 window.payHolOtm=function(v){
   const P=window.__pay;P.edits=P.edits||{};if(v==="old")P.edits["__otm"]="old";else delete P.edits["__otm"];
   try{payAutoFill();}catch(e){}paySchedSave();renderPay();
-  toast(v==="old"?"이 달 주휴근무 1일수당을 원래 산식으로 계산해요 (예: 3,800,000 ÷ 241.6 × 11.1 = 174,586)":"이 달 주휴근무 1일수당을 정리표 주휴일근무 산식으로 계산해요 (예: 15,728 × (8 × 1.5 + 1 × 2) = 220,192)");
+  toast(v==="old"?"이 달 주휴근무 1일수당을 원래 산식으로 계산해요 (예: 월급 ÷ 241.6 × 11.1)":"이 달 주휴근무 1일수당을 정리표 주휴일근무 산식으로 계산해요 (예: 15,728 × (8 × 1.5 + 1 × 2) = 220,192)");
 };
 window.payHolJh=function(nm,on){payHolCfgSet(nm,c=>{if(on)c.jh=1;else delete c.jh;});try{payAutoFill();}catch(e){}paySchedSave();renderPay();};
 function payHolRates(cfg,mw,hr,oh,nm){
@@ -17563,7 +17554,7 @@ function btaxFiltered(withQ){
   }
   return R;
 }
-/* v716: 거래처별 '부서로 나눠 적기' 규칙 (예: 북촌 임대료 → 꽃밥마켓 4,700,000 + 보자기꽃밥 2,700,000) — 사업자번호마다 한 번 정하면 매달 계산서에 적용 */
+/* v716: 거래처별 '부서로 나눠 적기' 규칙 (예: 북촌 임대료 → 꽃밥마켓 + 보자기꽃밥으로 나눠 적기) — 사업자번호마다 한 번 정하면 매달 계산서에 적용 */
 function btaxSplits(){const B=bd();B.htsSplit=B.htsSplit||{};const M=B.htsSplit;
   /* v722: 나누기 규칙은 세금계산서/계산서 따로 (예: 에덴 임대료=세금계산서만 나눔, 수도세=계산서는 안 나눔) — 예전 규칙은 세금계산서용으로 옮김 */
   let mv=0;Object.keys(M).forEach(k=>{if(k.indexOf(":")<0){if(!M["T:"+k])M["T:"+k]=M[k];delete M[k];mv=1;}});if(mv&&typeof btaxSplitSave==="function")setTimeout(btaxSplitSave,0);return M;}
@@ -23398,22 +23389,7 @@ RENDERERS.files=()=>{setTimeout(()=>{switchTab("confirmapp");setTimeout(()=>{try
 /* ===== v561: 결산 탭 — 가결산(올해 이익 미리 보기) · 최근 12개월 · 올해 예상(1~12월) · 이익잉여금
    월별손익(이카운트 월별손익분석, 공급가) 숫자를 모아서 계산. 지난 결산서(재무제표 확인 2025) 숫자는 아래 SETTLE_HIST.
    설정(예상 방법·세율·결산 조정)은 salesApp_config/settle ===== */
-const SETTLE_HIST={
-  2024:{rev:2778885207,cogs:1053733059,sga:1283614741,op:441537407,noi:42980093,noe:3426835,pre:481090665,tax:48642131,ni:432448534,reBeg:902329371,div:0,reEnd:1334777905},
-  2025:{rev:2860893248,cogs:1114708425,sga:1471682213,op:274502610,noi:144825436,noe:7085134,pre:412242912,tax:40681290,ni:371561622,reBeg:1334777905,div:0,reEnd:1706339527,
-        memo:"영업외수익 중 국고보조금 116,900,000 (일회성) · 감가상각비 33,161,237 + 무형자산상각비 90,764,194"}
-};
-/* v575: 2023년 — 홈택스 표준재무제표증명 (그 해 숫자만, 계정이 묶여 있음) */
-SETTLE_HIST[2023]={rev:2718038817,cogs:1057149635,sga:1137100588,op:523788594,noi:51846838,noe:2026254,pre:573609178,tax:65253003,ni:508356175,reBeg:421352412,div:27379216,reEnd:902329371,src:"확정 (홈택스 표준)",
-  memo:"홈택스 표준재무제표 — 판관비 '기타' 73,478,926은 외주용역비·판매수수료 등이 묶인 금액 · 이익잉여금이 순이익보다 27,379,216 덜 늘었어요 (배당·전기오류수정 등 — 세무사무실 확인)",sgaD:{"직원급여":485197723,"상여금":52360000,"잡급":74657377,"퇴직급여":21948014,"보험료":38831040,"복리후생비":14081952,"여비교통비":3293327,"임차료":134303637,"접대비":3830190,"감가상각비":22791642,"무형자산상각비":1555199,"세금과공과금":21945190,"광고선전비":4452632,"차량유지비":2825141,"수수료비용":34668812,"소모품비":21784202,"통신비":2799854,"운반비":1518900,"보관료":52670584,"수선비":5132108,"수도광열비":15484023,"전력비":30441508,"도서인쇄비":6674400,"교육훈련비":2712843,"인적용역비":7661364,"기타(표준재무제표)":73478926}};
-/* v576: 2020~2022년 — 홈택스 표준재무제표증명 (2020년은 설립한 8월~12월) */
-SETTLE_HIST[2020]={rev:688887857,cogs:469091662,sga:252325383,op:-32529188,noi:5856277,noe:1586837,pre:-28259748,tax:0,ni:-28259748,reBeg:0,div:0,reEnd:-28259748,src:"확정 (홈택스 표준) · 8~12월",memo:"설립 첫해 8월~12월 (5개월) — 적자 28,259,748",sgaD:{"직원급여":94467230,"상여금":700000,"잡급":31452780,"보험료":6195839,"복리후생비":2523800,"여비교통비":286370,"임차료":58100000,"감가상각비":9997507,"무형자산상각비":349861,"세금과공과금":4235500,"광고선전비":255490,"차량유지비":1597650,"수수료비용":16806222,"소모품비":12383108,"통신비":1802132,"운반비":942000,"수선비":700000,"수도광열비":1024814,"전력비":7046915,"도서인쇄비":1141190,"교육훈련비":7273,"기타(표준재무제표)":309702}};
-SETTLE_HIST[2021]={rev:1936231057,cogs:1070685232,sga:792158401,op:73387424,noi:29182062,noe:2921275,pre:99648211,tax:8051811,ni:91596400,reBeg:-28259748,div:0,reEnd:63336652,src:"확정 (홈택스 표준)",sgaD:{"직원급여":295832963,"상여금":20300000,"잡급":91554760,"퇴직급여":7389302,"보험료":19999151,"복리후생비":5951700,"여비교통비":427214,"임차료":132000000,"접대비":1232000,"감가상각비":32107687,"무형자산상각비":971666,"세금과공과금":14838670,"광고선전비":1112679,"차량유지비":8153002,"수수료비용":50284548,"소모품비":32439544,"통신비":4770469,"운반비":2991560,"보관료":27568192,"수선비":5340550,"수도광열비":5215420,"전력비":20133586,"도서인쇄비":1345027,"기타(표준재무제표)":10198711}};
-SETTLE_HIST[2022]={rev:2265255397,cogs:1008997749,sga:1057496400,op:198761248,noi:161949116,noe:2694604,pre:358015760,tax:0,ni:358015760,reBeg:63336652,div:0,reEnd:421352412,src:"확정 (홈택스 표준)",memo:"영업외수익 161,949,116 · 법인세 0원",sgaD:{"직원급여":441255771,"상여금":44389406,"잡급":75614588,"퇴직급여":10521832,"보험료":28779850,"복리후생비":13075614,"여비교통비":1725015,"임차료":132675000,"접대비":441390,"감가상각비":22811133,"무형자산상각비":971866,"세금과공과금":19521520,"광고선전비":5030191,"차량유지비":4354355,"수수료비용":41424080,"소모품비":60468621,"통신비":2389986,"운반비":2430710,"보관료":38601971,"수선비":2080620,"수도광열비":8547068,"전력비":25680929,"도서인쇄비":2101610,"교육훈련비":9235000,"기타(표준재무제표)":63368274}};
-/* v578: 매출원가 = 기초재고 + 당기 매입 − 기말재고 (결산서·표준재무제표) */
-[[2020,0,515428052,46336390],[2021,46336390,1047836040,23487198],[2022,23487198,1005561187,20050636],[2023,20050636,1058023635,20924636],[2024,20924636,1074664392,41855969],[2025,41855969,1098536678,25684222]].forEach(([y,b,u,e])=>{if(SETTLE_HIST[y])SETTLE_HIST[y].cD={beg:b,buy:u,end:e};});
-SETTLE_HIST[2024].sgaD={"직원급여":568153232,"상여금":66470000,"잡급":19751678,"퇴직급여":8921347,"복리후생비":31958804,"여비교통비":1991600,"접대비":1700000,"통신비":2977132,"수도광열비":13640294,"전력비":29882515,"세금과공과금":24264085,"감가상각비":25200467,"임차료":137240000,"수선비":2530000,"보험료":38779450,"차량유지비":2129920,"운반비":2179660,"교육훈련비":1060000,"도서인쇄비":4530539,"포장비":1027812,"사무용품비":746386,"소모품비":53860519,"수수료비용":54371836,"판매수수료":57810185,"광고선전비":10075940,"판매촉진비":1419760,"무형자산상각비":9244593,"외주용역비":99567803,"인적용역비":12129184};
-SETTLE_HIST[2025].sgaD={"직원급여":615662539,"상여금":72438904,"잡급":24313232,"퇴직급여":24831477,"복리후생비":35001100,"여비교통비":6546962,"접대비":1600000,"통신비":2521817,"수도광열비":14419023,"전력비":28102892,"세금과공과금":27331140,"감가상각비":33161237,"임차료":137540000,"수선비":1056818,"보험료":47348522,"차량유지비":3147597,"운반비":2573530,"교육훈련비":16658426,"도서인쇄비":4528810,"포장비":171875,"사무용품비":564586,"소모품비":42280733,"수수료비용":47037249,"판매수수료":56829022,"광고선전비":23537042,"판매촉진비":887350,"무형자산상각비":90764194,"외주용역비":102490316,"인적용역비":8335820};
+const SETTLE_HIST={}; /* v783: 2020~2025 결산서 숫자는 공개 코드에 두지 않고, 로그인한 뒤 데이터베이스(salesApp_staticPack/settleHist)에서 불러옴 */
 /* v564: 판관비를 인건비 / 판매비 / 관리비 / 상각비로 묶어서 */
 const ST_ALIAS={"지급수수료":"수수료비용","세금과공과":"세금과공과금","급여":"직원급여","직원급여(판)":"직원급여",
   /* v584: 이카운트 계정 → 결산서 계정 (시급직은 일용직으로 신고 → 잡급, 수당은 급여에 포함) */
@@ -23615,9 +23591,9 @@ function renderSettle(){
   const inp=(k,ph,w)=>isAd?`<input value="${C[k]?fmt(C[k]):""}" placeholder="${ph||"0"}" onchange="stSet('${k}',this.value)" style="width:${w||120}px;text-align:right;font:inherit;padding:3px 6px;border:1px solid var(--line,#ddd);border-radius:6px">`:`<b>${C[k]?fmt(C[k]):"0"}</b>`;
   const setCard=`<div class="card"><div class="card-title">⚙ 예상 방법과 결산 조정 <span class="unit">월별손익에 없는 결산 항목 미리 반영 (연간 금액)</span></div>
     <div style="display:grid;grid-template-columns:auto 1fr;gap:8px 14px;align-items:center;font-size:13px;max-width:860px">
-      <div>감가상각비·무형자산상각비</div><div>${inp("dep","0",140)}${isAd&&H?` <button class="btn btn-sm" onclick="stSet('dep','123925431')">${Y-1}년 금액 넣기 (123,925,431)</button>${C.dep?` <button class="btn btn-sm" onclick="stSet('dep','')">비우기</button>`:""}`:""}
+      <div>감가상각비·무형자산상각비</div><div>${inp("dep","0",140)}${isAd&&H?` <button class="btn btn-sm" onclick="stSet('dep','${H.sgaD?(H.sgaD["감가상각비"]||0)+(H.sgaD["무형자산상각비"]||0):""}')">${Y-1}년 금액 넣기 (${fmt(H.sgaD?(H.sgaD["감가상각비"]||0)+(H.sgaD["무형자산상각비"]||0):"")})</button>${C.dep?` <button class="btn btn-sm" onclick="stSet('dep','')">비우기</button>`:""}`:""}
         ${!depIn&&!C.dep?`<div style="margin-top:4px;padding:6px 10px;background:#FDECEC;border:1px solid #D9534F;border-radius:8px;color:#B3261E;font-size:12.5px"><b>⚠ 월별손익 상각비 0원</b> — 예상 이익 과대 가능 · '${Y-1}년 금액 넣기' 또는 세무사무실 확인 금액 입력</div>`:""}
-        <div class="unit">월별손익에 이미 들어 있는 상각비: 최근 12개월 ${fmt(depIn)}원 · ${Y-1}년 결산은 감가상각 33,161,237 + 무형자산상각 90,764,194 = 123,925,431원 · 입력 금액은 판매비와관리비(상각비)에 더함 (이미 반영된 경우 빈칸)</div></div>
+        <div class="unit">월별손익에 이미 들어 있는 상각비: 최근 12개월 ${fmt(depIn)}원 · ${H&&H.sgaD?`${Y-1}년 결산은 감가상각 ${fmt(H.sgaD["감가상각비"]||0)} + 무형자산상각 ${fmt(H.sgaD["무형자산상각비"]||0)} = ${fmt((H.sgaD["감가상각비"]||0)+(H.sgaD["무형자산상각비"]||0))}원`:""} · 입력 금액은 판매비와관리비(상각비)에 더함 (이미 반영된 경우 빈칸)</div></div>
       <div>4대보험 회사부담<br><span class="unit">(최근 12개월)</span></div><div>${isAd?`<input value="${C.ins!=null?fmt(C.ins):""}" placeholder="${fmt(insR)}" onchange="stSet('ins',this.value)" style="width:140px;text-align:right;font:inherit;padding:3px 6px;border:1px solid var(--line,#ddd);border-radius:6px">`:`<b>${fmt(insR)}</b>`} <span class="unit">결산서 기준으로 복리후생비 → 보험료 이동 (합계 동일) · ${C.ins!=null?"직접 입력한 금액":`비우면 추정: ${Y-1}년 결산 비율(보험료 ÷ 직원급여 ${(insRate*100).toFixed(1)}%) × 최근 12개월 직원급여 − 이카운트 보험료(화재보험) = <b>${fmt(insR)}원</b>`} · 정확한 금액은 이카운트 복리후생비 계정별원장의 '4대보험' 합계</span></div>
       <div>재고 차이</div><div>${inp("inv","0")} <span class="unit">연말 재고 실사로 이익이 늘면 +, 줄면 − (예: 재고가 장부보다 많으면 +)</span></div>
       <div>기타 조정</div><div>${inp("etc","0")} <span class="unit">연말 상여·퇴직급여, 빠진 비용(−) / 빠진 수익(+)</span></div>
