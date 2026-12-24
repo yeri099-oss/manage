@@ -579,7 +579,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v781</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v782</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -1094,6 +1094,15 @@ function staticJson(k){
   if(!(k in _staticJsonCache)){try{_staticJsonCache[k]=JSON.parse(STATIC_PACK[k]);}catch(e){_staticJsonCache[k]=null;}}
   return _staticJsonCache[k];
 }
+/* v782: 지난 결산서 숫자(SETTLE_HIST)도 관리자가 로그인하면 데이터베이스로 한 번 옮겨 둠 */
+async function uploadSettleHist(){
+  if(IS_DEMO||!(S.user&&S.user.role==="admin"))return;
+  if(typeof SETTLE_HIST==="undefined")return;
+  const v=JSON.stringify(SETTLE_HIST);
+  if(STATIC_PACK.settleHist===v)return;
+  try{await fsCol("staticPack").doc("settleHist").set({v,at:Date.now()});STATIC_PACK.settleHist=v;}
+  catch(e){console.warn("결산 자료 옮기기 실패",e.message);}
+}
 function staticNeed(k){
   const v=STATIC_PACK[k];
   if(!v)throw new Error("엑셀 양식을 아직 불러오지 못했어요 — 새로고침 후 다시 해 주세요");
@@ -1284,6 +1293,7 @@ async function loadAllData() {
   jobs.push(loadStaticPack().catch((e)=>console.warn("자료 불러오기 실패",e.message))); /* v780 */
   await Promise.all(jobs);
   pnlNormalizeKeys();
+  uploadSettleHist().catch((e)=>console.warn(e)); /* v782 */
 }
 function pnlNormalizeKeys(){
   try{
