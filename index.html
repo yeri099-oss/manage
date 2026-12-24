@@ -579,7 +579,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v782</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v783</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -1094,15 +1094,6 @@ function staticJson(k){
   if(!(k in _staticJsonCache)){try{_staticJsonCache[k]=JSON.parse(STATIC_PACK[k]);}catch(e){_staticJsonCache[k]=null;}}
   return _staticJsonCache[k];
 }
-/* v782: 지난 결산서 숫자(SETTLE_HIST)도 관리자가 로그인하면 데이터베이스로 한 번 옮겨 둠 */
-async function uploadSettleHist(){
-  if(IS_DEMO||!(S.user&&S.user.role==="admin"))return;
-  if(typeof SETTLE_HIST==="undefined")return;
-  const v=JSON.stringify(SETTLE_HIST);
-  if(STATIC_PACK.settleHist===v)return;
-  try{await fsCol("staticPack").doc("settleHist").set({v,at:Date.now()});STATIC_PACK.settleHist=v;}
-  catch(e){console.warn("결산 자료 옮기기 실패",e.message);}
-}
 function staticNeed(k){
   const v=STATIC_PACK[k];
   if(!v)throw new Error("엑셀 양식을 아직 불러오지 못했어요 — 새로고침 후 다시 해 주세요");
@@ -1293,7 +1284,7 @@ async function loadAllData() {
   jobs.push(loadStaticPack().catch((e)=>console.warn("자료 불러오기 실패",e.message))); /* v780 */
   await Promise.all(jobs);
   pnlNormalizeKeys();
-  uploadSettleHist().catch((e)=>console.warn(e)); /* v782 */
+  Object.assign(SETTLE_HIST, staticJson("settleHist")||{}); /* v783: 지난 결산서 숫자는 데이터베이스에서 */
 }
 function pnlNormalizeKeys(){
   try{
@@ -23398,7 +23389,7 @@ RENDERERS.files=()=>{setTimeout(()=>{switchTab("confirmapp");setTimeout(()=>{try
 /* ===== v561: 결산 탭 — 가결산(올해 이익 미리 보기) · 최근 12개월 · 올해 예상(1~12월) · 이익잉여금
    월별손익(이카운트 월별손익분석, 공급가) 숫자를 모아서 계산. 지난 결산서(재무제표 확인 2025) 숫자는 아래 SETTLE_HIST.
    설정(예상 방법·세율·결산 조정)은 salesApp_config/settle ===== */
-const SETTLE_HIST={}; /* 지난 기록에서 결산서 숫자 뺌 */
+const SETTLE_HIST={}; /* v783: 2020~2025 결산서 숫자는 공개 코드에 두지 않고, 로그인한 뒤 데이터베이스(salesApp_staticPack/settleHist)에서 불러옴 */
 /* v564: 판관비를 인건비 / 판매비 / 관리비 / 상각비로 묶어서 */
 const ST_ALIAS={"지급수수료":"수수료비용","세금과공과":"세금과공과금","급여":"직원급여","직원급여(판)":"직원급여",
   /* v584: 이카운트 계정 → 결산서 계정 (시급직은 일용직으로 신고 → 잡급, 수당은 급여에 포함) */
@@ -23600,9 +23591,9 @@ function renderSettle(){
   const inp=(k,ph,w)=>isAd?`<input value="${C[k]?fmt(C[k]):""}" placeholder="${ph||"0"}" onchange="stSet('${k}',this.value)" style="width:${w||120}px;text-align:right;font:inherit;padding:3px 6px;border:1px solid var(--line,#ddd);border-radius:6px">`:`<b>${C[k]?fmt(C[k]):"0"}</b>`;
   const setCard=`<div class="card"><div class="card-title">⚙ 예상 방법과 결산 조정 <span class="unit">월별손익에 없는 결산 항목 미리 반영 (연간 금액)</span></div>
     <div style="display:grid;grid-template-columns:auto 1fr;gap:8px 14px;align-items:center;font-size:13px;max-width:860px">
-      <div>감가상각비·무형자산상각비</div><div>${inp("dep","0",140)}${isAd&&H?` <button class="btn btn-sm" onclick="stSet('dep','')">${Y-1}년 금액 넣기 (0)</button>${C.dep?` <button class="btn btn-sm" onclick="stSet('dep','')">비우기</button>`:""}`:""}
+      <div>감가상각비·무형자산상각비</div><div>${inp("dep","0",140)}${isAd&&H?` <button class="btn btn-sm" onclick="stSet('dep','${H.sgaD?(H.sgaD["감가상각비"]||0)+(H.sgaD["무형자산상각비"]||0):""}')">${Y-1}년 금액 넣기 (${fmt(H.sgaD?(H.sgaD["감가상각비"]||0)+(H.sgaD["무형자산상각비"]||0):"")})</button>${C.dep?` <button class="btn btn-sm" onclick="stSet('dep','')">비우기</button>`:""}`:""}
         ${!depIn&&!C.dep?`<div style="margin-top:4px;padding:6px 10px;background:#FDECEC;border:1px solid #D9534F;border-radius:8px;color:#B3261E;font-size:12.5px"><b>⚠ 월별손익 상각비 0원</b> — 예상 이익 과대 가능 · '${Y-1}년 금액 넣기' 또는 세무사무실 확인 금액 입력</div>`:""}
-        <div class="unit">월별손익에 이미 들어 있는 상각비: 최근 12개월 ${fmt(depIn)}원 · ${Y-1}년 결산은 감가상각 0 + 무형자산상각 0 = 0원 · 입력 금액은 판매비와관리비(상각비)에 더함 (이미 반영된 경우 빈칸)</div></div>
+        <div class="unit">월별손익에 이미 들어 있는 상각비: 최근 12개월 ${fmt(depIn)}원 · ${H&&H.sgaD?`${Y-1}년 결산은 감가상각 ${fmt(H.sgaD["감가상각비"]||0)} + 무형자산상각 ${fmt(H.sgaD["무형자산상각비"]||0)} = ${fmt((H.sgaD["감가상각비"]||0)+(H.sgaD["무형자산상각비"]||0))}원`:""} · 입력 금액은 판매비와관리비(상각비)에 더함 (이미 반영된 경우 빈칸)</div></div>
       <div>4대보험 회사부담<br><span class="unit">(최근 12개월)</span></div><div>${isAd?`<input value="${C.ins!=null?fmt(C.ins):""}" placeholder="${fmt(insR)}" onchange="stSet('ins',this.value)" style="width:140px;text-align:right;font:inherit;padding:3px 6px;border:1px solid var(--line,#ddd);border-radius:6px">`:`<b>${fmt(insR)}</b>`} <span class="unit">결산서 기준으로 복리후생비 → 보험료 이동 (합계 동일) · ${C.ins!=null?"직접 입력한 금액":`비우면 추정: ${Y-1}년 결산 비율(보험료 ÷ 직원급여 ${(insRate*100).toFixed(1)}%) × 최근 12개월 직원급여 − 이카운트 보험료(화재보험) = <b>${fmt(insR)}원</b>`} · 정확한 금액은 이카운트 복리후생비 계정별원장의 '4대보험' 합계</span></div>
       <div>재고 차이</div><div>${inp("inv","0")} <span class="unit">연말 재고 실사로 이익이 늘면 +, 줄면 − (예: 재고가 장부보다 많으면 +)</span></div>
       <div>기타 조정</div><div>${inp("etc","0")} <span class="unit">연말 상여·퇴직급여, 빠진 비용(−) / 빠진 수익(+)</span></div>
