@@ -579,7 +579,7 @@ window.FIREBASE_CONFIG = {
     </div>
     <div id="posBiz"></div>
     <div class="topbar-right">
-      <span style="font-size:11px;color:#999;margin-right:6px">v783</span><span id="user-badge" class="user-badge"></span>
+      <span style="font-size:11px;color:#999;margin-right:6px">v784</span><span id="user-badge" class="user-badge"></span>
       <button id="logout-btn" class="btn btn-ghost btn-sm">로그아웃</button>
     </div>
   </header>
@@ -1654,7 +1654,7 @@ function homeChecklist(){
       /* 쿠팡이츠: 다음 달 5일부터 받을 수 있음 */
       const cpOpen=new Date(ly,lm,5);if(now>=cpOpen&&!(UP.coupang)){items.push({name:`${lm}월 쿠팡이츠 파일`,ok:false,go:goFiles});alerts.push(`🛵 ${lm}월 쿠팡이츠 주문내역을 이제 받을 수 있어요${mm&&mm.bpos.coupangGye?` (지금은 직접 적은 ${fmt(mm.bpos.coupangGye)}원)`:""}`);}
     }else if(window.__cfmInit&&!window.__homeCfmTried){window.__homeCfmTried=1;Promise.resolve(window.__cfmInit()).then(()=>{if(S.ui.tab==="home")renderHome();}).catch(()=>{});}
-    try{const fd=typeof freeStore==="function"?freeStore()[lym]:null;items.push({name:`${lm}월 임의결제 대조`,ok:!!(fd&&fd.pos&&(fd.zp||fd.nice)),go:`switchTab('free')`});}catch(e){}
+    try{const fd=typeof freeStore==="function"?freeStore()[lym]:null;items.push({name:`${lm}월 임의결제 대조`,ok:!!(fd&&fd.pos&&(fd.zp||fd.nice)),go:`switchTab('free')`});if(typeof window.boxStatus==="function"&&lym>="2611"){const b=window.boxStatus(lym);items.push({name:`${lm}월 박스포스 내역`,ok:b.st==="ok",go:`boxGo('${lym}')`});}}catch(e){}
     /* 포스 빠진 날 (카드 승인이 있는데 포스 자료가 없는 날) */
     const X=window.__mkpos;
     if(X&&X.loaded){const T=window.mkposMonthSums?window.mkposMonthSums(lym):null;
@@ -22441,13 +22441,27 @@ function plRender(){
 #tab-free input.fr-m{font:inherit;font-size:12.5px;border:1px solid transparent;background:transparent;padding:2px 4px;width:100%;box-sizing:border-box;border-radius:4px;min-width:140px}
 #tab-free input.fr-m:hover{border-color:#ddd}
 #tab-free input.fr-m:focus{border-color:#9DBBA4;background:#fff;outline:none}
+/* v784: 박스포스 — 표 안 스크롤 없이, 머리글만 고정 · 휴대폰에선 한 건씩 카드로 */
+#tab-free .bx-chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+#tab-free .bx-chip{font:inherit;font-size:12.5px;padding:4px 11px;border-radius:999px;border:1.5px solid #d6d3c4;background:#fff;cursor:pointer}
+#tab-free .bx-chip.ok b{color:#2F6B3F}#tab-free .bx-chip.no{background:#FFF8E6;border-color:#EFD98A}#tab-free .bx-chip.no b{color:#9A6700}#tab-free .bx-chip.on{border-color:#2F6B3F;box-shadow:0 0 0 1px #2F6B3F}
+#tab-free .bx-in{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+#tab-free .bx-in input:not([type=checkbox]),#tab-free .bx-in select,#tab-free .fr-box input:not([type=checkbox]):not(.fr-m),#tab-free .fr-box select{font:inherit;font-size:13px;padding:4px 7px;border:1px solid #d1d5db;border-radius:7px;background:#fff;box-sizing:border-box}
+#tab-free input.bx-n{width:110px;text-align:right;font-variant-numeric:tabular-nums}#tab-free input.bx-v{width:84px}
+#tab-free .bx-ck{display:inline-flex;gap:5px;align-items:center;font-size:13px;cursor:pointer}#tab-free .bx-ck input{width:auto;margin:0}
+#tab-free .bx-paste{margin:4px 0 8px;font-size:13px}#tab-free .bx-paste summary{cursor:pointer;color:#2563eb}#tab-free .bx-paste textarea{display:block;width:100%;max-width:560px;box-sizing:border-box;font:inherit;font-size:13px;padding:7px 9px;margin:6px 0;border:1px solid #d1d5db;border-radius:8px}
+#tab-free .bx-sel.no{border-color:#EFD98A;background:#FFFBEA;color:#9A6700}
+#tab-free table.fr-box{margin-top:8px}#tab-free table.fr-box thead th{top:51px}#tab-free tr.bx-add td{background:#FFF7ED}#tab-free tr.bx-sum td{background:#F6F8F4;font-weight:700}
+#tab-free .bx-inn{margin-top:10px;padding:9px 12px;border:1px solid #EFD98A;background:#FFFBEA;border-radius:10px;display:flex;flex-direction:column;gap:6px;font-size:13px}
+#tab-free #boxCard .check-box{margin-top:8px}
+@media (max-width:760px){#tab-free table.fr-box,#tab-free .fr-box tbody,#tab-free .fr-box tr,#tab-free .fr-box td{display:block;width:auto}#tab-free .fr-box thead{display:none}#tab-free .fr-box tr{border:1px solid #dde2da;border-radius:10px;margin-bottom:8px;padding:4px 10px}#tab-free .fr-box td{border:0;padding:4px 0;background:none!important;text-align:left!important}#tab-free .fr-box td[data-l]:not([data-l=""])::before{content:attr(data-l);display:inline-block;width:78px;color:#6b7280;font-size:12px}}
 </style>
 <script>
 /* === free.js — 임의결제 대조: 오케이포스 신용카드 승인현황 중 카드번호가 비어 있는 건(임의결제) ↔ 제로페이 결제내역조회 (날짜·금액) === */
 "use strict";
 window.__free=window.__free||{ui:{}};
 function freeStore(){S.data.buy=S.data.buy||{};S.data.buy.free=S.data.buy.free||{};return S.data.buy.free;}
-function freeSave(key){if(typeof IS_DEMO!=="undefined"&&IS_DEMO)return;clearTimeout(window.__free.t);window.__free.t=setTimeout(async()=>{const doc=freeStore()[key];try{if(doc)await fsCol("buy").doc("free_"+key).set(JSON.parse(JSON.stringify(doc)));}catch(e){console.error(e);toast("임의결제 저장 실패: "+(e.message||""),true);}},600);}
+function freeSave(key){if(typeof IS_DEMO!=="undefined"&&IS_DEMO)return;const T=window.__free.ts=window.__free.ts||{};clearTimeout(T[key]);T[key]=setTimeout(async()=>{const doc=freeStore()[key];try{if(doc)await fsCol("buy").doc("free_"+key).set(JSON.parse(JSON.stringify(doc)));}catch(e){console.error(e);toast("임의결제 저장 실패: "+(e.message||""),true);}},600);}
 function freeTime(v){if(typeof v==="number"&&v>=0&&v<1){const s=Math.round(v*86400);const p=n=>String(n).padStart(2,"0");return p(Math.floor(s/3600))+":"+p(Math.floor(s%3600/60))+":"+p(s%60);}const m=/(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(String(v||""));return m?m[1].padStart(2,"0")+":"+m[2]+":"+(m[3]||"00"):"";}
 function freeSec(t){const m=/(\d{2}):(\d{2}):(\d{2})/.exec(t||"");return m?(+m[1])*3600+(+m[2])*60+(+m[3]):null;}
 /* ① 오케이포스 신용카드 승인현황 */
@@ -22488,7 +22502,7 @@ function freeKeyOf(rows){const cnt={};rows.forEach(r=>{const k=r.day.slice(2,4)+
 window.freePick=async function(inp){
   const fl=[...(inp.files||[])];if(!fl.length)return;
   try{
-    let pos=null,zp=null,nice=null,posName="",zpName="",niceName="";
+    let pos=null,zp=null,nice=null,ns=null,posName="",zpName="",niceName="",nsName="";
     for(const f of fl){
       const buf=await f.arrayBuffer();const head=new Uint8Array(buf.slice(0,8));
       const isZip=head[0]===0x50&&head[1]===0x4B;const isOle=head[0]===0xD0&&head[1]===0xCF;
@@ -22508,11 +22522,13 @@ window.freePick=async function(inp){
       else{aoas.push(freeHtmlAoa(new TextDecoder("utf-8").decode(buf)));}
       for(const aoa of aoas){
         if(window.__niceIsAoa&&window.__niceIsAoa(aoa)){nice=window.__niceParse(aoa);niceName=f.name;break;}
+        {const q=freeParseNs(aoa,f.name);if(q.ns){ns=(ns||[]).concat(q.rows);nsName=f.name;break;}} /* v784: 비매출승인현황 (승인현황과 모양이 비슷해서 먼저 봄) */
         const p=freeParsePos(aoa);if(p&&p.total){pos=p;posName=f.name;break;}
         const z=freeParseZp(aoa);if(z&&z.length){zp=z;zpName=f.name;break;}
       }
-      if(!(posName===f.name||zpName===f.name||niceName===f.name))toast(f.name+": 승인현황(카드번호 열)·제로페이 결제내역(거래일시 열)·나이스 거래상세내역(CAT_ID 열)을 찾지 못했어요",true);
+      if(!(posName===f.name||zpName===f.name||niceName===f.name||nsName===f.name))toast(f.name+": 승인현황(카드번호 열)·제로페이 결제내역(거래일시 열)·나이스 거래상세내역(CAT_ID 열)을 찾지 못했어요",true);
     }
+    if(ns){const ks=nsPut(ns,nsName,pos||zp||nice?null:window.__free.ui.key||freeDefKey());if(!pos&&!zp&&!nice){if(ks.length&&ks.indexOf(window.__free.ui.key)<0)window.__free.ui.key=ks[ks.length-1];renderFree();await boxSync(ks);renderFree();toast(ns.length?"비매출 "+ns.length+"건을 읽었어요 ("+ks.map(boxMo).join(", ")+")":"비매출승인현황에 결제가 없어요");return;}}
     if(!pos&&!zp&&!nice)return;
     const niceRows=nice?nice.map(r=>({day:r.d.slice(0,10),t:(r.t+":00").slice(0,8),amt:r.cancel?-Math.abs(r.amt):r.amt,kind:"💳 카드단말기 · "+r.co+(r.pay?" ("+r.pay+")":""),st:r.cancel?"취소":"승인",id:"n"+r.no+(r.cancel?"c":""),no:r.no,src:"nice",raw:r})):null;
     const key=(pos&&pos.key)||freeKeyOf(zp||[])||freeKeyOf(niceRows||[])||window.__free.ui.key||freeDefKey();
@@ -22524,6 +22540,7 @@ window.freePick=async function(inp){
     freeSave(key);renderFree();
     /* 매출확정 💳 카드단말기에도 같은 내역 + 포스 대조 결과(짝 있음 = 포스에 등록함) */
     if((niceRows||pos)&&doc.nice&&window.__cfmNiceApply){try{await window.__cfmNiceApply(key,doc.nice.map(r=>r.raw),doc.niceFile);}catch(e){console.warn(e);}}
+    if(pos){try{await boxSync([key]);renderFree();}catch(e){console.warn(e);}} /* v784: 포스가 바뀌면 박스포스 비교도 다시 */
     toast([pos?"승인현황 "+pos.total+"건 중 임의결제 "+pos.rows.length+"건":"",zp?"제로페이 "+zp.length+"건":"",niceRows?"카드단말기 "+(doc.nice||[]).length+"건":""].filter(Boolean).join(" · ")+"을 읽었어요");
   }catch(e){console.error(e);toast("읽기 실패: "+(e.message||e),true);}
   finally{inp.value="";}
@@ -22536,9 +22553,11 @@ function freeMatch(doc){
   const P=(doc.pos||[]).map((r,i)=>({r,i,id:"p"+r.day+"|"+r.t+"|"+r.rc+"|"+r.amt,st:null,z:null}));
   const Z=(doc.zp||[]).concat(doc.nice||[]).map((r,i)=>({r,i,id:(r.src==="nice"?"":"z")+(r.id||r.day+"|"+r.t+"|"+r.amt),st:null,p:null}));
   const byT=(a,b)=>(a.r.day+a.r.t).localeCompare(b.r.day+b.r.t);
+  const X=boxRows(doc).map((r,i)=>({r,i,id:"x"+r.id,st:null,p:null})); /* v784: 박스포스 */
+  const N=nsRows(doc).map((r,i)=>({r,i,id:"s"+i,st:r.card?"card":null,pay:null})); /* v784: 비매출 */
   const pairCancel=(L)=>{L.slice().sort(byT).forEach(c=>{if(c.r.amt>=0||c.st)return;const o=L.filter(x=>!x.st&&x.r.amt===-c.r.amt&&(x.r.day+x.r.t)<=(c.r.day+c.r.t)).sort(byT).pop();if(o){o.st="canc";c.st="canc";o.mate=c;c.mate=o;}else c.st="cancOnly";});};
-  pairCancel(P);pairCancel(Z);
-  const act=P.filter(x=>!x.st).sort(byT);const zAct=()=>Z.filter(x=>!x.st&&!x.p&&x.r.amt>0);
+  pairCancel(P);pairCancel(Z);pairCancel(X);pairCancel(N);
+  const act=P.filter(x=>!x.st).sort(byT);const zAct=()=>Z.filter(x=>!x.st&&!x.p&&!x.ns&&x.r.amt>0);
   const near=(x,list)=>{const s=freeSec(x.r.t);return list.sort((a,b)=>{const da=freeSec(a.r.t),db=freeSec(b.r.t);return (s==null||da==null?0:Math.abs(da-s))-(s==null||db==null?0:Math.abs(db-s));})[0];};
   act.forEach(x=>{const c=zAct().filter(z=>z.r.day===x.r.day&&z.r.amt===x.r.amt);if(c.length){const z=near(x,c);x.st="ok";x.z=z;z.p=x;}});
   /* 한 건을 나눠 결제: 포스 1건 = 같은 날 제로페이 여러 건 합 (또는 반대) — 시각이 가까운 조합 우선 */
@@ -22549,10 +22568,270 @@ function freeMatch(doc){
     rec(0,[],0);return best;};
   act.filter(x=>!x.st).forEach(x=>{const pick=subsetSum(x.r.amt,zAct().filter(z=>z.r.day===x.r.day),x.r.t);if(pick){x.st="split";x.zs=pick;pick.forEach(z=>{z.p=x;});}});
   zAct().forEach(z=>{if(z.p)return;const pick=subsetSum(z.r.amt,act.filter(x=>!x.st&&x.r.day===z.r.day),z.r.t);if(pick){pick.forEach(x=>{x.st="merge";x.z=z;x.grp=pick;});z.p=pick[0];z.ps=pick;}});
+  /* v784: 박스포스 — 같은 날 같은 금액 (박스포스 내역이 없는 달은 아무것도 안 바뀜) */
+  const xAct=()=>X.filter(x=>!x.st&&!x.ns&&x.r.amt>0).sort(byT);
+  xAct().forEach(x=>{const p=act.find(q=>!q.st&&q.r.day===x.r.day&&q.r.amt===x.r.amt);if(p){p.st="box";p.bx=x;x.st="pos";x.p=p;}});
+  /* v784: 비매출승인현황 — 같은 날 같은 금액의 단말기·제로페이·박스포스 (비매출 내역이 없는 달은 아무것도 안 바뀜) */
+  N.filter(n=>!n.st&&n.r.amt>0).sort(byT).forEach(n=>{const c=zAct().concat(xAct()).filter(z=>!z.ns&&z.r.day===n.r.day&&z.r.amt===n.r.amt);if(c.length){const z=near(n,c);z.ns=n;n.pay=z;}});
   act.filter(x=>!x.st).forEach(x=>{const c=zAct().filter(z=>Math.abs(freeDayDiff(z.r.day,x.r.day))===1&&z.r.amt===x.r.amt);if(c.length){const z=c[0];x.st="day";x.z=z;z.p=x;}});
   act.filter(x=>!x.st).forEach(x=>{const s=freeSec(x.r.t);if(s==null)return;const c=zAct().filter(z=>z.r.day===x.r.day&&freeSec(z.r.t)!=null&&Math.abs(freeSec(z.r.t)-s)<=1800);if(c.length){const z=near(x,c);x.st="amt";x.z=z;z.p=x;}});
+  /* v784: 박스포스 — 같은 달 다른 날에 찍힌 것 (가까운 날부터) */
+  xAct().forEach(x=>{const p=act.filter(q=>!q.st&&q.r.amt===x.r.amt).sort((a,b)=>Math.abs(freeDayDiff(a.r.day,x.r.day))-Math.abs(freeDayDiff(b.r.day,x.r.day)))[0];if(p){p.st="boxd";p.bx=x;x.st="posd";x.p=p;}});
   act.filter(x=>!x.st).forEach(x=>{x.st="none";});
-  return {P,Z};
+  return {P,Z,X,N};
+}
+/* === v784: 박스포스(기업은행 BOX POS 앱 카드결제) — 손으로 적거나 붙여넣고, 오케이포스 임의결제와 비교
+   저장: free_YYMM.box = [{id,day,t,amt,tax,vat(직접 고친 경우만),dec(0 안 더함·1 더함),mv(다른 달로 옮기기로 한 달),ad(⑩에 더해 둔 표시),memo}] · 결제한 달 문서에
+   포스에 없는 결제 → 매출확정 ⑩ '박스포스 (마켓)' 자동 (단말기처럼 마켓 소매에 한 번만)
+   다른 달 포스에 찍힌 결제 → 체크하면 결제한 달에 더하고 찍힌 달에서 뺌 · ⑩에 손으로 적은 박스포스 줄이 있으면 자동 줄은 안 만듦 === */
+const BOX_FROM="2611";
+function boxRows(doc){return doc&&Array.isArray(doc.box)?doc.box:[];}
+function boxYm(day){return day.slice(2,4)+day.slice(5,7);}
+function boxAddYm(k,n){const d=new Date(2000+(+k.slice(0,2)),+k.slice(2)-1+n,1);return String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,"0");}
+function boxNowYm(){const d=new Date();return String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,"0");}
+function boxMo(k){return Number(k.slice(2))+"월";}
+function boxMd(day){return Number(day.slice(5,7))+"/"+Number(day.slice(8,10));}
+/* 부가세: 직접 고친 값이 있으면 그 값, 없으면 합계 ÷ 11 (카드 전표처럼 원 아래 버림) */
+function boxVat(r){if(r.tax==="면세")return 0;if(r.vat!=null)return r.vat;const v=Math.floor(Math.abs(r.amt)/11+1e-9);return r.amt<0?-v:v;}
+/* 모든 달의 박스포스·단말기 ↔ 포스 임의결제·비매출
+   st[달][id]={k:pos 같은 날|posd 같은 달 다른 날|ns 비매출로 찍힘|other 다른 달 일반매출|none 포스에 없음|wait 포스 자료 없음|canc|cancOnly}
+   nice[달][id]={n 비매출 줄} · ns[달][줄]={k:nice|box|zp|card|canc|cancOnly, from 결제한 달, r, id} */
+function boxLinks(){
+  const B=freeStore(),keys=Object.keys(B).sort(),out={st:{},pos:{},ns:{},nice:{}};
+  const hasB=keys.some(k=>boxRows(B[k]).length),hasN=keys.some(k=>nsRows(B[k]).length);
+  if(!hasB&&!hasN)return out;
+  const C={},M=k=>C[k]||(C[k]=freeMatch(B[k])),used=new Set(),byT=(a,b)=>(a.r.day+(a.r.t||"")).localeCompare(b.r.day+(b.r.t||""));
+  const setN=(k,i,o)=>{(out.ns[k]=out.ns[k]||{})[i]=o;};
+  const kindOf=(x)=>x.id.charAt(0)==="x"&&x.r.tax?"box":x.r.src==="nice"?"nice":"zp";
+  const link=(k,x,k2,n)=>{const kd=kindOf(x);setN(k2,n.i,{k:kd,from:k,r:x.r,id:x.r.id});if(kd==="nice")(out.nice[k]=out.nice[k]||{})[x.r.id]={to:k2,n};return {k:"ns",to:k2,p:n};};
+  /* 같은 날 짝(freeMatch) 먼저 */
+  if(hasN)keys.forEach(k=>{if(nsRows(B[k]).length)M(k).N.forEach(n=>{if(n.st)setN(k,n.i,{k:n.st});else if(n.pay)link(k,n.pay,k,n);});});
+  keys.forEach(k=>{if(boxRows(B[k]).length){const st=out.st[k]={};M(k).X.forEach(x=>{if(x.ns)st[x.r.id]={k:"ns",to:k,p:x.ns};else if(x.st)st[x.r.id]={k:x.st,p:x.p||null};});}});
+  /* 비매출: 결제한 날(하루 앞까지) ~ 3달 뒤, 가까운 날부터 */
+  if(hasN)keys.forEach(k=>{const R=[0,1,2,3].map(n=>boxAddYm(k,n)).filter(k2=>nsRows(B[k2]).length);if(!R.length)return;
+    const m=M(k);m.Z.filter(z=>z.r.src==="nice"&&!z.p&&!z.st&&!z.ns&&z.r.amt>0).concat(m.X.filter(x=>!x.st&&!x.ns&&x.r.amt>0)).sort(byT).forEach(x=>{
+      let best=null;R.forEach(k2=>M(k2).N.forEach(n=>{if(n.st||n.pay||n.r.amt!==x.r.amt)return;const d=freeDayDiff(n.r.day,x.r.day);if(d<-1||d>100)return;if(!best||Math.abs(d)<best.d)best={d:Math.abs(d),k2,n};}));
+      if(!best)return;best.n.pay=x;const o=link(k,x,best.k2,best.n);if(kindOf(x)==="box")out.st[k][x.r.id]=o;});});
+  /* 남은 박스포스: 포스 자료 없음 / 다른 달 일반매출 / 포스에 없음 */
+  if(hasB)keys.forEach(k=>{const st=out.st[k];if(!st)return;
+    M(k).X.slice().sort(byT).forEach(x=>{if(st[x.r.id])return;
+      if(!B[k].pos){st[x.r.id]={k:"wait"};return;}
+      for(let n=1;n<=3;n++){const k2=boxAddYm(k,n);if(!B[k2]||!B[k2].pos)continue;
+        const c=M(k2).P.filter(p=>p.st==="none"&&p.r.amt===x.r.amt&&!used.has(k2+"|"+p.i)).sort(byT)[0];
+        if(c){used.add(k2+"|"+c.i);st[x.r.id]={k:"other",to:k2,p:c};(out.pos[k2]=out.pos[k2]||{})[c.i]={from:k,row:x.r};return;}}
+      st[x.r.id]={k:"none"};});});
+  return out;
+}
+/* 이 결제를 ⑩에 더할지(add) · 어느 달에서 뺄지(sub) — 빼는 것은 다른 달 '일반매출'로 찍힌 건만 (비매출은 절대 안 뺌) */
+function boxEff(r,o){
+  if(!o)return {add:false,sub:null};
+  if(o.k==="none")return {add:r.dec!==0,sub:null};
+  if(o.k==="ns")return {add:r.cr==="n"||(r.cr!=="c"&&r.dec!==0),sub:null};
+  if(o.k==="wait")return {add:r.dec===1||!!r.ad,sub:null};
+  if(o.k==="other"){const mv=r.mv===o.to;return {add:mv||!!r.ad,sub:mv?o.to:null};}
+  return {add:false,sub:null};
+}
+window.boxPlan=function(ym,L){L=L||boxLinks();const B=freeStore(),o={plus:[],minus:[]};
+  boxRows(B[ym]).forEach(r=>{if(boxEff(r,(L.st[ym]||{})[r.id]).add)o.plus.push(r);});
+  for(const k in L.st)if(k!==ym)boxRows(B[k]).forEach(r=>{if(boxEff(r,L.st[k][r.id]).sub===ym)o.minus.push(r);});
+  return o;};
+/* ⑩에 실제로 더해 둔 결제 표시 — 나중에 다른 달 포스에 찍혀도 이미 마감한 달 금액이 저절로 바뀌지 않게 */
+window.boxMarkAdded=function(ym,ids){const doc=freeStore()[ym];if(!doc)return;const L=boxLinks().st[ym]||{};let ch=false;
+  boxRows(doc).forEach(r=>{const o=L[r.id];if(!o||(o.k!=="none"&&o.k!=="wait"&&o.k!=="ns"))return;const on=ids.indexOf(r.id)>=0;if(on&&!r.ad){r.ad=1;ch=true;}else if(!on&&r.ad){delete r.ad;ch=true;}});
+  if(ch)freeSave(ym);};
+function boxAgg(ym){const doc=freeStore()[ym];const L=boxRows(doc);return {n:L.length,t:L.reduce((s,r)=>s+r.amt,0),none:!!(doc&&doc.boxNone)&&!L.length};}
+window.boxStatus=function(ym){const a=boxAgg(ym);if(!a.n)return {st:a.none?"ok":ym>=BOX_FROM?"no":"opt",txt:a.none?"이번 달 결제 없음":"",n:0,none:a.none,out:0,wait:0,other:0};
+  const L=boxLinks(),st=L.st[ym]||{};let out=0,wait=0,other=0,ns=0,chk=0;boxRows(freeStore()[ym]).forEach(r=>{const o=st[r.id]||{};if(o.k==="none")out++;else if(o.k==="wait")wait++;else if(o.k==="other")other++;else if(o.k==="ns"){ns++;if(!boxRows(freeStore()[ym]).find(q=>q.id===r.id).cr)chk++;}});
+  return {st:wait||chk?"part":"ok",n:a.n,none:false,out,wait,other,ns,chk,txt:`${a.n}건 ${fmt(a.t)}원`+(wait?" · 포스 승인현황을 올리면 비교돼요":(out?` · 포스에 없음 ${out}건`:"")+(other?` · 다른 달에 찍힘 ${other}건`:""))+(ns?` · 비매출로 찍힘 ${ns}건`:"")+(chk?` · 외상인지 확인 ${chk}건`:"")};};
+function boxDoc(key){const B=freeStore();return B[key]=B[key]||{memo:{}};}
+/* 바꾼 뒤: 저장 → 화면 → 관련된 달 매출확정 ⑩ 맞추기 */
+async function boxSync(extra){
+  const B=freeStore(),L=boxLinks(),K=new Set(extra||[]);
+  for(const k in L.st){K.add(k);boxRows(B[k]).forEach(r=>{const o=L.st[k][r.id];if(o&&r.mv)K.add(r.mv);});}
+  if(window.__cfmBoxApply){try{await window.__cfmBoxApply([...K].sort());}catch(e){console.warn(e);}}
+}
+function boxChanged(keys){keys.forEach(k=>freeSave(k));renderFree();return boxSync(keys).then(()=>{if(S.ui.tab==="free")renderFree();});}
+function boxValid(y,m,d){const x=new Date(y,m-1,d);return x.getFullYear()===y&&x.getMonth()===m-1&&x.getDate()===d?y+"-"+String(m).padStart(2,"0")+"-"+String(d).padStart(2,"0"):null;}
+/* 붙여넣은 글 → 결제 (날짜와 금액만 있으면 됨 · 한 줄에 여러 건도 가능) */
+function boxParse(txt,key){
+  const ky=2000+(+key.slice(0,2)),km=+key.slice(2);
+  const yr=(mo)=>[ky-1,ky,ky+1].sort((a,b)=>Math.abs((a-ky)*12+mo-km)-Math.abs((b-ky)*12+mo-km))[0];
+  let s=String(txt||"").replace(/\r/g,"").replace(/[，]/g,",").replace(/[ \t\u00a0]+/g," ");
+  /* 첫 묶음은 늘 '앞 글자' (옛 아이폰 사파리는 뒤돌아보기 정규식을 못 읽어서) · 찾은 곳은 같은 길이로 가려 둠 */
+  const D=[];const cut=(re,f)=>{s=s.replace(re,(m,p,...g)=>{const off=g[g.length-2]+p.length;const day=f(g);if(!day)return m;D.push({at:off,day});return p+"\u0001".repeat(m.length-p.length);});};
+  cut(/(^|[^\d])(20\d{2}) ?[.\-\/년] ?(\d{1,2}) ?[.\-\/월] ?(\d{1,2})(?!\d) ?일?/g,g=>boxValid(+g[0],+g[1],+g[2]));
+  cut(/(^|[^\d,.\-\/])(\d{2}) ?[.\-\/] ?(\d{1,2}) ?[.\-\/] ?(\d{1,2})(?![\d,])/g,g=>boxValid(2000+(+g[0]),+g[1],+g[2]));
+  cut(/(^|[^\d])(\d{1,2}) ?월 ?(\d{1,2}) ?일/g,g=>boxValid(yr(+g[0]),+g[0],+g[1]));
+  cut(/(^|[^\d,.\-\/])(\d{1,2}) ?[.\-\/] ?(\d{1,2})(?![\d,]|[.\-\/]\d)/g,g=>boxValid(yr(+g[0]),+g[0],+g[1]));
+  D.sort((a,b)=>a.at-b.at);
+  const T=[];s=s.replace(/(^|[^\d])(\d{1,2}):(\d{2})(?::(\d{2}))?(?!\d)/g,(m,p,h,mi,se,off)=>{T.push({at:off+p.length,t:h.padStart(2,"0")+":"+mi+":"+(se||"00")});return p+"\u0002".repeat(m.length-p.length);});
+  const A=[];const lineOf=(i)=>{const a=s.lastIndexOf("\n",i-1)+1;let b=s.indexOf("\n",i);if(b<0)b=s.length;return [a,b];};
+  const scan=(re,weak)=>{let m;while((m=re.exec(s))){const at=m.index+m[1].length;if(/번호 ?:? ?$/.test(s.slice(Math.max(0,at-6),at)))continue;const v=Number(m[3].replace(/,/g,""));if(!v)continue;A.push({at,v:m[2]?-v:v,weak});}};
+  scan(/(^|[^\d,\-−])([\-−]?)(\d{1,3}(?:,\d{3})+|\d+(?= ?원))(?![\d,])/g,false);
+  if(!A.length)scan(/(^|[^\d,\-−])([\-−]?)([1-9]\d{2,6})(?![\d,])/g,true);
+  A.sort((a,b)=>a.at-b.at);
+  const rows=[],bad=[];const usedA=new Set();
+  /* 금액이 날짜보다 앞에 적힌 줄이면 그 줄 금액, 아니면 다음 날짜 전까지의 금액 */
+  const FR=new Map(),frA=new Set();D.forEach(d=>{const [la,lb]=lineOf(d.at);if(D.filter(q=>q.at>=la&&q.at<lb).length>1||A.some(a=>a.at>d.at&&a.at<lb))return;const L=A.filter(a=>a.at>=la&&a.at<d.at);if(L.length){FR.set(d,L);L.forEach(a=>frA.add(a));}});
+  D.forEach((d,i)=>{const end=i+1<D.length?D[i+1].at:s.length;let L=FR.get(d)||A.filter(a=>!frA.has(a)&&a.at>d.at&&a.at<end);
+    if(!L.length){bad.push(boxMd(d.day));return;}
+    L.forEach(a=>usedA.add(a));let vat=null;
+    if(L.length>=3){const mx=L.reduce((p,q)=>q.v>p.v?q:p);const rest=L.filter(q=>q!==mx);
+      if(rest.reduce((p,q)=>p+q.v,0)===mx.v){if(rest.length===2){const lo=Math.min(rest[0].v,rest[1].v),hi=Math.max(rest[0].v,rest[1].v);if(Math.abs(hi/10-lo)<=1){vat=lo;L=[mx];}else L=rest;}else L=rest;}}
+    L.forEach(a=>{const [la,lb]=lineOf(a.at);const seg=L.length===1?s.slice(d.at,end)+s.slice(la,Math.min(lb,Math.max(end,a.at))):s.slice(la,lb);
+      const canc=/취소|환불/.test(seg),free=/면세/.test(seg);const t=T.filter(q=>q.at>=la&&q.at<lb&&(L.length===1?(q.at<end):true)).map(q=>q.t)[0]||"";
+      const r={day:d.day,t,amt:canc?-Math.abs(a.v):a.v,tax:free?"면세":"과세"};if(vat!=null&&!free&&!canc)r.vat=vat;rows.push(r);});});
+  const left=A.filter(a=>!usedA.has(a)&&!a.weak).map(a=>fmt(a.v)+"원");
+  return {rows,bad,left};
+}
+let boxSeq=0;function boxId(){return "b"+Date.now().toString(36)+(boxSeq++).toString(36)+Math.floor(Math.random()*1296).toString(36);}
+function boxPut(rows){const ks=new Set();rows.forEach(r=>{const k=boxYm(r.day),doc=boxDoc(k);doc.box=boxRows(doc);const o={id:boxId(),day:r.day,t:r.t||"",amt:r.amt,tax:r.tax||"과세"};if(r.vat!=null)o.vat=r.vat;doc.box.push(o);delete doc.boxNone;ks.add(k);});return [...ks];}
+window.boxAdd=function(key){
+  const g=(i)=>document.getElementById(i);const day=(g("boxDay")||{}).value||"";const amt=Math.round(Number(String((g("boxAmt")||{}).value||"").replace(/[,\s원]/g,"")));const tax=(g("boxTax")||{}).value||"과세";
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(day)){toast("결제일을 넣어 주세요",true);return;}
+  if(!amt){toast("금액을 넣어 주세요",true);return;}
+  const k=boxYm(day);if(boxRows(freeStore()[k]).some(r=>r.day===day&&r.amt===amt)&&!confirm(`${boxMd(day)} ${fmt(amt)}원이 이미 있어요. 하나 더 넣을까요?`))return;
+  const ks=boxPut([{day,amt,tax}]);window.__free.ui.key=k;
+  toast(`${boxMd(day)} ${fmt(amt)}원을 ${k!==key?boxMo(k)+"에 ":""}넣었어요`);return boxChanged(ks);
+};
+window.boxPaste=function(key){
+  const ta=document.getElementById("boxTa");const txt=ta?ta.value:"";if(!txt.trim()){toast("박스포스 내역을 붙여넣어 주세요",true);return;}
+  const R=boxParse(txt,key);
+  if(!R.rows.length){alert("날짜와 금액을 찾지 못했어요.\n\n이렇게 적어 주세요\n1/5 12,000\n1/9 30,000 면세");return;}
+  /* 이미 넣은 것은 빼기 (날짜·금액·시각이 같은 것끼리 개수로) */
+  const kk=(r)=>r.day+"|"+r.amt+"|"+(r.t||""),have={};R.rows.forEach(r=>{const k=kk(r);if(!(k in have))have[k]=boxRows(freeStore()[boxYm(r.day)]).filter(o=>kk(o)===k).length;});
+  let dup=0;const nw=R.rows.filter(r=>{const k=kk(r);if(have[k]>0){have[k]--;dup++;return false;}return true;});
+  if(!nw.length){toast("붙여넣은 "+dup+"건은 이미 있어요");return;}
+  const msg=nw.map(r=>`${r.day.slice(0,4)!=="20"+key.slice(0,2)?r.day.slice(0,4)+"년 ":""}${boxMd(r.day)}${r.t?" "+r.t.slice(0,5):""}  ${fmt(r.amt)}원  ${r.tax}`).join("\n");
+  if(!confirm(`이렇게 ${nw.length}건을 넣을까요?\n\n${msg}${dup?`\n\n이미 있는 ${dup}건은 뺐어요`:""}${R.bad.length?`\n\n금액을 못 찾은 날짜: ${R.bad.join(", ")}`:""}${R.left.length?`\n\n날짜를 못 찾은 금액: ${R.left.join(", ")}`:""}`))return;
+  const ks=boxPut(nw).sort();if(ta)ta.value="";if(ks.indexOf(key)<0)window.__free.ui.key=ks[0];
+  toast(`박스포스 ${nw.length}건을 넣었어요${ks.length>1?" ("+ks.map(boxMo).join(", ")+")":""}`);return boxChanged(ks);
+};
+window.boxSet=function(key,id,f,v){const doc=freeStore()[key];const r=boxRows(doc).find(x=>x.id===id);if(!r)return;
+  const num=(x)=>Math.round(Number(String(x||"").replace(/[,\s원]/g,"")));const to=r.mv?[r.mv]:[];
+  if(f==="amt"){const n=num(v);if(!n){toast("금액을 넣어 주세요",true);renderFree();return;}if(n!==r.amt){r.amt=n;delete r.vat;delete r.mv;}}
+  else if(f==="vat"){const s=String(v||"").trim();const n=num(v);if(!s||isNaN(n)){delete r.vat;}else if(Math.abs(n)>Math.abs(r.amt)){toast("부가세가 금액보다 커요",true);renderFree();return;}else r.vat=n;}
+  else if(f==="tax"){r.tax=v==="면세"?"면세":"과세";delete r.vat;}
+  else if(f==="day"){if(!/^\d{4}-\d{2}-\d{2}$/.test(v)){renderFree();return;}const k2=boxYm(v);r.day=v;delete r.mv;if(k2!==key){doc.box=boxRows(doc).filter(x=>x!==r);delete r.ad;delete r.dec;const d2=boxDoc(k2);d2.box=boxRows(d2).concat([r]);delete d2.boxNone;window.__free.ui.key=k2;return boxChanged([key,k2].concat(to));}}
+  else if(f==="memo"){const s=String(v||"").trim();if(s)r.memo=s;else delete r.memo;freeSave(key);return;}
+  return boxChanged([key].concat(to));};
+window.boxDel=function(key,id){const doc=freeStore()[key];const r=boxRows(doc).find(x=>x.id===id);if(!r||!confirm(`${boxMd(r.day)} ${fmt(r.amt)}원을 지울까요?`))return;const L=boxLinks().st[key]||{},to=(L[id]||{}).to;doc.box=boxRows(doc).filter(x=>x!==r);
+  freeSave(key);renderFree();return boxSync([key].concat(to&&r.mv?[to]:[])).then(()=>{if(S.ui.tab==="free")renderFree();});};
+window.boxCheck=function(key,id,on){const doc=freeStore()[key];const r=boxRows(doc).find(x=>x.id===id);const o=(boxLinks().st[key]||{})[id];if(!r||!o)return;
+  if(o.k==="other"){if(on)r.mv=o.to;else delete r.mv;freeSave(key);renderFree();return boxSync([key,o.to]).then(()=>{if(S.ui.tab==="free")renderFree();});}
+  if(o.k==="none"||o.k==="ns"){if(on)delete r.dec;else r.dec=0;}else if(o.k==="wait"){if(on)r.dec=1;else{delete r.dec;delete r.ad;}}
+  return boxChanged([key]);};
+window.boxNoneSet=function(key,on){const doc=boxDoc(key);if(on&&boxRows(doc).length){toast("넣은 결제가 있어요. 결제를 지운 뒤에 '없음'으로 표시해 주세요",true);return;}if(on)doc.boxNone=1;else delete doc.boxNone;freeSave(key);
+  if(S.ui.tab==="free")renderFree();else if(S.ui.tab==="confirmapp"&&window.renderFiles)window.renderFiles();};
+window.boxGo=function(key){window.__free.ui.key=key;switchTab("free");setTimeout(()=>{const c=document.getElementById("boxCard");if(c)window.scrollTo({top:Math.max(0,c.getBoundingClientRect().top+window.scrollY-120),behavior:"smooth"});},200);};
+/* 그 달 ⑩에 손으로 적은 박스포스 줄 (매출확정 자료를 아직 안 불러왔으면 뒤에서 불러와 다시 그림) */
+function boxManual(ym,sg){const A=window.__cfmApp,m=A&&A.MONTHS&&A.MONTHS[ym];
+  if(!m){const T=window.__free.boxTried=window.__free.boxTried||{};if(!T[ym]&&typeof buyJsEnsure==="function"){T[ym]=1;Promise.resolve(buyJsEnsure(ym)).then(x=>{if(x&&S.ui.tab==="free")renderFree();}).catch(()=>{});}return [];}
+  const P=window.boxPlan(ym);return window.__cfmBoxManual?window.__cfmBoxManual(m,sg,sg>0?P.plus:P.minus):[];}
+function boxCard(key,doc,BL){
+  const rows=boxRows(doc).slice().sort((a,b)=>(a.day+(a.t||"")).localeCompare(b.day+(b.t||""))),st=BL.st[key]||{};
+  const now=boxNowYm();const ms=[];for(let k=BOX_FROM,i=0;i<36&&(k<=now||k<=key);i++,k=boxAddYm(k,1))ms.push(k);if(key<BOX_FROM)ms.unshift(key);
+  const chips=ms.slice(-12).map(k=>{const a=boxAgg(k),ok=a.n||a.none,on=k===key;return `<button type="button" onclick="boxGo('${k}')" class="bx-chip ${ok?"ok":k<BOX_FROM?"":"no"}${on?" on":""}">${k.slice(0,2)!==now.slice(0,2)?"20"+k.slice(0,2)+"년 ":""}${boxMo(k)} <b>${a.n?a.n+"건":a.none?"없음 ✓":"아직"}</b></button>`;}).join("");
+  const man=rows.length?boxManual(key,1):[];const mt=man.reduce((s,x)=>s+(x.amt||0),0);
+  let addT=0,addN=0,dbl=[];
+  const body=rows.map(r=>{const o=st[r.id]||{},e=boxEff(r,o);if(e.add){addT+=r.amt;addN++;}
+    const w=o.p?`${boxMd(o.p.r.day)}${o.p.r.t?" "+o.p.r.t.slice(0,5):""}`:"";const inA=!!r.ad||man.length>0;
+    if(o.k==="other"&&inA&&!e.sub)dbl.push({r,o,from:key});
+    const res=o.k==="pos"?`<span class="fr-ok">✓ 포스에 있어요</span> ${w}`
+      :o.k==="posd"?`<span class="fr-ok">✓ 포스에 있어요</span> <span class="fr-w">${w}에 찍힘</span>`
+      :o.k==="other"?`<span class="fr-w">⚠ ${boxMo(o.to)} 포스에 찍혔어요</span> ${w}`
+      :o.k==="ns"?`<span class="fr-w">포스엔 비매출로 찍혔어요</span> ${w} <span class="unit">(매출 합계엔 없음)</span>`
+      :o.k==="none"?`<span class="fr-no">포스에 없어요</span>`
+      :o.k==="wait"?`<span class="unit">${boxMo(key)} 포스 승인현황(①)을 올리면 비교해요</span>`
+      :o.k==="canc"?`<span class="unit">취소 짝</span>`:o.k==="cancOnly"?`<span class="fr-w">⚠ 승인 건이 없는 취소</span>`:"";
+    const can=o.k==="none"||o.k==="wait"||o.k==="other";
+    const lab=o.k==="other"?(inA?`${boxMo(o.to)}에서 빼기`:`${boxMo(key)}에 더하고 ${boxMo(o.to)}에서 빼기`):`${boxMo(key)}에 더하기`;const ck=o.k==="other"?!!e.sub:e.add;
+    const vt=boxVat(r),I=esc(r.id);
+    return `<tr class="${o.k==="canc"?"fr-canc":o.k==="other"?"fr-warn":(o.k==="none"||o.k==="ns")&&e.add?"bx-add":""}">
+      <td data-l="결제일"><input type="date" value="${r.day}" onchange="boxSet('${key}','${I}','day',this.value)"></td>
+      <td data-l="금액" class="n"><input class="bx-n" inputmode="numeric" value="${fmt(r.amt)}" onchange="boxSet('${key}','${I}','amt',this.value)"></td>
+      <td data-l="구분"><select onchange="boxSet('${key}','${I}','tax',this.value)">${["과세","면세"].map(t=>`<option ${t===r.tax?"selected":""}>${t}</option>`).join("")}</select></td>
+      <td data-l="부가세" class="n">${r.tax==="면세"?'<span class="unit">0</span>':`<input class="bx-n bx-v" inputmode="numeric" value="${fmt(vt)}" title="전표에 찍힌 부가세와 다르면 고쳐 주세요 (비우면 자동)" onchange="boxSet('${key}','${I}','vat',this.value)">`}</td>
+      <td data-l="포스와 비교">${res}</td>
+      <td data-l="매출확정">${o.k==="ns"?nsSel("box",key,r.id,r.cr):can?`<label class="bx-ck"><input type="checkbox" ${ck?"checked":""} onchange="boxCheck('${key}','${I}',this.checked)"> ${lab}</label>`:'<span class="unit">안 더해요</span>'}</td>
+      <td data-l="메모"><input class="fr-m" value="${esc(r.memo||"")}" placeholder="확인한 내용" onchange="boxSet('${key}','${I}','memo',this.value)"></td>
+      <td data-l=""><a href="#" onclick="event.preventDefault();boxDel('${key}','${I}')" style="color:#b91c1c;white-space:nowrap">지우기</a></td></tr>`;}).join("");
+  /* 다른 달 결제가 이 달 포스에 찍힌 것 */
+  const inn=[];const Q=BL.pos[key]||{};for(const i in Q){const q=Q[i],o=(BL.st[q.from]||{})[q.row.id];if(o)inn.push({r:q.row,o,from:q.from,e:boxEff(q.row,o),inA:!!q.row.ad||boxManual(q.from,1).length>0});}
+  inn.sort((a,b)=>a.r.day.localeCompare(b.r.day));
+  const manM=inn.length?boxManual(key,-1):[];const mmt=manM.reduce((s,x)=>s+(x.amt||0),0);const subT=inn.filter(x=>x.e.sub).reduce((s,x)=>s+x.r.amt,0);
+  inn.forEach(x=>{if(x.inA&&!x.e.sub&&!manM.length)dbl.push({r:x.r,o:x.o,from:x.from});});
+  const innHtml=inn.length?`<div class="bx-inn"><b>${boxMo(key)} 포스에 찍힌 다른 달 결제</b>
+    ${inn.map(x=>`<label class="bx-ck"><input type="checkbox" ${x.e.sub?"checked":""} onchange="boxCheck('${x.from}','${esc(x.r.id)}',this.checked)"> ${boxMd(x.r.day)} 결제 ${fmt(x.r.amt)}원이 ${boxMd(x.o.p.r.day)}에 찍혔어요. ${x.inA?`${boxMo(key)}에서 빼기`:`${boxMo(x.from)}에 더하고 ${boxMo(key)}에서 빼기`}</label>`).join("")}</div>`:"";
+  const F=v=>fmt(Math.abs(v));
+  const notes=[],manBad=mt!==addT&&(addT||rows.some(r=>r.cr==="c"));
+  if(man.length)notes.push(`<div class="check-box ${manBad?"warn":"ok"}">⑩에 손으로 적은 '${esc(man.map(x=>x.name||"기타").join(", "))}' ${fmt(mt)}원이 있어서 자동으로는 안 더했어요. 두 번 들어가지 않아요.${manBad?` 위에서 더하기로 한 금액 ${fmt(addT)||0}원과 달라요. 손으로 적은 줄을 지우면 자동으로 맞춰져요.`:""}</div>`);
+  if(manM.length&&subT)notes.push(`<div class="check-box ${-mmt!==subT?"warn":"ok"}">⑩에 손으로 뺀 '${esc(manM.map(x=>x.name||"기타").join(", "))}' ${fmt(mmt)}원이 있어서 자동으로는 안 뺐어요.${-mmt!==subT?` 빼기로 한 금액 ${fmt(subT)}원과 달라요.`:""}</div>`);
+  if(dbl.length)notes.push(`<div class="check-box warn">⚠ ${dbl.map(x=>`${boxMd(x.r.day)} ${F(x.r.amt)}원`).join(", ")}: ${boxMo(dbl[0].from)} 매출에 이미 들어 있는데 ${boxMo(dbl[0].o.to)} 포스에도 찍혔어요. 체크하면 ${boxMo(dbl[0].o.to)}에서 빼서 한 번만 세요.</div>`);
+  return `<div class="card" id="boxCard"><div class="card-head"><div class="card-title">🏦 박스포스 <span class="unit">기업은행 BOX POS 앱 카드결제 · 매달 매출확정 때 여기에 넣어 주세요</span></div></div>
+    <div class="bx-chips">${chips}</div>
+    <div class="bx-in"><b>${freeLabel(key)}</b>
+      <input type="date" id="boxDay" title="결제일"><input id="boxAmt" class="bx-n" inputmode="numeric" placeholder="금액" onkeydown="if(event.key==='Enter')boxAdd('${key}')"><select id="boxTax"><option>과세</option><option>면세</option></select>
+      <button class="btn btn-primary btn-sm" onclick="boxAdd('${key}')">넣기</button>
+      ${rows.length?"":`<label class="bx-ck"><input type="checkbox" ${doc.boxNone?"checked":""} onchange="boxNoneSet('${key}',this.checked)"> ${boxMo(key)}은 박스포스 결제 없음</label>`}</div>
+    <details class="bx-paste"${window.__free.ui.boxOpen?" open":""} ontoggle="window.__free.ui.boxOpen=this.open"><summary>여러 건 한꺼번에 붙여넣기</summary>
+      <textarea id="boxTa" rows="4" placeholder="1/5 12,000&#10;1/9 30,000 면세"></textarea>
+      <div><button class="btn btn-sm" onclick="boxPaste('${key}')">붙여넣은 내역 넣기</button> <span class="unit">날짜와 금액만 있으면 돼요. 면세, 취소라고 적힌 줄은 알아서 구분해요. 넣기 전에 한 번 보여 드려요.</span></div></details>
+    ${rows.length?`<table class="fr fr-box"><thead><tr><th>결제일</th><th>금액</th><th>구분</th><th>부가세</th><th>포스와 비교</th><th>매출확정</th><th>메모</th><th></th></tr></thead><tbody>${body}
+      <tr class="bx-sum"><td>합계 ${rows.length}건</td><td class="n">${fmt(rows.reduce((s,r)=>s+r.amt,0))}</td><td colspan="3" style="text-align:right">매출확정 ⑩에 더할 금액 ${addN}건</td><td colspan="3"><b>${fmt(addT)||0}원</b> <a href="#" onclick="event.preventDefault();cfmGoNice('${key}')" style="color:#2563eb;font-weight:400;margin-left:6px">매출확정에서 보기 ▶</a></td></tr></tbody></table>`:""}
+    ${innHtml}${notes.join("")}
+    <div class="footnote" style="margin-top:6px">포스에 없는 결제는 매출확정 ⑩ '박스포스 (마켓)'로 들어가고, 이카운트 입력용 표에선 마켓 소매에 한 번만 더해져요. 포스에 있는 결제는 안 더해요. 다른 달 포스에 찍힌 결제는 체크해야 옮겨져요.</div></div>`;
+}
+/* === v784: 오케이포스 비매출승인현황 — 외상입금 등으로 찍혀 포스 매출 합계에 안 들어간 결제
+   저장: free_YYMM.ns = [{day,t,amt,vat,gub,gb,co,card}] (card=1: 포스에서 카드로 받은 외상값 · 카드번호와 승인번호는 저장 안 함) · 단말기·박스포스와 짝지어 '포스엔 비매출로 찍힘'으로 보여줌
+   비매출은 포스 합계에 없으니 찍힌 달에서 빼지 않고, 결제한 달에 한 번만 더함 · 외상 갚은 것(판 달에 이미 매출)인지는 직접 고름 === */
+const NS_RE=/^(외상 ?(입금|회수)|선불.*|.*충전|비매출.*|예약금.*|상품권 ?판매)$/;
+function freeParseNs(aoa,name){
+  const c0=(v)=>String(v==null?"":v).trim(),cz=(v)=>c0(v).replace(/\s/g,"");
+  let hi=-1,H=[];for(let i=0;i<Math.min(aoa.length,15);i++){const t=(aoa[i]||[]).map(cz);if(t.some(x=>/^(영업|승인)?일자$/.test(x))&&t.some(x=>/카드번호|카드사|매입사|금액/.test(x))){hi=i;H=t;(aoa[i+1]||[]).map(cz).forEach((x,k)=>{if(/^(부가세|요청금액)$/.test(x))H[k]=x;});break;}}
+  const titled=/비매출/.test(name||"")||aoa.slice(0,hi>=0?hi+2:6).some(r=>(r||[]).some(x=>/비매출/.test(cz(x))));
+  const f=(...L)=>{for(const re of L){const i=H.findIndex(x=>re.test(x));if(i>=0)return i;}return -1;};
+  let cAmt=-1;for(let i=H.length-1;i>=0;i--)if(/^승인금액$/.test(H[i])){cAmt=i;break;}if(cAmt<0)cAmt=f(/^요청금액$/,/금액/);
+  const cDay=f(/^영업일자$/,/^일자$/,/^승인일자$/),cT=f(/승인시[각간]/,/시[각간]/),cV=f(/부가세|세액/),cCard=f(/^카드번호$/),cCo=f(/카드사|매입사/);
+  const rows=[];
+  for(let i=hi+1;i<aoa.length;i++){const r=aoa[i]||[];const C=r.map(c0);
+    let day="",t="",amt=null,vat=null;
+    if(cDay>=0)day=debitDay(debitSerial(r[cDay]));else day=C.map(x=>/^20\d\d[.\-\/]\d/.test(x)?debitDay(x):"").find(Boolean)||"";
+    if(!day)continue;
+    if(cAmt>=0)amt=debitNum(r[cAmt]);else{const N=r.filter(x=>typeof x==="number"&&x>=1||/^-?\d{1,3}(,\d{3})+$/.test(c0(x)));if(N.length)amt=debitNum(N[N.length-1]);}
+    if(!amt)continue;amt=Math.round(amt);
+    t=cT>=0?freeTime(r[cT]):freeTime(C.find(x=>/^\d{1,2}:\d{2}/.test(x))||"");
+    if(cV>=0)vat=debitNum(r[cV]);
+    const canc=C.some(x=>x==="취소"||x==="취소거래");if(canc&&amt>0)amt=-amt;
+    const card=/\d/.test(cCard>=0?C[cCard]:"")||C.some(x=>x==="포스승인")?1:0;
+    rows.push({day,t,amt,vat:vat==null?null:Math.abs(Math.round(vat)),gub:C.find(x=>NS_RE.test(x))||"",gb:canc?"취소":"승인",co:cCo>=0?C[cCo]:(C.find(x=>/카드$/.test(x))||""),card});}
+  return {ns:titled||(rows.length>0&&rows.every(r=>r.gub)),rows};
+}
+/* 여러 달이 섞여 있으면 달마다 나눠 저장 (그 달 것은 새 파일로 바꿈) */
+function nsPut(rows,name,emptyKey){const G={};rows.forEach(r=>{const k=boxYm(r.day);(G[k]=G[k]||[]).push(r);});if(!rows.length&&emptyKey)G[emptyKey]=[];
+  const ks=Object.keys(G).sort();ks.forEach(k=>{const doc=boxDoc(k);doc.ns=G[k];doc.nsFile=name;freeSave(k);});return ks;}
+function nsRows(doc){return doc&&Array.isArray(doc.ns)?doc.ns:[];}
+/* 외상이었는지 고르기: 박스포스는 결제 줄 cr, 단말기는 doc.cr[id] · n=새 매출(더하기) c=외상 갚은 것(안 더하기) */
+window.nsSet=function(kind,key,id,v){const doc=freeStore()[key];if(!doc)return;
+  if(kind==="box"){const r=boxRows(doc).find(x=>x.id===id);if(!r)return;if(v)r.cr=v;else delete r.cr;if(v==="n")delete r.dec;if(v==="c")delete r.ad;return boxChanged([key]);}
+  doc.cr=doc.cr||{};doc.niceOff=doc.niceOff||{};const was=doc.cr[id];if(v)doc.cr[id]=v;else delete doc.cr[id];
+  if(v==="c")doc.niceOff[id]=1;else if(v==="n"||was==="c")delete doc.niceOff[id];return freeNiceSync(key);};
+function nsSel(kind,key,id,v){return `<select class="bx-sel${v?"":" no"}" onchange="nsSet('${kind}','${key}','${esc(id)}',this.value)"><option value="" ${v?"":"selected"}>더했어요 · 외상 갚은 건지 확인</option><option value="n" ${v==="n"?"selected":""}>✓ 새 매출 (더하기)</option><option value="c" ${v==="c"?"selected":""}>외상 갚은 것 (안 더하기)</option></select>`;}
+function nsCard(key,doc,BL){
+  if(!Array.isArray(doc.ns))return "";const L=nsRows(doc).map((r,i)=>({r,i})).sort((a,b)=>(a.r.day+a.r.t).localeCompare(b.r.day+b.r.t)),Q=BL.ns[key]||{};
+  const act=L.filter(x=>!(Q[x.i]&&/^canc/.test(Q[x.i].k))),cr=act.filter(x=>x.r.card),tm=act.filter(x=>!x.r.card),S1=(l)=>fmt(l.reduce((s,x)=>s+x.r.amt,0))||0;
+  const body=L.map(x=>{const q=Q[x.i]||{},r=x.r;let res="",sel="";
+    if(q.k==="canc")res='<span class="unit">취소 짝</span>';else if(q.k==="cancOnly")res='<span class="fr-w">⚠ 승인 건이 없는 취소</span>';
+    else if(q.k==="card")res='<span class="unit">외상값 받음 (판 달 매출에 이미 있어요)</span>';
+    else if(q.k==="nice"){res=`<span class="fr-ok">✓ 💳 단말기</span> ${boxMd(q.r.day)} ${q.r.t.slice(0,5)}`;sel=nsSel("nice",q.from,q.id,((freeStore()[q.from]||{}).cr||{})[q.id]);}
+    else if(q.k==="box"){res=`<span class="fr-ok">✓ 🏦 박스포스</span> ${boxMd(q.r.day)} 결제`;sel=nsSel("box",q.from,q.id,q.r.cr);}
+    else if(q.k==="zp")res=`<span class="fr-ok">✓ 제로페이</span> ${boxMd(q.r.day)} ${q.r.t.slice(0,5)}`;
+    else res='<span class="fr-no">❌ 단말기·박스포스 내역에 짝이 없어요. 확인해 주세요</span>';
+    return `<tr class="${q.k==="canc"?"fr-canc":!q.k?"fr-bad":""}"><td data-l="포스 날짜" style="white-space:nowrap">${r.day}${r.t?" "+r.t.slice(0,5):""}</td><td data-l="구분">${esc(r.gub||"비매출")}</td><td data-l="카드사">${esc(r.co)}</td><td data-l="금액" class="n">${fmt(r.amt)}</td><td data-l="부가세" class="n">${r.vat==null?"":fmt(r.vat)}</td><td data-l="실제 결제">${res}${sel&&boxYm(q.r.day)!==key?` <span class="fr-w">(${boxMo(boxYm(q.r.day))} 매출)</span>`:""}</td><td data-l="매출확정">${sel||'<span class="unit">안 더해요</span>'}</td></tr>`;}).join("");
+  return `<div class="card" id="nsCard"><div class="card-title">🧾 포스에 비매출로 찍힌 결제 <span class="unit">오케이포스 비매출승인현황 · 포스 매출 합계에는 안 들어가 있어요</span></div>
+    ${L.length?`<table class="fr fr-box"><thead><tr><th>포스 날짜</th><th>구분</th><th>카드사</th><th>금액</th><th>부가세</th><th>실제 결제</th><th>매출확정</th></tr></thead><tbody>${body}
+      <tr class="bx-sum"><td colspan="3">합계 (취소 뺌) ${act.length}건</td><td class="n">${fmt(act.reduce((s,x)=>s+x.r.amt,0))}</td><td colspan="3" style="font-weight:400">단말기승인 ${tm.length}건 ${S1(tm)}원, 외상값 받음 ${cr.length}건 ${S1(cr)}원</td></tr></tbody></table>`:`<div class="footnote" style="padding:10px 0">이 달에는 비매출로 찍힌 결제가 없어요.</div>`}
+    <div class="footnote" style="margin-top:6px">'단말기승인'은 카드단말기나 박스포스로 받은 결제예요. 포스 매출에 없어서 결제한 달 마켓 소매에 한 번만 더하고, 찍힌 달에서는 빼지 않아요. 카드번호가 있는 건은 외상값을 나중에 받은 것이라 더하지 않아요.</div></div>`;
 }
 /* v488: 매출확정에서 넣은 나이스 내역도 임의결제 대조에 */
 window.freeNiceStore=function(key,rows,name){const B=freeStore();const doc=B[key]=B[key]||{memo:{}};
@@ -22563,21 +22842,21 @@ window.freeSetKey=function(k){window.__free.ui.key=k;renderFree();};
 window.freeView=function(v){window.__free.ui.view=v;renderFree();};
 window.freeShowCanc=function(on){window.__free.ui.canc=!!on;renderFree();};
 window.freeHi=function(g,on){document.querySelectorAll('#tab-free [data-g="'+g+'"]').forEach(e=>e.classList.toggle("fr-hi",on));};
-window.freeClear=function(key,which){const B=freeStore();const doc=B[key];if(!doc)return;if(!confirm(freeLabel(key)+" "+(which==="pos"?"승인현황":which==="nice"?"카드단말기 내역":"제로페이 내역")+"을 지울까요?"))return;delete doc[which];if(which==="pos"){delete doc.posFile;delete doc.posTotal;}else if(which==="nice")delete doc.niceFile;else delete doc.zpFile;freeSave(key);renderFree();};
+window.freeClear=function(key,which){const B=freeStore();const doc=B[key];if(!doc)return;if(!confirm(freeLabel(key)+" "+(which==="pos"?"승인현황":which==="nice"?"카드단말기 내역":which==="ns"?"비매출승인현황":"제로페이 내역")+"을 지울까요?"))return;delete doc[which];if(which==="pos"){delete doc.posFile;delete doc.posTotal;}else if(which==="nice")delete doc.niceFile;else if(which==="ns")delete doc.nsFile;else delete doc.zpFile;freeSave(key);renderFree();if(which==="pos"||which==="ns")boxSync([key]);};
 /* v635: 포스에 없는 카드단말기 건 — 골라서 매출확정 ⑩ 기타 거래처 '카드단말기 (마켓)'로 */
-function freeNiceCard(key,doc,zRest){
+function freeNiceCard(key,doc,zRest,BL){
   const L=zRest.filter(x=>x.r.src==="nice").sort((a,b)=>(a.r.day+a.r.t).localeCompare(b.r.day+b.r.t));if(!L.length)return "";
   const off=doc.niceOff||{};const on=L.filter(x=>!off[x.r.id]);const tot=on.reduce((s,x)=>s+x.r.amt,0);
   const all=on.length===L.length;
   return `<div class="card"><div class="card-head"><div class="card-title">💳 포스에 없는 카드단말기 <span class="unit">체크한 건의 합계가 매출확정 ⑩ 기타 거래처 '카드단말기 (마켓)'로 들어가요 · 이카운트 입력용엔 마켓 소매에 더해져요</span></div></div>
     <div class="table-wrap" style="margin-top:8px"><table class="fr" style="max-width:720px"><thead><tr><th style="width:44px"><input type="checkbox" ${all?"checked":""} title="전체 선택·해제" onchange="freeNiceAll('${key}',this.checked)"></th><th>거래일시</th><th>카드사</th><th>금액</th><th style="min-width:180px">확인 메모</th></tr></thead><tbody>
-    ${L.map(x=>{const id=x.r.id,ck=!off[id];return `<tr style="${ck?"background:#FFF7ED":"color:#9ca3af"}"><td style="text-align:center"><input type="checkbox" ${ck?"checked":""} onchange="freeNiceOff('${key}','${esc(id)}',!this.checked)"></td><td style="white-space:nowrap">${x.r.day} ${x.r.t.slice(0,5)}</td><td>${esc(x.r.kind.replace(/^💳 카드단말기 · /,""))}</td><td class="n">${fmt(x.r.amt)}</td><td><input class="fr-m" value="${esc((doc.memo||{})[id]||"")}" placeholder="확인한 내용" onchange="freeMemo('${key}','${esc(id)}',this.value)"></td></tr>`;}).join("")}
+    ${L.map(x=>{const id=x.r.id,ck=!off[id];return `<tr style="${ck?"background:#FFF7ED":"color:#9ca3af"}"><td style="text-align:center"><input type="checkbox" ${ck?"checked":""} onchange="freeNiceOff('${key}','${esc(id)}',!this.checked)"></td><td style="white-space:nowrap">${x.r.day} ${x.r.t.slice(0,5)}</td><td>${esc(x.r.kind.replace(/^💳 카드단말기 · /,""))}</td><td class="n">${fmt(x.r.amt)}</td><td>${(()=>{const q=((BL&&BL.nice[key])||{})[id];return q?`<div style="margin-bottom:3px"><span class="fr-w">포스엔 비매출로 찍혔어요</span> ${boxMd(q.n.r.day)}${q.n.r.t?" "+q.n.r.t.slice(0,5):""} <span class="unit">(매출 합계엔 없음)</span></div>${nsSel("nice",key,id,(doc.cr||{})[id])}`:"";})()}<input class="fr-m" value="${esc((doc.memo||{})[id]||"")}" placeholder="확인한 내용" onchange="freeMemo('${key}','${esc(id)}',this.value)"></td></tr>`;}).join("")}
     <tr style="font-weight:700;background:#F6F8F4"><td></td><td colspan="2">매출확정 ⑩에 넣을 합계 (${on.length}건)</td><td class="n">${fmt(tot)}</td><td style="font-weight:400"><a href="#" onclick="event.preventDefault();cfmGoNice('${key}')" style="color:#2563eb">매출확정에서 보기 ▶</a></td></tr></tbody></table></div>
     <div class="footnote" style="margin-top:6px">체크를 바꾸면 매출확정 ⑩ 금액도 바로 바뀌어요 · 체크 해제 = 이미 다른 곳에 넣은 매출 등으로 ⑩에 안 넣을 건 · ⑩에 따로 적어둔 '단말기' 줄은 지워 주세요 (겹쳐요)</div></div>`;
 }
 async function freeNiceSync(key){const doc=freeStore()[key];if(!doc)return;doc.up=Date.now();freeSave(key);renderFree();
   if(doc.nice&&window.__cfmNiceApply){try{await window.__cfmNiceApply(key,doc.nice.map(r=>r.raw),doc.niceFile);}catch(e){console.warn(e);}}}
-window.freeNiceOff=function(key,id,off){const doc=freeStore()[key];if(!doc)return;doc.niceOff=doc.niceOff||{};if(off)doc.niceOff[id]=1;else delete doc.niceOff[id];freeNiceSync(key);};
+window.freeNiceOff=function(key,id,off){const doc=freeStore()[key];if(!doc)return;if(!off&&doc.cr&&doc.cr[id]==="c")delete doc.cr[id];doc.niceOff=doc.niceOff||{};if(off)doc.niceOff[id]=1;else delete doc.niceOff[id];freeNiceSync(key);};
 window.freeNiceAll=function(key,on){const doc=freeStore()[key];if(!doc)return;const M=freeMatch(doc);doc.niceOff=doc.niceOff||{};M.Z.filter(x=>x.r.src==="nice"&&!x.p&&!x.st&&x.r.amt>0).forEach(x=>{if(on)delete doc.niceOff[x.r.id];else doc.niceOff[x.r.id]=1;});freeNiceSync(key);};
 function renderFree(){
   const el=document.getElementById("tab-free");if(!el)return;
@@ -22586,6 +22865,7 @@ function renderFree(){
   const key=window.__free.ui.key&&(B[window.__free.ui.key]||keys.indexOf(window.__free.ui.key)<0)?window.__free.ui.key:(keys[keys.length-1]||freeDefKey());
   window.__free.ui.key=key;
   const doc=B[key]||{};const memo=doc.memo||{};
+  const BL=boxLinks(); /* v784 */
   const opts=[...new Set(keys.concat([key]))].sort().reverse().map(k=>`<option value="${k}" ${k===key?"selected":""}>${freeLabel(k)}</option>`).join("");
   const up=`<div class="card">
     <div class="card-head"><div class="card-title">🧾 임의결제 대조 <span class="unit">마켓 오케이포스 임의결제(카드번호 없음) ↔ 제로페이 결제내역 · 카드단말기(NICE)</span></div>
@@ -22597,31 +22877,35 @@ function renderFree(){
       <div style="border:1px solid var(--line,#e3e3e3);border-radius:8px;padding:8px 10px">① 오케이포스 <b>신용카드 승인현황</b> (.xls·.xlsx)<br>${doc.pos?`<span class="fr-ok">✓</span> ${esc(doc.posFile||"")} · 전체 ${fmt(doc.posTotal||0)}건 중 임의결제 ${doc.pos.length}건 <a href="#" onclick="event.preventDefault();freeClear('${key}','pos')" style="color:#999;margin-left:4px">지우기</a>`:`<span class="unit">아직 없음</span>`}</div>
       <div style="border:1px solid var(--line,#e3e3e3);border-radius:8px;padding:8px 10px">② <b>제로페이 결제내역조회</b> (.xls 그대로 가능)<br>${doc.zp?`<span class="fr-ok">✓</span> ${esc(doc.zpFile||"")} · ${doc.zp.length}건 <a href="#" onclick="event.preventDefault();freeClear('${key}','zp')" style="color:#999;margin-left:4px">지우기</a>`:`<span class="unit">아직 없음</span>`}</div>
       <div style="border:1px solid var(--line,#e3e3e3);border-radius:8px;padding:8px 10px">③ <b>카드단말기 거래상세내역</b> (나이스 · 비밀번호 파일 가능)<br>${doc.nice?`<span class="fr-ok">✓</span> ${esc(doc.niceFile||"")} · ${doc.nice.length}건 <a href="#" onclick="event.preventDefault();freeClear('${key}','nice')" style="color:#999;margin-left:4px">지우기</a>`:`<span class="unit">아직 없음 (사용한 달만)</span>`}</div>
+      <div style="border:1px solid var(--line,#e3e3e3);border-radius:8px;padding:8px 10px">④ 오케이포스 <b>비매출승인현황</b> (외상입금으로 찍은 결제)<br>${doc.ns?`<span class="fr-ok">✓</span> ${esc(doc.nsFile||"")} · ${doc.ns.length}건 <a href="#" onclick="event.preventDefault();freeClear('${key}','ns')" style="color:#999;margin-left:4px">지우기</a>`:`<span class="unit">아직 없음 (있는 달만)</span>`}</div>
     </div>
     <div class="footnote" style="margin-top:6px">카드단말기(💳) 건도 제로페이처럼 임의결제와 짝을 맞춰요 — 짝이 있으면 포스에 등록한 것, 짝이 없으면 포스에 안 넣은 것(매출확정 ⑩ 기타 거래처 '카드단말기 (마켓)'로 자동으로 들어가요). 승인현황에서 카드번호에 숫자가 없는 줄(****-****-****- 또는 -----)을 임의결제로 봐요. 제로페이 내역과 날짜·금액으로 맞춰보고, 같은 날 같은 금액이 여러 건이면 시각이 가장 가까운 것끼리 짝지어요. 금액이 딱 맞는 게 없으면 같은 날 제로페이 여러 건의 합(나눠 결제, 최대 5건)으로도 찾아요. 임의결제 취소는 같은 날 같은 금액 승인과 짝지어 빼요.</div>
-  </div>`;
-  if(!doc.pos&&!doc.zp&&!doc.nice){el.innerHTML=up;return;}
+  </div>`+boxCard(key,doc,BL)+nsCard(key,doc,BL);
+  if(!doc.pos&&!doc.zp&&!doc.nice&&!nsRows(doc).length){el.innerHTML=up;return;}
   const hasZ=!!(doc.zp||doc.nice); /* v486: 제로페이 또는 카드단말기 */
   const M=freeMatch(doc);
+  {const Q=BL.pos[key]||{};M.P.forEach(x=>{if(x.st==="none"&&Q[x.i]){x.st="boxm";x.bx={r:Q[x.i].row};}});} /* v784: 다른 달 박스포스 결제 */
+  const isBox=(x)=>x.st==="box"||x.st==="boxd"||x.st==="boxm";
   const P=M.P.slice().sort((a,b)=>(a.r.day+a.r.t).localeCompare(b.r.day+b.r.t));
   const act=P.filter(x=>x.st&&x.st!=="canc"&&x.st!=="cancOnly");
   const sum=(l)=>l.reduce((s,x)=>s+x.r.amt,0);
-  const isOk=(x)=>x.st==="ok"||x.st==="split"||x.st==="merge";const ok=act.filter(isOk),bad=act.filter(x=>!isOk(x)),cOnly=P.filter(x=>x.st==="cancOnly");
+  const isOk=(x)=>x.st==="ok"||x.st==="split"||x.st==="merge"||isBox(x);const ok=act.filter(isOk),bad=act.filter(x=>!isOk(x)),cOnly=P.filter(x=>x.st==="cancOnly");
   const zRest=M.Z.filter(x=>!x.p&&!x.st&&x.r.amt>0);
   const badOpen=bad.filter(x=>!memo[x.id]).length+cOnly.filter(x=>!memo[x.id]).length;
   const stat=(t,v,s,cls)=>`<div class="fr-stat">${t}<b class="${cls||""}">${v}</b>${s?`<span class="unit">${s}</span>`:""}</div>`;
   const summary=`<div class="card"><div class="card-title">${freeLabel(key)} 결과</div>
-    <div style="margin-top:8px">${stat("임의결제 (취소 뺌)",act.length+"건",fmt(sum(act))+"원")}${stat("제로페이·단말기 확인 ✓",ok.length+"건",fmt(sum(ok))+"원","fr-ok")}${stat("확인 필요",(bad.length+cOnly.length)+"건",bad.length+cOnly.length?(badOpen?"메모 안 한 것 "+badOpen+"건":"모두 메모함"):"없음",bad.length+cOnly.length?"fr-no":"fr-ok")}${hasZ?stat("제로페이·단말기에만 있음",zRest.length+"건",fmt(sum(zRest))+"원"):""}</div>
+    <div style="margin-top:8px">${stat("임의결제 (취소 뺌)",act.length+"건",fmt(sum(act))+"원")}${stat(act.some(isBox)?"제로페이·단말기·박스포스 확인 ✓":"제로페이·단말기 확인 ✓",ok.length+"건",fmt(sum(ok))+"원","fr-ok")}${stat("확인 필요",(bad.length+cOnly.length)+"건",bad.length+cOnly.length?(badOpen?"메모 안 한 것 "+badOpen+"건":"모두 메모함"):"없음",bad.length+cOnly.length?"fr-no":"fr-ok")}${hasZ?stat("제로페이·단말기에만 있음",zRest.length+"건",fmt(sum(zRest))+"원"):""}</div>
     ${!hasZ?`<div class="check-box warn" style="margin-top:6px">② 제로페이 결제내역(또는 ③ 카드단말기 내역)을 올려야 대조돼요.</div>`:""}
     ${!doc.pos?`<div class="check-box warn" style="margin-top:6px">① 오케이포스 승인현황을 올려야 대조돼요.</div>`:""}
-    ${hasZ&&doc.pos&&!bad.length&&!cOnly.length?`<div class="check-box ok" style="margin-top:6px">✓ 임의결제 ${act.length}건이 모두 제로페이·카드단말기 내역에 있어요.</div>`:""}
-    </div>${freeNiceCard(key,doc,zRest)}`;
+    ${hasZ&&doc.pos&&!bad.length&&!cOnly.length?`<div class="check-box ok" style="margin-top:6px">✓ 임의결제 ${act.length}건이 모두 제로페이·카드단말기${act.some(isBox)?"·박스포스":""} 내역에 있어요.</div>`:""}
+    </div>${freeNiceCard(key,doc,zRest,BL)}`;
   const zInfo=(z)=>z?`${z.r.day!==undefined?z.r.day.slice(5).replace("-","/"):""} ${z.r.t.slice(0,5)} · ${esc(z.r.kind)} · ${fmt(z.r.amt)}원`:"";
   const res=(x)=>x.st==="ok"?`<span class="fr-ok">✓</span> ${zInfo(x.z)}`
     :x.st==="split"?`<span class="fr-ok">✓ 나눠 결제 ${x.zs.length}건</span> — ${x.zs.slice().sort((a,b)=>a.r.t.localeCompare(b.r.t)).map(z=>`${z.r.t.slice(0,5)} ${esc(z.r.kind.replace(/\s*\(.*$/,""))} ${fmt(z.r.amt)}`).join(" + ")} = ${fmt(x.r.amt)}원`
     :x.st==="merge"?`<span class="fr-ok">✓ 포스 ${x.grp.length}건 합</span> = 제로페이 ${zInfo(x.z)}`
     :x.st==="day"?`<span class="fr-w">⚠ 날짜 다름</span> — 제로페이 ${zInfo(x.z)}`
     :x.st==="amt"?`<span class="fr-no">❌ 금액 다름</span> — 비슷한 시각 제로페이 ${zInfo(x.z)} (차이 ${fmt(x.r.amt-x.z.r.amt)}원)`
+    :isBox(x)?`<span class="fr-ok">✓ 박스포스</span> ${boxMd(x.bx.r.day)} 결제${x.st==="boxm"?` <span class="fr-w">(${boxMo(boxYm(x.bx.r.day))} 결제)</span>`:x.st==="boxd"?' <span class="fr-w">(다른 날)</span>':""}`
     :x.st==="none"?(hasZ?`<span class="fr-no">❌ 제로페이·단말기 내역 없음</span>`:`<span class="unit">제로페이 내역 올리면 대조</span>`)
     :x.st==="canc"?`<span class="unit">취소 짝 (${x.r.amt<0?"승인":"취소"} ${x.mate.r.t.slice(0,5)})</span>`
     :x.st==="cancOnly"?`<span class="fr-w">⚠ 짝 없는 취소</span>`:"";
@@ -22643,12 +22927,12 @@ function renderFree(){
       ${M.Z.slice().sort((a,b)=>(a.r.day+a.r.t).localeCompare(b.r.day+b.r.t)).map(x=>`<tr${x.st==="canc"?' class="fr-canc"':""}><td style="white-space:nowrap">${x.r.day} ${x.r.t.slice(0,5)}</td><td>${esc(x.r.kind)}</td><td>${esc(x.r.st)}</td><td class="n">${fmt(x.r.amt)}</td><td>${x.p&&x.p.st==="split"?'<span class="fr-ok">✓ 나눠 결제</span> → 포스 '+x.p.r.day.slice(5).replace("-","/")+" "+x.p.r.t.slice(0,5)+" "+fmt(x.p.r.amt)+"원":x.p&&x.p.st==="merge"?'<span class="fr-ok">✓</span> 포스 '+x.ps.length+"건 합 "+fmt(x.ps.reduce((s,q)=>s+q.r.amt,0))+"원":x.p?(x.p.st==="ok"?'<span class="fr-ok">✓</span> ':x.p.st==="day"?'<span class="fr-w">⚠</span> ':'<span class="fr-no">❌ 금액 다름</span> ')+x.p.r.day.slice(5).replace("-","/")+" "+x.p.r.t.slice(0,5)+" "+fmt(x.p.r.amt)+"원":(x.st==="canc"?"취소 짝":"—")}</td></tr>`).join("")}</tbody></table></div></details></div>`:"";
   /* 날짜별 합계 — 임의결제(취소 뺌) vs 제로페이 */
   let dayTable="";
-  if(doc.pos&&hasZ){const D={};act.forEach(x=>{(D[x.r.day]=D[x.r.day]||{p:0,z:0,pn:0,zn:0}).p+=x.r.amt;D[x.r.day].pn++;});M.Z.filter(x=>!x.st&&x.r.amt>0).forEach(x=>{(D[x.r.day]=D[x.r.day]||{p:0,z:0,pn:0,zn:0}).z+=x.r.amt;D[x.r.day].zn++;});
-    const ds=Object.keys(D).sort();let tp=0,tz=0;
+  if(doc.pos&&hasZ){const D={};act.forEach(x=>{(D[x.r.day]=D[x.r.day]||{p:0,z:0,pn:0,zn:0}).p+=x.r.amt;D[x.r.day].pn++;if(isBox(x))D[x.r.day].x=(D[x.r.day].x||0)+x.r.amt;});M.Z.filter(x=>!x.st&&x.r.amt>0).forEach(x=>{(D[x.r.day]=D[x.r.day]||{p:0,z:0,pn:0,zn:0}).z+=x.r.amt;D[x.r.day].zn++;});
+    const ds=Object.keys(D).sort();let tp=0,tz=0,tx=0;
     dayTable=`<div class="card"><div class="card-title">날짜별 합계 <span class="unit">임의결제(취소 뺌) ↔ 제로페이·카드단말기</span></div>
       <div class="table-wrap" style="margin-top:8px"><table class="fr" style="max-width:640px"><thead><tr><th>날짜</th><th>임의결제</th><th>제로페이·단말기</th><th>차이</th></tr></thead><tbody>
-      ${ds.map(d=>{const v=D[d];tp+=v.p;tz+=v.z;const diff=v.p-v.z;return `<tr class="${diff?(v.p?"fr-bad":""):""}"><td>${d}</td><td class="n">${v.p?fmt(v.p)+` <span class="unit">${v.pn}건</span>`:""}</td><td class="n">${v.z?fmt(v.z)+` <span class="unit">${v.zn}건</span>`:""}</td><td class="n">${diff?`<span class="${v.p?"fr-no":""}">${fmt(diff)}</span>`:'<span class="fr-ok">✓</span>'}</td></tr>`;}).join("")}
-      <tr style="font-weight:700;background:#F6F8F4"><td>합계</td><td class="n">${fmt(tp)}</td><td class="n">${fmt(tz)}</td><td class="n">${fmt(tp-tz)}</td></tr></tbody></table></div>
+      ${ds.map(d=>{const v=D[d];tp+=v.p;tz+=v.z;tx+=v.x||0;const diff=v.p-(v.x||0)-v.z;return `<tr class="${diff?(v.p?"fr-bad":""):""}"><td>${d}</td><td class="n">${v.p?fmt(v.p)+` <span class="unit">${v.pn}건</span>`:""}</td><td class="n">${v.z?fmt(v.z)+` <span class="unit">${v.zn}건</span>`:""}${v.x?` <span class="unit">🏦 박스포스 ${fmt(v.x)}</span>`:""}</td><td class="n">${diff?`<span class="${v.p?"fr-no":""}">${fmt(diff)}</span>`:'<span class="fr-ok">✓</span>'}</td></tr>`;}).join("")}
+      <tr style="font-weight:700;background:#F6F8F4"><td>합계</td><td class="n">${fmt(tp)}</td><td class="n">${fmt(tz)}${tx?` <span class="unit">🏦 박스포스 ${fmt(tx)}</span>`:""}</td><td class="n">${fmt(tp-tx-tz)}</td></tr></tbody></table></div>
       <div class="footnote">빨간 줄 = 그날 임의결제가 제로페이보다 많거나 달라요(임의로 올린 매출일 수 있음). 제로페이만 있는 날은 포스에 다른 수단으로 찍힌 것일 수 있어요.</div></div>`;}
   /* 나란히 보기: 왼쪽 오케이포스 임의결제 / 오른쪽 제로페이 — 날짜·시간·금액만, 날짜별로 묶어서 */
   const view=window.__free.ui.view||"side";const showC=!!window.__free.ui.canc;
@@ -22656,34 +22940,39 @@ function renderFree(){
   act.forEach(x=>{if(x.st==="ok"||x.st==="day"||x.st==="amt"){const g=++gid;gOf.set(x,g);gOf.set(x.z,g);}else if(x.st==="split"){if(!gOf.has(x)){const g=++gid;gOf.set(x,g);x.zs.forEach(z=>gOf.set(z,g));}}else if(x.st==="merge"){if(!gOf.has(x)){const g=++gid;x.grp.forEach(q=>gOf.set(q,g));gOf.set(x.z,g);}}});
   P.forEach(x=>{if(x.st==="canc"&&x.mate&&!gOf.has(x)){const g=++gid;gOf.set(x,g);gOf.set(x.mate,g);}});
   M.Z.forEach(x=>{if(x.st==="canc"&&x.mate&&!gOf.has(x)){const g=++gid;gOf.set(x,g);gOf.set(x.mate,g);}});
-  const mk=(x,side)=>{if(x.st==="canc")return '<span class="unit">취소</span>';if(side==="p")return isOk(x)?'<span class="fr-ok">✓</span>':x.st==="day"?'<span class="fr-w">⚠</span>':x.st==="cancOnly"?'<span class="fr-w">⚠</span>':'<span class="fr-no">❌</span>';
-    if(x.st==="cancOnly")return '<span class="fr-w">⚠</span>';if(!x.p)return '<span class="unit">—</span>';return x.p.st==="amt"?'<span class="fr-no">❌</span>':x.p.st==="day"?'<span class="fr-w">⚠</span>':'<span class="fr-ok">✓</span>';};
-  const tip=(x,side)=>{const t=side==="p"?(x.st==="split"?"나눠 결제":x.st==="merge"?"포스 여러 건 합":x.st==="day"?"날짜 하루 다름":x.st==="amt"?"금액 다름":x.st==="none"?"제로페이·단말기 내역 없음":""):(x.p?(x.p.st==="split"?"나눠 결제":x.p.st==="merge"?"포스 여러 건 합":x.p.st==="amt"?"금액 다름":x.p.st==="day"?"날짜 하루 다름":""):"임의결제에 없음");return t?` title="${t}"`:"";};
+  const mk=(x,side)=>{if(x.st==="canc")return '<span class="unit">취소</span>';if(x.isNs)return `<span class="${x.q&&x.q.r?"fr-w":"fr-no"}" style="white-space:nowrap">비매출${x.q&&x.q.r?"":" ❌"}</span>`;if(side==="p")return isOk(x)?'<span class="fr-ok">✓</span>':x.st==="day"?'<span class="fr-w">⚠</span>':x.st==="cancOnly"?'<span class="fr-w">⚠</span>':'<span class="fr-no">❌</span>';
+    if(x.st==="cancOnly")return '<span class="fr-w">⚠</span>';if(!x.p&&nz(x))return '<span class="fr-w" style="white-space:nowrap">비매출</span>';if(!x.p)return '<span class="unit">—</span>';return x.p.st==="amt"?'<span class="fr-no">❌</span>':x.p.st==="day"?'<span class="fr-w">⚠</span>':'<span class="fr-ok">✓</span>';};
+  const tip=(x,side)=>{const t=side==="p"?(x.isNs?nsTip(x):isBox(x)?"박스포스 "+boxMd(x.bx.r.day)+" 결제":x.st==="split"?"나눠 결제":x.st==="merge"?"포스 여러 건 합":x.st==="day"?"날짜 하루 다름":x.st==="amt"?"금액 다름":x.st==="none"?"제로페이·단말기 내역 없음":""):(x.p?(x.p.st==="split"?"나눠 결제":x.p.st==="merge"?"포스 여러 건 합":x.p.st==="amt"?"금액 다름":x.p.st==="day"?"날짜 하루 다름":""):nz(x)?"포스엔 비매출로 찍힘 "+boxMd(nz(x).n.r.day)+" "+(nz(x).n.r.t||"").slice(0,5)+", 매출 합계엔 없음":"임의결제에 없음");return t?` title="${t}"`:"";};
+  /* v784: 비매출로 찍힌 줄도 왼쪽에 같이 (합계엔 안 더함) */
+  const nsQ=BL.ns[key]||{},NS=M.N.filter(x=>x.st!=="card"&&!(x.st==="cancOnly")).map(x=>Object.assign(x,{isNs:1,q:nsQ[x.i]||null}));
+  const nz=(z)=>z.r.src==="nice"?((BL.nice[key]||{})[z.r.id]||null):z.ns?{n:z.ns}:null;
+  const nsTip=(x)=>"비매출("+(x.r.gub||"")+")로 찍힘, 매출 합계엔 없음"+(x.q&&x.q.r?" · "+(x.q.k==="box"?"박스포스 ":x.q.k==="nice"?"단말기 ":"제로페이 ")+boxMd(x.q.r.day)+" 결제":"");
+  NS.forEach(x=>{if(x.st==="canc")return;const z=M.Z.find(z=>nz(z)&&nz(z).to===key&&nz(z).n.i===x.i||z.ns&&z.ns.i===x.i);if(z){const g=++gid;gOf.set(x,g);gOf.set(z,g);}});
   let sideHtml="";
   if(view==="side"){
-    const Lp=P.filter(x=>showC||(x.st!=="canc"));const Lz=M.Z.filter(x=>showC||(x.st!=="canc"));
+    const Lp=P.concat(NS).filter(x=>showC||(x.st!=="canc"));const Lz=M.Z.filter(x=>showC||(x.st!=="canc"));
     const days=[...new Set(Lp.map(x=>x.r.day).concat(Lz.map(x=>x.r.day)))].sort();
     const byT=(a,b)=>a.r.t.localeCompare(b.r.t);
     /* v487: 오른쪽은 구분(제로페이 / 💳 단말기) 칸을 따로 — 단말기 줄은 주황 바탕 */
     const badge=(x)=>x.r.src==="nice"?'<span style="display:inline-block;padding:1px 7px;border-radius:999px;background:#FFEDD5;color:#C2410C;font-size:11.5px;font-weight:700;white-space:nowrap">💳 단말기</span>':'<span style="display:inline-block;padding:1px 7px;border-radius:999px;background:#DBEAFE;color:#1D4ED8;font-size:11.5px;font-weight:700;white-space:nowrap">제로페이</span>';
     const cell=(x,side)=>{if(!x)return `${side==="z"?'<td class="fr-e"></td>':""}<td class="fr-e"></td><td class="fr-e"></td><td class="fr-e${side==="p"?" fr-mid":""}"></td>`;const g=gOf.get(x);const c=x.st==="canc"?" fr-cx":"";
       const at=g?` data-g="${g}" onmouseenter="freeHi(${g},true)" onmouseleave="freeHi(${g},false)"`:"";
-      const bg=side==="z"&&x.r.src==="nice"?' style="background:#FFF7ED"':"";
+      const bg=side==="z"&&x.r.src==="nice"?' style="background:#FFF7ED"':x.isNs?' style="background:#FFFBEA"':"";
       return `${side==="z"?`<td${bg}${at}>${badge(x)}</td>`:""}<td class="fr-t${c}"${at}${tip(x,side)}${bg}>${x.r.t.slice(0,5)}</td><td class="n${c}"${at}${tip(x,side)}${bg}>${fmt(x.r.amt)}</td><td class="fr-k${side==="p"?" fr-mid":""}${c}"${at}${tip(x,side)}${bg}>${mk(x,side)}</td>`;};
-    let tP=0,tZ=0;
+    let tP=0,tZ=0,tX=0,tN=0;
     const body=days.map(d=>{const a=Lp.filter(x=>x.r.day===d).sort(byT),b=Lz.filter(x=>x.r.day===d).sort(byT);
-      const sp=a.filter(x=>x.st!=="canc"&&x.st!=="cancOnly").reduce((s,x)=>s+x.r.amt,0),sz=b.filter(x=>x.st!=="canc"&&x.st!=="cancOnly").reduce((s,x)=>s+x.r.amt,0);tP+=sp;tZ+=sz;
-      const diff=sp-sz;const n=Math.max(a.length,b.length);
+      const sp=a.filter(x=>!x.isNs&&x.st!=="canc"&&x.st!=="cancOnly").reduce((s,x)=>s+x.r.amt,0),sz=b.filter(x=>x.st!=="canc"&&x.st!=="cancOnly").reduce((s,x)=>s+x.r.amt,0);tP+=sp;tZ+=sz;
+      const sx=a.filter(x=>!x.isNs&&isBox(x)).reduce((s,x)=>s+x.r.amt,0);tX+=sx;const sn=b.filter(z=>nz(z)&&nz(z).n.r.day===d).reduce((s,z)=>s+z.r.amt,0),sN=a.filter(x=>x.isNs&&!x.st).reduce((s,x)=>s+x.r.amt,0);tN+=b.filter(nz).reduce((s,z)=>s+z.r.amt,0);const diff=sp-sx-(sz-sn);const n=Math.max(a.length,b.length);
       const bz=b.filter(x=>x.st!=="canc"&&x.st!=="cancOnly"),szZ=bz.filter(x=>x.r.src!=="nice").reduce((s,x)=>s+x.r.amt,0),szN=bz.filter(x=>x.r.src==="nice").reduce((s,x)=>s+x.r.amt,0);
-      let h=`<tr class="fr-day"><td colspan="3" class="fr-mid">${d.slice(5).replace("-","/")} (${"일월화수목금토"[new Date(d+"T00:00:00").getDay()]}) <span style="float:right">${sp?fmt(sp):""}</span></td><td colspan="4">${szZ&&szN?`<span class="unit" style="font-weight:400">제로페이 ${fmt(szZ)} · 💳 단말기 ${fmt(szN)}</span>`:""}<span style="float:right">${sz?fmt(sz):""}${sp||sz?` <span class="${diff?(sp?"fr-no":"unit"):"fr-ok"}" style="margin-left:6px">${diff?"차이 "+fmt(diff):"✓"}</span>`:""}</span></td></tr>`;
+      let h=`<tr class="fr-day"><td colspan="3" class="fr-mid">${d.slice(5).replace("-","/")} (${"일월화수목금토"[new Date(d+"T00:00:00").getDay()]}) <span style="float:right">${sp?fmt(sp):""}</span></td><td colspan="4">${sN?`<span class="unit" style="font-weight:400">비매출 ${fmt(sN)} </span>`:""}${sx?`<span class="unit" style="font-weight:400">🏦 박스포스 ${fmt(sx)} </span>`:""}${szZ&&szN?`<span class="unit" style="font-weight:400">제로페이 ${fmt(szZ)} · 💳 단말기 ${fmt(szN)}</span>`:""}<span style="float:right">${sz?fmt(sz):""}${sp||sz?` <span class="${diff?(sp?"fr-no":"unit"):"fr-ok"}" style="margin-left:6px">${diff?"차이 "+fmt(diff):"✓"}</span>`:""}</span></td></tr>`;
       for(let i=0;i<n;i++)h+=`<tr>${cell(a[i],"p")}${cell(b[i],"z")}</tr>`;return h;}).join("");
     sideHtml=`<div class="card"><div class="card-head"><div class="card-title">나란히 보기 <span class="unit">줄에 마우스를 올리면 짝이 함께 칠해져요</span></div>
       <label style="font-size:12.5px;cursor:pointer"><input type="checkbox" ${showC?"checked":""} onchange="freeShowCanc(this.checked)"> 취소된 건도 보기</label></div>
       ${days.length?`<table class="fr fr-side" style="margin-top:8px"><thead><tr><th colspan="3" class="fr-mid" style="background:#EAF1E7">오케이포스 임의결제</th><th colspan="4" style="background:#EAF0FA">제로페이 · 💳 카드단말기</th></tr>
         <tr><th>시간</th><th>금액</th><th class="fr-mid"></th><th>구분</th><th>시간</th><th>금액</th><th></th></tr></thead><tbody>${body}
-        <tr style="font-weight:700;background:#F6F8F4"><td>합계</td><td class="n">${fmt(tP)}</td><td class="fr-mid"></td><td colspan="2" style="font-weight:400;font-size:12px;color:var(--sub)">${(()=>{const L=Lz.filter(x=>x.st!=="canc"&&x.st!=="cancOnly");const a=L.filter(x=>x.r.src!=="nice").reduce((s,x)=>s+x.r.amt,0),b2=L.filter(x=>x.r.src==="nice").reduce((s,x)=>s+x.r.amt,0);return (a?"제로페이 "+fmt(a):"")+(a&&b2?" · ":"")+(b2?"💳 단말기 "+fmt(b2):"");})()}</td><td class="n">${fmt(tZ)}</td><td class="n" style="white-space:nowrap">${tP-tZ?"차이 "+fmt(tP-tZ):"✓"}</td></tr></tbody></table>`
+        <tr style="font-weight:700;background:#F6F8F4"><td>합계</td><td class="n">${fmt(tP)}</td><td class="fr-mid"></td><td colspan="2" style="font-weight:400;font-size:12px;color:var(--sub)">${(()=>{const L=Lz.filter(x=>x.st!=="canc"&&x.st!=="cancOnly");const a=L.filter(x=>x.r.src!=="nice").reduce((s,x)=>s+x.r.amt,0),b2=L.filter(x=>x.r.src==="nice").reduce((s,x)=>s+x.r.amt,0);return (a?"제로페이 "+fmt(a):"")+(a&&b2?" · ":"")+(b2?"💳 단말기 "+fmt(b2):"")+(tX?((a||b2)?" · ":"")+"🏦 박스포스 "+fmt(tX):"");})()}</td><td class="n">${fmt(tZ)}</td><td class="n" style="white-space:nowrap">${tP-tX-tZ+tN?"차이 "+fmt(tP-tX-tZ+tN):"✓"}</td></tr></tbody></table>`
       :`<div class="footnote" style="padding:12px 0">표시할 내역이 없어요.</div>`}
-      <div class="footnote" style="margin-top:6px">✓ 짝 있음 &nbsp; ⚠ 날짜 하루 다름, 짝 없는 취소 &nbsp; ❌ 짝 없음 또는 금액 다름 &nbsp; — 제로페이·단말기에만 있음 &nbsp; 💳 카드단말기 &nbsp;(칸에 마우스를 올리면 이유가 나와요)</div></div>`;
+      <div class="footnote" style="margin-top:6px">✓ 짝 있음 &nbsp; ⚠ 날짜 하루 다름, 짝 없는 취소 &nbsp; ❌ 짝 없음 또는 금액 다름 &nbsp; 비매출 = 포스에 외상입금 등으로 찍혀 매출 합계엔 없음 &nbsp; — 제로페이·단말기에만 있음 &nbsp; 💳 카드단말기 &nbsp;(칸에 마우스를 올리면 이유가 나와요)</div></div>`;
   }
   const tabs=`<div class="subtabs" style="margin:0 0 10px"><button class="subtab ${view==="side"?"active":""}" onclick="freeView('side')">나란히 보기</button><button class="subtab ${view!=="side"?"active":""}" onclick="freeView('detail')">대조 결과 자세히</button></div>`;
   el.innerHTML=up+summary+tabs+(view==="side"?sideHtml:posTable+dayTable+zTable);
@@ -23176,7 +23465,12 @@ async function renderFiles(){
       R(ST(UP.pops,g("kkotbap.card")>0||g("kkotbap.cash")>0),"피다 일일매출상세내역",src("pops")||"POPS CLOUD › 영업속보 › 일일매출상세내역","매출확정 ⑦ 카드·현금·고객수 · 꽃밥에피다 탭 · 매출현황 피다",MT(UP.pops,g("kkotbap.card")||g("kkotbap.cash")?`카드 ${won(g("kkotbap.card"))} · 현금 ${won(g("kkotbap.cash"))}`:""))]],
     ["🧾 홈택스 · 단말기",[
       R(ST(UP.ntszp,g("nts.zeropay")>0),"제로페이 부가세내역",src("ntszp")||"홈택스 › 제로페이 부가세내역","매출확정 ④ 제로페이",MT(UP.ntszp,g("nts.zeropay")?won(g("nts.zeropay")):"")),
-      R(m&&(m.nice||m.niceNone)?"ok":"opt","카드단말기 거래상세내역 (쓴 달만)","나이스 › 통합거래조회 (비밀번호 파일 가능)","임의결제 대조 → 매출확정 ⑩ 카드단말기",m&&m.nice?`${(m.nice.rows||[]).length}건`:m&&m.niceNone?"이번 달 안 씀":"")]],
+      R(m&&(m.nice||m.niceNone)?"ok":"opt","카드단말기 거래상세내역 (쓴 달만)","나이스 › 통합거래조회 (비밀번호 파일 가능)","임의결제 대조 → 매출확정 ⑩ 카드단말기",m&&m.nice?`${(m.nice.rows||[]).length}건`:m&&m.niceNone?"이번 달 안 씀":""),
+      (()=>{const fd=typeof freeStore==="function"?freeStore()[ym]:null,n=fd&&Array.isArray(fd.ns)?fd.ns.length:null;return R(n==null?"opt":"ok","비매출승인현황 (있는 달만)","오케이포스 › 비매출승인현황","임의결제에서 단말기·박스포스와 비교 · 매출 합계엔 없는 결제",n==null?"":n?n+"건":"없음",`<button class="btn btn-sm" onclick="boxGo('${ym}')">임의결제에서 넣기 ›</button>`);})(),
+      /* v784: 박스포스 — 안 넣은 달이 보이게 (2611부터) */
+      (()=>{const b=typeof window.boxStatus==="function"?window.boxStatus(ym):{st:"opt",txt:""};
+        return R(b.st,"박스포스 카드결제 (매달)","기업은행 BOX POS 앱 › 결제내역","임의결제에서 포스와 비교 → 매출확정 ⑩ 박스포스",b.txt,
+          `${b.st==="no"?'<div style="color:#b45309">아직</div>':""}<button class="btn btn-sm" onclick="boxGo('${ym}')">임의결제에서 넣기 ›</button>${b.n?"":` <label style="cursor:pointer;white-space:nowrap"><input type="checkbox" style="width:auto;margin:0 3px 0 6px;vertical-align:middle" ${b.none?"checked":""} onchange="boxNoneSet('${ym}',this.checked)">결제 없음</label>`}`);})()]],
     /* v772: 판매대행 입력 (스마트스토어 세부 · 자사몰 · 카페24 등) — 판매대행 탭 그 달로 바로가기 */
     ["🌐 판매대행 — 온라인",[(()=>{const ssT=m?(Number(m.ss&&m.ss.gwase)||0)+(Number(m.ss&&m.ss.myeon)||0):0;
       const on=((((S.data.agency||{})[y]||{}).months||{})[String(mo)]||{}).online||{};const oth=Object.keys(on).filter(ch=>!/스마트|네이버/.test(ch)&&Number(on[ch]));
@@ -23222,7 +23516,7 @@ async function renderFiles(){
   const gb=x=>{const a=Number(x.amt)||0;const my=x.tax==="면세";return [x.gong!=null&&(x.gong||x.buga)?x.gong:(my?a:Math.floor(a/1.1+1e-6)),x.buga!=null&&(x.gong||x.buga)?x.buga:(my?0:a-Math.floor(a/1.1+1e-6))];};
   const nIn=(v,on,attr)=>`<input class="fi-num" ${attr||""} value="${v?fmt(v):""}" onchange="${on}">`;
   const exHtml=`<table class="fi-t fi-ex" style="width:100%;margin:0"><thead><tr><th class="l">거래처명 <span class="fi-mu">(거래처 / 품목)</span></th><th class="l">구분</th><th>계</th><th>공급가</th><th>부가세</th><th class="l">소속</th><th title="우리 카드단말기 매출 — 국세청 카드에 이미 포함 · 이카운트엔 따로 한 줄 안 넣고, 마켓 소매매출에 더해서 들어가요">💳 단말기</th><th></th></tr></thead><tbody>
-    ${exL.map((x,i)=>{const [g0,v0]=gb(x);return x.nice?`<tr><td class="l">${esc(x.name)} <span class="fi-mu">임의결제 탭에서 자동</span></td><td class="l">${esc(x.tax||"과세")}</td><td>${fmt(x.amt||0)}</td><td>${fmt(g0)}</td><td>${fmt(v0)}</td><td class="l">마켓</td><td style="text-align:center">💳</td><td></td></tr>`
+    ${exL.map((x,i)=>{const [g0,v0]=gb(x);return x.nice||x.box?`<tr><td class="l">${esc(x.name)} <span class="fi-mu">임의결제 탭에서 자동</span></td><td class="l">${esc(x.tax||"과세")}</td><td>${fmt(x.amt||0)}</td><td>${fmt(g0)}</td><td>${fmt(v0)}</td><td class="l">마켓</td><td style="text-align:center">💳</td><td></td></tr>`
       :`<tr data-exi="${i}"><td class="l"><input class="fi-tx" value="${esc(x.name||"")}" onchange="filesEx(${i},'name',this.value,this)"></td><td class="l"><select onchange="filesEx(${i},'tax',this.value)">${["과세","면세"].map(t=>`<option ${t===(x.tax||"과세")?"selected":""}>${t}</option>`).join("")}</select></td>
         <td>${nIn(x.amt,`filesEx(${i},'amt',this.value,this)`,'data-f="amt"')}</td><td>${nIn(g0,`filesEx(${i},'gong',this.value,this)`,'data-f="gong"')}</td><td>${x.tax==="면세"?'<span class="fi-mu">0</span>':nIn(v0,`filesEx(${i},'buga',this.value,this)`,'data-f="buga"')}</td>
         <td class="l"><select onchange="filesEx(${i},'unit',this.value)">${EXU.map(([k,n])=>`<option value="${k}" ${k===(x.unit||"market")?"selected":""}>${n}</option>`).join("")}</select></td>
@@ -25238,7 +25532,7 @@ function fmt(n){if(n===''||n===null||n===undefined||isNaN(n))return'';return Mat
 function parseNum(s){const v=parseFloat(String(s).replace(/[,\s원]/g,''));return isNaN(v)?0:v;}
 function exVat(t){return Math.floor(t/1.1+1e-6);}
 /* v631: ⑩ 중 우리 카드단말기 매출 — 국세청 카드(→ 마켓 카드매출)에 이미 들어 있어서 이카운트엔 따로 안 넣음 (매출비교·매출현황엔 그대로 더함) */
-function exIsTerm(x){return x&&(x.term!=null?!!x.term:!!x.nice);}
+function exIsTerm(x){return x&&(x.term!=null?!!x.term:!!(x.nice||x.box));}
 window.exIsTerm=exIsTerm;
 /* v765: 포스에 없는 마켓 카드단말기(⑩ 💳) — 국세청 카드(마켓 카드매출)엔 들어 있지만 마켓 소매(포스 잔액)엔 빠져 있어서,
    이카운트 입력용 '마켓 소매'에 더해서 넣음 (2610부터 · v770: 2610 한식페스타 카드 포함. 같은 단말기 건이 ⑩에 두 줄이면 두 번 더해지니 임의결제에서 체크를 풀어 한 줄만 · 확정 합계·매출비교는 ⑩으로 이미 더하므로 그대로) */
@@ -26812,6 +27106,7 @@ function cfmGuideItems(m){
         F('회원구매현황','오케이포스',UP.members||g('members.insadongGye')>0),
         F('제로페이 부가세내역','홈택스',UP.ntszp||g('nts.zeropay')>0),
         Object.assign(F('단말기','나이스',!!m.nice||!!m.niceNone,m.nice?'⑩ '+fmt(((m.nice.rows)||[]).filter(r=>!r.pos).reduce((a,r)=>a+(r.cancel?-1:1)*r.amt,0)):m.niceNone?'없음':''),{go:'nav:free'}), /* v503: 짧게 */
+        ...((()=>{const k=Object.keys(MONTHS).find(x=>MONTHS[x]===m)||CUR;if(typeof window.boxStatus!=='function'||!(k>='2611'))return [];const b=window.boxStatus(k);return [Object.assign(F('박스포스','기업은행',b.st==='ok',b.none?'없음':b.wait?'비교 전':b.chk?'외상 확인':b.n?b.n+'건':''),{go:'nav:box'})];})()), /* v784 */
         I('카드 — 보자기 몫','corner.cardBojagi',{where:'승인현황'}),
         I('마켓 면세','market.myeon',{where:'①'}),
         I('정육 (면세·과세)',['market.jeongyukMyeon','market.jeongyukGwase'],{where:'①'}),
@@ -26879,6 +27174,7 @@ window.cfmNav=function(k){
   const y=2000+Number(String(CUR).slice(0,2)),mo=Number(String(CUR).slice(2));
   if(k==='js'){window.__buy.ui.jsKey=CUR;switchTab('buy');setBuySub('js');return;}
   if(k==='free'){window.cfmGoFree();return;}
+  if(k==='box'){window.boxGo(CUR);return;} /* v784 */
   if(k==='agency'){window.agGoMonth(y,mo);return;} /* v772 */
   window.__exp.ui.y=y;window.__exp.ui.m=mo;setExpSub(k);
 };
@@ -27000,7 +27296,7 @@ function niceFromFree(m,key){
 }
 /* v486: ⑩에 직접 적어둔 단말기 줄과 겹치는지 */
 function niceDupCheck(m,force){
-  const dup=(m.extra||[]).filter(x=>!x.nice&&x.amt&&/단말기|페스타.*카드|카드.*페스타/.test(x.name||''));
+  const dup=(m.extra||[]).filter(x=>!x.nice&&!x.box&&x.amt&&/단말기|페스타.*카드|카드.*페스타/.test(x.name||'')&&!/박스\s*포스/.test(x.name||''));
   if(!dup.length)return;
   const sig=dup.map(x=>x.name+':'+x.amt).join('|');if(!force&&m.niceDupNo===sig)return;m.niceDupNo=sig;
   if(confirm('⑩ 기타 거래처에 카드단말기와 겹칠 수 있는 줄이 있어요:\n\n'+dup.map(x=>'· '+x.name+' '+fmt(x.amt)+'원').join('\n')+"\n\n나이스 파일로 넣은 '"+NICE_EX+"'과 중복일 수 있어요. 이 줄들을 지울까요?\n(현금 매출 줄은 나이스에 없으니 남겨두세요)")){m.extra=m.extra.filter(x=>!dup.includes(x));}
@@ -27017,6 +27313,40 @@ function niceSyncExtra(m){
     Object.assign(it,{tax,amt,gong,buga,unit:'market'});};
   put(NICE_EX,'과세',g+v,g,v);put(NICE_EX+' 면세','면세',my,my,0);
 }
+/* v784: 박스포스 → ⑩ '박스포스 (마켓)' (포스에 없는 결제) · '박스포스 (다른 달 결제 빼기)' (다른 달 결제가 이 달 포스에 찍힌 것)
+   ⑩에 손으로 적은 박스포스 줄이 있으면 자동 줄은 안 만듦 → 두 번 안 더해짐 */
+const BOX_EX='박스포스 (마켓)',BOX_SUB='박스포스 (다른 달 결제 빼기)';
+function boxManualLines(m,sg,rows){
+  const L=(m.extra||[]).filter(x=>!x.nice&&!x.box&&x.amt&&(x.unit||'market')==='market'&&(sg>0?x.amt>0:x.amt<0));
+  const nm=L.filter(x=>/박스\s*포스|box\s*pos/i.test(x.name||''));if(nm.length)return nm;
+  if(!rows||!rows.length)return [];
+  const am=new Set(rows.map(r=>r.amt));am.add(rows.reduce((a,r)=>a+r.amt,0));['과세','면세'].forEach(t=>am.add(rows.filter(r=>r.tax===t).reduce((a,r)=>a+r.amt,0)));
+  return L.filter(x=>exIsTerm(x)&&am.has(Math.abs(Math.round(x.amt)))); /* 이름은 달라도 💳 단말기로 적은 같은 금액 */
+}
+window.__cfmBoxManual=boxManualLines;
+function boxFromFree(m,key){
+  try{
+    if(!m||typeof window.boxPlan!=='function'||typeof freeStore!=='function'||!Object.keys(freeStore()).length)return false; /* 자료를 못 불러왔을 땐 건드리지 않음 */
+    const P=window.boxPlan(key);const had=(m.extra||[]).some(x=>x.box);
+    if(!had&&!P.plus.length&&!P.minus.length){return false;}
+    const sig=()=>JSON.stringify((m.extra||[]).filter(x=>x.box));const before=sig();
+    m.extra=m.extra||[];
+    const mp=boxManualLines(m,1,P.plus).length>0,mn=boxManualLines(m,-1,P.minus).length>0;
+    const put=(name,tax,rows,sg)=>{let amt=0,buga=0;rows.filter(r=>r.tax===tax).forEach(r=>{amt+=sg*r.amt;buga+=sg*boxVat(r);});
+      let it=m.extra.find(x=>x.box&&x.name===name);
+      if(!amt){if(it)m.extra.splice(m.extra.indexOf(it),1);return;}
+      if(!it){it={name,unit:'market',box:1};m.extra.push(it);}
+      Object.assign(it,{tax,amt,gong:amt-buga,buga,unit:'market'});};
+    const pl=mp?[]:P.plus,mi=mn?[]:P.minus;
+    put(BOX_EX,'과세',pl,1);put(BOX_EX+' 면세','면세',pl,1);put(BOX_SUB,'과세',mi,-1);put(BOX_SUB+' 면세','면세',mi,-1);
+    if(!mp)window.boxMarkAdded(key,pl.map(r=>r.id));
+    return sig()!==before;
+  }catch(e){console.warn(e);return false;}
+}
+window.__cfmBoxApply=async function(keys){
+  for(const key of keys){let m=MONTHS[key];if(!m&&typeof buyJsEnsure==='function')m=await buyJsEnsure(key);if(!m||!boxFromFree(m,key))continue;
+    if(key===CUR){touch();try{renderInput();}catch(e){}}else if(typeof buyJsSaveNow==='function')await buyJsSaveNow(key);}
+};
 async function niceFile(f){
   const aoa=await niceReadAoa(f);
   if(!niceIsAoa(aoa))throw new Error(f.name+': 나이스 카드단말기 거래상세내역이 아니에요.');
@@ -27078,6 +27408,7 @@ function renderInput(){
     m0.nts.zpHold={tot:m0.nts.zeropay,vat:m0.nts.zeropayVat==null?0:m0.nts.zeropayVat,n:0,ym:CUR,name:'제로페이 자료',at:Date.now()};m0.nts.zeropay=0;m0.nts.zeropayVat=null;try{touch();}catch(e){}}}
   const m=MONTHS[CUR];
   if(niceFromFree(m,CUR)){try{touch();}catch(e){}} /* v635 */
+  if(boxFromFree(m,CUR)){try{touch();}catch(e){}} /* v784 */
   const pg=$("#pg-input");
   let h='';
   h+=cfmGuideHtml(m);
@@ -28723,7 +29054,7 @@ function preview(raw,ym){
     mk:{ total: (d.marketGye>0?d.marketGye:V.F8), internal: m.members.insadongGye+m.members.bojagiGye, pgsn: (m.members.pangongGye||0)+(m.members.sanaeGye||0), hanwoo: m.market.jeongyukMyeon, pork: m.market.jeongyukGwase },
     ag:{ coupang: m.bpos.coupangGye, smartstore: m.ss.gwase+m.ss.myeon },
     /* v433: ⑩ 기타 거래처 (포스 밖 매출) — 매출현황 '따로 보여줄 매출'로 */
-    extra:(m.extra||[]).filter(x=>(x.amt||0)>0).map(x=>({k:x.unit||'market',n:String(x.name||'기타 거래처').trim(),a:Math.round(x.amt)}))
+    extra:(m.extra||[]).filter(x=>(x.amt||0)>0||(x.box&&x.amt)).map(x=>({k:x.unit||'market',n:String(x.name||'기타 거래처').trim(),a:Math.round(x.amt)}))
   };
 }
 async function fetchConfirm(year, month){
